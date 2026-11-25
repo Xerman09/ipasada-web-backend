@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\KycController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,16 @@ Route::prefix('v1')->group(function () {
             Route::post('/fcm-token', [AuthController::class, 'updateFcmToken']);
             Route::post('/logout', [AuthController::class, 'logout']);
         });
+    });
+
+    // Driver onboarding gates 1-4 (Task 3.1).
+    Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
+        Route::get('/todas', [DriverOnboardingController::class, 'todas']);
+        Route::get('/onboarding', [DriverOnboardingController::class, 'show']);
+        Route::post('/profile', [DriverOnboardingController::class, 'updateProfile']);
+        Route::post('/documents', [DriverOnboardingController::class, 'uploadDocument'])->middleware('throttle:30,60');
+        Route::post('/vehicle', [DriverOnboardingController::class, 'registerVehicle']);
+        Route::post('/submit', [DriverOnboardingController::class, 'submit']);
     });
 
     // eKYC: each attempt is a paid vendor call, so 5 per hour per user.
