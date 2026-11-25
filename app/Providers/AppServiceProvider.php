@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Contracts\KycProvider;
+use App\Services\Kyc\FakeKycProvider;
+use App\Services\Kyc\HttpKycProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\ServiceProvider;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -12,7 +16,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // eKYC vendor: the always-pass fake locally and in tests, the HTTP adapter elsewhere.
+        $this->app->bind(KycProvider::class, function ($app) {
+            $driver = config('services.kyc.driver') ?: ($app->environment('local', 'testing') ? 'fake' : 'http');
+
+            if ($driver === 'fake') {
+                if (! $app->environment('local', 'testing')) {
+                    throw new RuntimeException('The fake eKYC provider is only allowed in local and testing.');
+                }
+
+                return new FakeKycProvider;
+            }
+
+            return new HttpKycProvider((string) config('services.kyc.url'), (string) config('services.kyc.key'));
+        });
     }
 
     /**

@@ -41,4 +41,11 @@ return [
         'sender' => env('SEMAPHORE_SENDER_NAME', 'iTrike'),
     ],
 
+    // eKYC vendor (see App\Services\Kyc\HttpKycProvider). Driver: fake | http; blank picks fake locally.
+    'kyc' => [
+        'driver' => env('KYC_DRIVER'),
+        'url' => env('KYC_API_URL'),
+        'key' => env('KYC_API_KEY'),
+    ],
+
 ];
