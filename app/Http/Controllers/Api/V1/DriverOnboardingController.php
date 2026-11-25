@@ -11,6 +11,8 @@ use App\Models\KycVerification;
 use App\Models\Toda;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Rules\UniqueActiveTodaMembership;
+use App\Rules\ValidYellowPlateFormat;
 use App\Services\ActivityLoggerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +35,9 @@ class DriverOnboardingController extends Controller
 
     /** Documents whose expiry the nightly compliance sweep tracks. */
     private const EXPIRING_DOCUMENTS = ['LTO_LICENSE', 'NBI_CLEARANCE', 'MTOP_FRANCHISE'];
+
+    /** A tricycle MTOP franchise must stay valid longer than this when registering. */
+    public const MTOP_MIN_VALID_DAYS = 30;
 
     /** While the TODA or admin is reviewing, nothing can change. */
     private const UNDER_REVIEW = ['SUBMITTED', 'ENDORSED_BY_TODA'];
@@ -62,7 +67,7 @@ class DriverOnboardingController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
             'license_expiration_date' => ['required', 'date', 'after:today'],
-            'toda_id' => ['required', 'uuid', Rule::exists('todas', 'id')->where('is_delete', 0)],
+            'toda_id' => ['required', 'uuid', Rule::exists('todas', 'id')->where('is_delete', 0), new UniqueActiveTodaMembership($user->id)],
             'requested_body_number' => ['required', 'string', 'max:30', 'alpha_dash'],
         ], [
             'license_expiration_date.after' => 'Your driver\'s license has expired. Renew it first.',
@@ -76,7 +81,6 @@ class DriverOnboardingController extends Controller
         if (DriverProfile::where('license_number', $license)->where('id', '!=', $profile->id)->exists()) {
             throw ValidationException::withMessages(['license_number' => 'This license number is already registered to another driver.']);
         }
-        $this->assertNotActiveElsewhere($user, $data['toda_id']);
 
         DB::transaction(function () use ($user, $profile, $data, $license) {
             $user->update(['full_name' => $data['full_name'], 'email' => $data['email'] ?? null]);
@@ -140,13 +144,20 @@ class DriverOnboardingController extends Controller
     {
         $user = $request->user();
         $this->editableProfile($user);
+        // One active tricycle per driver: saving again updates it.
         $vehicle = $user->vehicles()->where('is_active', true)->latest()->first();
 
+        // Compare plates in one canonical form (123-ABC) so spacing cannot dodge the uniqueness check.
+        if (is_string($request->input('plate_number')) && $plate = ValidYellowPlateFormat::normalize($request->input('plate_number'))) {
+            $request->merge(['plate_number' => $plate]);
+        }
+        $minMtopExpiry = now()->addDays(self::MTOP_MIN_VALID_DAYS)->toDateString();
+
         $data = $request->validate([
-            'plate_number' => ['required', 'string', 'max:20',
+            'plate_number' => ['required', 'string', 'max:20', new ValidYellowPlateFormat,
                 Rule::unique('vehicles', 'plate_number')->where('is_delete', 0)->ignore($vehicle?->id)],
             'mtop_number' => ['required', 'string', 'max:50'],
-            'mtop_expiration_date' => ['required', 'date', 'after:today'],
+            'mtop_expiration_date' => ['required', 'date', 'after:'.$minMtopExpiry],
             'make_model' => ['nullable', 'string', 'max:50'],
             'chassis_number' => ['required', 'string', 'max:50',
                 Rule::unique('vehicles', 'chassis_number')->where('is_delete', 0)->ignore($vehicle?->id)],
@@ -156,7 +167,7 @@ class DriverOnboardingController extends Controller
             'plate_number.unique' => 'This plate number is already registered to another tricycle.',
             'chassis_number.unique' => 'This chassis number is already registered to another tricycle.',
             'engine_number.unique' => 'This engine number is already registered to another tricycle.',
-            'mtop_expiration_date.after' => 'This MTOP franchise has expired. Renew it first.',
+            'mtop_expiration_date.after' => 'Your MTOP franchise must be valid for more than '.self::MTOP_MIN_VALID_DAYS.' days. Renew it first.',
         ]);
 
         $values = [
@@ -211,14 +222,6 @@ class DriverOnboardingController extends Controller
         }
 
         return $profile;
-    }
-
-    /** A driver may belong to only one TODA at a time (Task 3.2 adds the full rule). */
-    private function assertNotActiveElsewhere(User $user, string $todaId): void
-    {
-        if ($user->todaMemberships()->where('is_active', true)->where('toda_id', '!=', $todaId)->exists()) {
-            throw ValidationException::withMessages(['toda_id' => 'You are still an active member of another TODA. Leave it first.']);
-        }
     }
 
     private function progress(User $user): array
