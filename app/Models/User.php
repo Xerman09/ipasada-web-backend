@@ -64,6 +64,24 @@ class User extends Authenticatable
         return false;
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(UserRole::SUPER_ADMIN, UserRole::ADMIN);
+    }
+
+    /** TODA president whose own TODA is $todaId. */
+    public function presidesOver(?string $todaId): bool
+    {
+        return $todaId !== null && $this->hasRole(UserRole::TODA_PRESIDENT) && $this->toda_id === $todaId;
+    }
+
+    /** TODA president of any TODA this driver has applied to or belongs to (non-deleted memberships). */
+    public function presidesOverDriver(User $driver): bool
+    {
+        return $this->hasRole(UserRole::TODA_PRESIDENT) && $this->toda_id !== null
+            && $driver->todaMemberships()->where('toda_id', $this->toda_id)->exists();
+    }
+
     public function toda(): BelongsTo
     {
         return $this->belongsTo(Toda::class, 'toda_id');

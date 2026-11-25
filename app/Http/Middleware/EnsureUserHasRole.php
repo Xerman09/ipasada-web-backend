@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Usage: ->middleware('role:SUPER_ADMIN,ADMIN')
+ * Usage: ->middleware('role:SUPER_ADMIN,ADMIN'). 403 unless the signed-in user has one of the roles.
  */
 class EnsureUserHasRole
 {
@@ -16,7 +16,7 @@ class EnsureUserHasRole
         $user = $request->user();
 
         if (! $user || ! $user->hasRole(...$roles)) {
-            abort(403, 'Your account role cannot open this page.');
+            abort(403, 'Your account role cannot do this.');
         }
 
         return $next($request);

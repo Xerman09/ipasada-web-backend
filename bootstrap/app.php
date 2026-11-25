@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureDriverIsApproved;
+use App\Http\Middleware\EnsureTodaScope;
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,8 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
-            'toda.scope' => \App\Http\Middleware\EnsureTodaScope::class,
+            'role' => EnsureUserHasRole::class,
+            'toda.scope' => EnsureTodaScope::class,
+            'driver.approved' => EnsureDriverIsApproved::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
