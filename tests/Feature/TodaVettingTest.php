@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Services\PushNotificationService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use MatanYadaev\EloquentSpatial\Objects\LineString;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 use MatanYadaev\EloquentSpatial\Objects\Polygon;
@@ -167,6 +169,31 @@ class TodaVettingTest extends TestCase
         $this->actingAs($outsider, 'sanctum')->getJson('/api/v1/toda/drivers/pending')->assertForbidden();
         $this->actingAs($this->user(UserRole::TODA_PRESIDENT), 'sanctum')->getJson('/api/v1/toda/drivers/pending')
             ->assertForbidden()->assertJsonPath('message', 'Your account is not assigned to a TODA yet. Ask an administrator to attach you.');
+    }
+
+    public function test_the_database_rejects_duplicate_active_body_numbers_with_422(): void
+    {
+        $first = $this->applicant(body: 'T-099');
+        $this->asPresident()->postJson("/api/v1/toda/drivers/{$first->id}/endorse")->assertOk();
+        $second = $this->applicant(body: 'T-099');
+
+        // The unique index itself refuses a second active T-099 in this TODA...
+        try {
+            DriverTodaMembership::where('driver_id', $second->id)->update(['is_active' => true, 'endorsed_at' => now()]);
+            $this->fail('Expected the unique_active_body_per_toda index to refuse the duplicate.');
+        } catch (UniqueConstraintViolationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // ...and when that happens during an API request (validation skipped, as in a race) the client gets 422.
+        Route::middleware('api')->post('/api/test/race-endorse/{driver}', function (string $driver) {
+            DriverTodaMembership::where('driver_id', $driver)->update(['is_active' => true, 'endorsed_at' => now()]);
+        });
+        $this->postJson("/api/test/race-endorse/{$second->id}")->assertStatus(422)
+            ->assertJsonPath('errors.body_number.0', 'This body number is already assigned to another active driver in this TODA.');
+
+        // Inactive (pending) and other-TODA copies of the number are allowed.
+        $this->assertSame(2, DriverTodaMembership::where('body_number', 'T-099')->count());
     }
 
     public function test_a_draft_application_cannot_be_vetted(): void

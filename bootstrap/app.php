@@ -3,9 +3,11 @@
 use App\Http\Middleware\EnsureDriverIsApproved;
 use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,5 +33,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A unique index caught a duplicate that slipped past validation (e.g. two
+        // endorsements at once): answer 422 like a validation error, not 500.
+        $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            [$field, $message] = str_contains($e->getMessage(), 'unique_active_body_per_toda')
+                ? ['body_number', 'This body number is already assigned to another active driver in this TODA.']
+                : ['record', 'This conflicts with an existing record. Refresh and try again.'];
+
+            return response()->json(['message' => $message, 'errors' => [$field => [$message]]], 422);
+        });
     })->create();
