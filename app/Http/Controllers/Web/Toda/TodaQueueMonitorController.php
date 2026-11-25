@@ -9,6 +9,7 @@ use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Services\ActivityLoggerService;
 use App\Services\QueueBoardService;
+use App\Services\TerminalQueueService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,24 +96,9 @@ class TodaQueueMonitorController extends Controller
             'reason.required' => 'Add a short reason. Every manual queue change is audited.',
         ]);
 
-        DB::transaction(function () use ($entry, $data) {
-            $entry = TerminalQueue::whereKey($entry->id)->lockForUpdate()->first();
-            $position = $entry->queue_position;
-
-            $entry->update(['status' => 'OFFLINE']);
-
-            TerminalQueue::where('terminal_id', $entry->terminal_id)
-                ->whereIn('status', ['WAITING', 'OFFERED'])
-                ->where('queue_position', '>', $position)
-                ->decrement('queue_position');
-
-            QueueLog::create([
-                'terminal_id' => $entry->terminal_id,
-                'driver_id' => $entry->driver_id,
-                'event' => 'REMOVED_BY_PRESIDENT',
-                'notes' => $data['reason'],
-            ]);
-        });
+        if (! app(TerminalQueueService::class)->removeFromQueue($entry, 'REMOVED_BY_PRESIDENT', $data['reason'])) {
+            return back()->withErrors(['queue' => 'This driver is no longer waiting in the queue.']);
+        }
 
         $this->logger->log('queue_driver_removed', $entry, ['status' => 'WAITING'], ['status' => 'OFFLINE', 'reason' => $data['reason']]);
         TerminalQueueUpdated::safeDispatch($entry->terminal_id, 'driver_removed');

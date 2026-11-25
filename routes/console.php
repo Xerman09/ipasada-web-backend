@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -10,6 +11,13 @@ Artisan::command('inspire', function () {
 
 // Laravel 12 has no Console Kernel; schedules live here. Run `php artisan schedule:work` locally,
 // or a cron entry `* * * * * php artisan schedule:run` on the server.
+// Queue heartbeat and geofence watchdog (Task 4.3). Runs inline, so no queue worker is needed.
+Schedule::call(fn () => app()->call([new VerifyQueuedDriversGeofenceJob, 'handle']))
+    ->name('verify-queued-drivers-geofence')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('itrike:check-expiries')
     ->dailyAt('00:01')
     ->timezone('Asia/Manila')

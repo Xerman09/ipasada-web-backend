@@ -84,6 +84,41 @@ class TerminalQueueService
         return $entry;
     }
 
+    /**
+     * Takes a driver out of line and moves everyone behind them up one place.
+     * Runs under the same lock as joining. Returns false when the slot was no longer
+     * in $onlyIfStatus (for example the driver was offered a trip meanwhile).
+     *
+     * @param  list<string>  $onlyIfStatus
+     */
+    public function removeFromQueue(TerminalQueue $entry, string $event, ?string $notes = null, string $newStatus = 'OFFLINE', array $onlyIfStatus = self::LIVE_STATUSES): bool
+    {
+        $removed = Cache::lock("lock:terminal_queue:{$entry->terminal_id}", 10)->block(5, fn () => DB::transaction(function () use ($entry, $event, $notes, $newStatus, $onlyIfStatus) {
+            $current = TerminalQueue::whereKey($entry->id)->lockForUpdate()->first();
+            if (! $current || ! in_array($current->status, $onlyIfStatus, true)) {
+                return false;
+            }
+
+            $position = $current->queue_position;
+            $current->update(['status' => $newStatus]);
+
+            TerminalQueue::where('terminal_id', $current->terminal_id)
+                ->whereIn('status', self::LIVE_STATUSES)
+                ->where('queue_position', '>', $position)
+                ->decrement('queue_position');
+
+            QueueLog::create(['terminal_id' => $current->terminal_id, 'driver_id' => $current->driver_id, 'event' => $event, 'notes' => $notes]);
+
+            return true;
+        }));
+
+        if ($removed) {
+            $entry->refresh();
+        }
+
+        return $removed;
+    }
+
     /** Metres from the terminal using the checklist's ST_Distance_Sphere query (MySQL 8). */
     public function distanceMeters(Terminal $terminal, Point $location): ?float
     {
