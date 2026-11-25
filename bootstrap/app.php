@@ -12,12 +12,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     // Private-channel auth for Sanctum token clients (mobile): POST /api/broadcasting/auth
+    // (the web portal's session-based /broadcasting/auth is registered in routes/web.php)
     ->withBroadcasting(
         __DIR__.'/../routes/channels.php',
         ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']],
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'toda.scope' => \App\Http\Middleware\EnsureTodaScope::class,
+        ]);
+
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
