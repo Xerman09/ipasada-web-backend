@@ -25,4 +25,9 @@ class FakeKycProvider implements KycProvider
             ],
         ];
     }
+
+    public function compareFaces(string $selfie, string $reference): float
+    {
+        return 95.8;
+    }
 }

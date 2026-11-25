@@ -39,6 +39,11 @@ class KycTest extends TestCase
             {
                 return $this->test->vendorResponse() ?? throw new KycProviderException('vendor down');
             }
+
+            public function compareFaces(string $selfie, string $reference): float
+            {
+                return 99.0;
+            }
         });
     }
 

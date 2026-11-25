@@ -52,6 +52,8 @@ return [
         'driver' => env('KYC_DRIVER'),
         'url' => env('KYC_API_URL'),
         'key' => env('KYC_API_KEY'),
+        // Pre-shift selfie check at the terminal (Task 4.2).
+        'face_match_url' => env('KYC_FACE_MATCH_URL'),
     ],
 
 ];

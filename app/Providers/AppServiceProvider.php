@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
                 return new FakeKycProvider;
             }
 
-            return new HttpKycProvider((string) config('services.kyc.url'), (string) config('services.kyc.key'));
+            return new HttpKycProvider((string) config('services.kyc.url'), (string) config('services.kyc.key'), config('services.kyc.face_match_url'));
         });
     }
 

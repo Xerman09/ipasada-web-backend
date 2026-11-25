@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Services;
+
+use App\Contracts\KycProvider;
+use App\Enums\UserRole;
+use App\Events\TerminalQueueUpdated;
+use App\Exceptions\KycProviderException;
+use App\Exceptions\QueueJoinException;
+use App\Models\DriverDocument;
+use App\Models\DriverTodaMembership;
+use App\Models\QueueLog;
+use App\Models\Terminal;
+use App\Models\TerminalQueue;
+use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\Storage;
+use MatanYadaev\EloquentSpatial\Objects\Point;
+
+/**
+ * Geofenced FIFO terminal queue (Task 4.2).
+ *
+ * Checks run cheapest first: eligibility, mock GPS, geofence, then the paid
+ * pre-shift selfie match (Gate 6), and finally the atomic placement.
+ */
+class TerminalQueueService
+{
+    public const FACE_MATCH_THRESHOLD = 90.0;
+
+    /** Queue slots that hold a place in line. */
+    public const LIVE_STATUSES = ['WAITING', 'OFFERED'];
+
+    /** Latest GPS fix per driver, read by the geofence watchdog (Task 4.3). */
+    public const LOCATION_KEY = 'driver:location:%s';
+
+    public const LOCATION_TTL_SECONDS = 600;
+
+    public function __construct(
+        private readonly KycProvider $kyc,
+        private readonly ActivityLoggerService $logger,
+    ) {}
+
+    /**
+     * @param  string  $selfieImagePath  private_vault key of the live selfie taken at the terminal
+     *
+     * @throws QueueJoinException
+     */
+    public function joinQueue(User $driverUser, string $terminalId, Point $currentLocation, bool $isGpsMocked, string $selfieImagePath): TerminalQueue
+    {
+        $terminal = Terminal::find($terminalId);
+        $this->assertEligible($driverUser, $terminal);
+
+        if ($isGpsMocked) {
+            $this->logger->log('queue_join_mock_gps_blocked', $terminal, null, [
+                'driver_id' => $driverUser->id,
+                'lat' => $currentLocation->latitude,
+                'lng' => $currentLocation->longitude,
+            ]);
+            throw new QueueJoinException(QueueJoinException::MOCK_GPS, 'Turn off mock location apps to join the queue. This attempt was recorded.');
+        }
+
+        $distance = $this->distanceMeters($terminal, $currentLocation);
+        if ($distance === null || $distance > $terminal->geofence_radius_meters) {
+            throw new QueueJoinException(QueueJoinException::OUTSIDE_GEOFENCE, sprintf(
+                'Driver outside terminal geofence. You are about %d m from %s; come within %d m to join.',
+                (int) round($distance ?? 0), $terminal->name, $terminal->geofence_radius_meters,
+            ));
+        }
+
+        $this->assertFaceMatches($driverUser, $terminal, $selfieImagePath);
+        $this->rememberLocation($driverUser, $currentLocation);
+
+        try {
+            $entry = Cache::lock("lock:terminal_queue:{$terminal->id}", 10)->block(5, fn () => $this->place($driverUser, $terminal));
+        } catch (LockTimeoutException) {
+            throw new QueueJoinException(QueueJoinException::QUEUE_BUSY, 'The queue is busy. Try again in a moment.', 409);
+        }
+
+        TerminalQueueUpdated::safeDispatch($terminal->id, 'joined');
+
+        return $entry;
+    }
+
+    /** Metres from the terminal using the checklist's ST_Distance_Sphere query (MySQL 8). */
+    public function distanceMeters(Terminal $terminal, Point $location): ?float
+    {
+        $row = DB::selectOne(
+            'SELECT ST_Distance_Sphere(location, ST_SRID(Point(?, ?), 4326)) AS meters FROM terminals WHERE id = ? AND is_delete = 0',
+            [$location->longitude, $location->latitude, $terminal->id],
+        );
+
+        return $row?->meters === null ? null : (float) $row->meters;
+    }
+
+    private function assertEligible(User $driver, ?Terminal $terminal): void
+    {
+        if (! $terminal || ! $terminal->is_active) {
+            throw new QueueJoinException(QueueJoinException::TERMINAL_CLOSED, 'This terminal is not open for queueing.');
+        }
+
+        if (! $driver->hasRole(UserRole::DRIVER) || $driver->driverProfile?->verification_status !== 'APPROVED') {
+            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, 'Only approved drivers can join a terminal queue.', 403);
+        }
+
+        $member = DriverTodaMembership::where('driver_id', $driver->id)->where('toda_id', $terminal->toda_id)
+            ->where('is_active', true)->whereNotNull('approved_at')->exists();
+        if (! $member) {
+            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, 'You can only queue at terminals of your own TODA.', 403);
+        }
+
+        if ($driver->wallet?->is_locked) {
+            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, 'Your wallet is locked because of an unpaid balance. Top up with your TODA to queue again.', 403);
+        }
+
+        $current = TerminalQueue::with('terminal:id,name')->where('driver_id', $driver->id)->whereIn('status', [...self::LIVE_STATUSES, 'ON_TRIP'])->first();
+        if ($current) {
+            throw new QueueJoinException(QueueJoinException::ALREADY_QUEUED, $current->status === 'ON_TRIP'
+                ? 'Finish your current trip before joining a queue.'
+                : "You are already #{$current->queue_position} in the queue at {$current->terminal?->name}.", 409);
+        }
+    }
+
+    /** Gate 6: the live selfie must match the photo on the driver's verified license (>= 90%). */
+    private function assertFaceMatches(User $driver, Terminal $terminal, string $selfiePath): void
+    {
+        $vault = Storage::disk('private_vault');
+        $reference = DriverDocument::where('driver_id', $driver->id)->where('document_type', 'LTO_LICENSE')
+            ->where('is_verified', true)->latest()->first();
+
+        if (! $reference || ! $vault->exists($reference->file_path)) {
+            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, 'No verified license photo is on file to compare your selfie with. Contact your TODA.', 403);
+        }
+        if (! $vault->exists($selfiePath)) {
+            throw new QueueJoinException(QueueJoinException::FACE_MISMATCH, 'Take a new selfie and try again.');
+        }
+
+        try {
+            $score = round($this->kyc->compareFaces($vault->get($selfiePath), $vault->get($reference->file_path)), 2);
+        } catch (KycProviderException $e) {
+            report($e);
+            throw new QueueJoinException(QueueJoinException::SELFIE_CHECK_UNAVAILABLE, 'The selfie check is unavailable right now. Try again in a few minutes.', 503);
+        }
+
+        if ($score < self::FACE_MATCH_THRESHOLD) {
+            $this->logger->log('queue_join_face_mismatch', $terminal, null, ['driver_id' => $driver->id, 'face_match_score' => $score]);
+            throw new QueueJoinException(QueueJoinException::FACE_MISMATCH,
+                "Your selfie did not match your license photo ({$score}%). Face the camera in good light and try again.");
+        }
+    }
+
+    /** Atomic FIFO placement under the Redis lock and a row lock on the terminal. */
+    private function place(User $driver, Terminal $terminal): TerminalQueue
+    {
+        return DB::transaction(function () use ($driver, $terminal) {
+            Terminal::whereKey($terminal->id)->lockForUpdate()->first();
+
+            $last = (int) TerminalQueue::where('terminal_id', $terminal->id)->whereIn('status', self::LIVE_STATUSES)
+                ->lockForUpdate()->max('queue_position');
+
+            $entry = TerminalQueue::create([
+                'terminal_id' => $terminal->id,
+                'driver_id' => $driver->id,
+                'queue_position' => $last + 1,
+                'status' => 'WAITING',
+                'joined_at' => now(),
+                'last_heartbeat_at' => now(),
+            ]);
+
+            QueueLog::create([
+                'terminal_id' => $terminal->id,
+                'driver_id' => $driver->id,
+                'event' => 'JOINED_QUEUE',
+                'notes' => 'Joined at position '.$entry->queue_position.'.',
+            ]);
+
+            return $entry;
+        });
+    }
+
+    private function rememberLocation(User $driver, Point $location): void
+    {
+        rescue(fn () => Redis::setex(sprintf(self::LOCATION_KEY, $driver->id), self::LOCATION_TTL_SECONDS, json_encode([
+            'lat' => $location->latitude, 'lng' => $location->longitude, 'at' => now()->toIso8601String(),
+        ])), report: true);
+    }
+}

@@ -22,4 +22,15 @@ interface KycProvider
      * @throws KycProviderException when the vendor cannot be reached or rejects the request.
      */
     public function verify(UploadedFile $selfie, UploadedFile $idImage, string $idType, ?string $expectedIdNumber = null): array;
+
+    /**
+     * Compares a live selfie with a reference photo (the pre-shift check at the terminal).
+     *
+     * @param  string  $selfie  raw image bytes
+     * @param  string  $reference  raw image bytes of the stored photo
+     * @return float similarity from 0 to 100
+     *
+     * @throws KycProviderException
+     */
+    public function compareFaces(string $selfie, string $reference): float;
 }
