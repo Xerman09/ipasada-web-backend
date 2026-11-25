@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Controllers\Web\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\SystemConfiguration;
+use App\Services\ActivityLoggerService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class SystemConfigController extends Controller
+{
+    /** Validation per known key; unknown keys accept free text. */
+    private const RULES = [
+        'STANDARD_PASSENGER_CAPACITY' => ['required', 'integer', 'between:1,6'],
+        'DEFAULT_COMMISSION_RATE' => ['required', 'numeric', 'between:0,0.5'],
+        'MOCK_GPS_THRESHOLD_METERS' => ['required', 'integer', 'between:5,500'],
+        'GEONAME_RADIUS_DEFAULT_METERS' => ['required', 'integer', 'between:10,500'],
+    ];
+
+    public function index(): View
+    {
+        return view('admin.config.index', ['configs' => SystemConfiguration::orderBy('key')->get()]);
+    }
+
+    public function update(Request $request, ActivityLoggerService $logger): RedirectResponse
+    {
+        $configs = SystemConfiguration::all()->keyBy('key');
+
+        $rules = [];
+        foreach ($configs as $key => $config) {
+            $rules["values.$key"] = self::RULES[$key] ?? ['required', 'string', 'max:1000'];
+        }
+        $data = $request->validate($rules, [], collect($configs->keys())->mapWithKeys(fn ($k) => ["values.$k" => $k])->all());
+
+        $changed = 0;
+        foreach ($data['values'] as $key => $value) {
+            $config = $configs[$key];
+            if ((string) $config->value !== (string) $value) {
+                $old = $config->value;
+                $config->update(['value' => (string) $value]);
+                $logger->log('system_config_updated', $config, [$key => $old], [$key => (string) $value]);
+                $changed++;
+            }
+        }
+
+        return back()->with('status', $changed ? "Saved {$changed} setting".($changed === 1 ? '' : 's').'.' : 'No settings changed.');
+    }
+}

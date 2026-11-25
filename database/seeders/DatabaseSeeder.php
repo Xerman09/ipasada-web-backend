@@ -13,5 +13,10 @@ class DatabaseSeeder extends Seeder
             SuperAdminSeeder::class,
             SampleTodaAndFareSeeder::class,
         ]);
+
+        // Demo drivers, queues, trips and SOS for exploring the portals locally.
+        if (app()->environment('local')) {
+            $this->call(DemoDataSeeder::class);
+        }
     }
 }

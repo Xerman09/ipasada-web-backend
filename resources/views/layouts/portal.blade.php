@@ -1,0 +1,142 @@
+@php
+    $user = auth()->user();
+    $isAdmin = $user->hasRole('SUPER_ADMIN', 'ADMIN');
+    $nav = $isAdmin
+        ? [
+            ['Overview', [
+                ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
+                ['SOS command center', 'admin.sos.index', 'admin.sos.*', 'ph-siren'],
+            ]],
+            ['Network', [
+                ['TODAs', 'admin.todas.index', 'admin.todas.*', 'ph-users-three'],
+                ['Terminals', 'admin.terminals.index', 'admin.terminals.*', 'ph-map-pin-area'],
+            ]],
+            ['Compliance', [
+                ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
+                ['Identity blacklist', 'admin.blacklist.index', 'admin.blacklist.*', 'ph-prohibit'],
+                ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],
+            ]],
+            ['System', [
+                ['Portal accounts', 'admin.users.index', 'admin.users.*', 'ph-user-gear'],
+                ['Configuration', 'admin.config.index', 'admin.config.*', 'ph-sliders-horizontal'],
+            ]],
+        ]
+        : [
+            ['My TODA', [
+                ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
+                ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
+                ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
+            ]],
+            ['Operations', [
+                ['Fare setup', 'toda.fares.index', 'toda.fares.*', 'ph-currency-circle-dollar'],
+                ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
+                ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
+            ]],
+        ];
+    $roleLabel = ucwords(strtolower(str_replace('_', ' ', $user->role->value)));
+    $initials = collect(explode(' ', $user->full_name ?? 'iT'))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
+@endphp
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <title>@yield('title', 'Portal') · iTrike</title>
+    <meta name="description" content="iTrike TODA dispatch and compliance portal.">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="h-full bg-brand-canvas font-sans text-slate-900 antialiased" x-data="{ nav: false }">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 btn-primary">Skip to content</a>
+
+    {{-- Mobile overlay --}}
+    <div x-cloak x-show="nav" x-transition.opacity.duration.300ms class="fixed inset-0 z-30 bg-brand-navy/60 lg:hidden" @click="nav = false"></div>
+
+    {{-- Left navigation sidebar (260px, Institutional Navy) --}}
+    <aside class="fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col bg-brand-navy text-slate-300 transition-transform duration-500 ease-brand lg:translate-x-0"
+           :class="nav && 'translate-x-0'" aria-label="Main navigation">
+        <div class="flex items-center gap-3 px-6 py-6">
+            <span class="flex size-10 items-center justify-center rounded-xl bg-brand-amber text-brand-navy">
+                <i class="ph-bold ph-moped text-2xl" aria-hidden="true"></i>
+            </span>
+            <div>
+                <p class="title-2 text-white">iTrike</p>
+                <p class="caption-5 text-slate-400">{{ $isAdmin ? 'Command center' : ($currentToda->name ?? $user->toda?->name ?? 'TODA portal') }}</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto px-3 pb-6">
+            @foreach ($nav as [$group, $items])
+                <p class="caption-3 px-3 pb-2 pt-6 uppercase tracking-wider text-slate-500">{{ $group }}</p>
+                <ul class="space-y-1">
+                    @foreach ($items as [$label, $route, $pattern, $icon])
+                        @php $active = request()->routeIs($pattern); @endphp
+                        <li>
+                            <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
+                               class="body-5 flex items-center gap-3 rounded-lg px-3 py-2 transition duration-300 ease-brand focus-visible:outline-2 focus-visible:outline-brand-amber
+                                      {{ $active ? 'bg-brand-amber text-brand-navy' : 'text-slate-300 hover:bg-brand-slate hover:text-white' }}">
+                                <i class="{{ $active ? 'ph-fill' : 'ph' }} {{ $icon }} text-xl" aria-hidden="true"></i>
+                                {{ $label }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
+        </nav>
+
+        <div class="m-3 flex items-center gap-3 rounded-xl bg-brand-slate p-3">
+            <span class="caption-3 flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-brand-amber">{{ strtoupper($initials) }}</span>
+            <div class="min-w-0 flex-1">
+                <p class="title-4 truncate text-white">{{ $user->full_name }}</p>
+                <p class="caption-5 text-slate-400">{{ $roleLabel }}</p>
+            </div>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="rounded-lg p-2 text-slate-400 transition duration-300 ease-brand hover:bg-brand-navy hover:text-white focus-visible:outline-2 focus-visible:outline-brand-amber" title="Sign out">
+                    <i class="ph ph-sign-out text-xl" aria-hidden="true"></i><span class="sr-only">Sign out</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="lg:pl-[260px]">
+        {{-- Top bar --}}
+        <header class="sticky top-0 z-20 bg-brand-canvas/90 px-4 py-4 backdrop-blur sm:px-8">
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" class="btn-ghost lg:hidden" @click="nav = true" aria-label="Open navigation">
+                    <i class="ph ph-list text-xl" aria-hidden="true"></i>
+                </button>
+                <div class="min-w-0 flex-1">
+                    @hasSection('breadcrumb')
+                        <p class="caption-4 text-slate-500">@yield('breadcrumb')</p>
+                    @endif
+                    <h1 class="heading-5 text-brand-navy">@yield('heading', 'Overview')</h1>
+                </div>
+                <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">@yield('actions')</div>
+            </div>
+        </header>
+
+        <div class="flex flex-col xl:flex-row">
+            {{-- Main center workspace --}}
+            <main id="main" class="min-w-0 flex-1 px-4 pb-12 sm:px-8">
+                @include('partials.flash')
+                @yield('content')
+            </main>
+
+            {{-- Right inspector panel (340px) --}}
+            @hasSection('inspector')
+                <aside class="px-4 pb-12 sm:px-8 xl:sticky xl:top-[88px] xl:h-[calc(100vh-88px)] xl:w-[340px] xl:shrink-0 xl:overflow-y-auto xl:pl-0 xl:pr-8" aria-label="Inspector">
+                    @yield('inspector')
+                </aside>
+            @endif
+        </div>
+    </div>
+    @stack('scripts')
+</body>
+</html>

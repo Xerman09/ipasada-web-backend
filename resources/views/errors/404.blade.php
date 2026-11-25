@@ -1,0 +1,6 @@
+@extends('errors.layout')
+@section('title', 'Not found')
+@section('code', '404')
+@section('icon', 'ph-map-trifold')
+@section('heading', 'This stop is not on the route')
+@section('message', 'The page or shared trip link does not exist, or it has expired.')

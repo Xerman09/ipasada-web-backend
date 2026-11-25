@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -6,8 +7,8 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
 
     /* iTrike shared brand tokens (keep in sync with iTrikeMobile/tailwind.config.js) */
     --color-brand-navy: #0F1E36;
@@ -18,4 +19,60 @@
     --color-brand-crimson: #DC2626;
     --color-brand-canvas: #F8FAFC;
     --color-brand-card: #FFFFFF;
+
+    --ease-brand: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Named text styles (one definition each; apply these instead of loose size + weight). */
+/* Defined with @utility so they can @apply each other (Tailwind 4). */
+@utility heading-3 { @apply text-4xl font-semibold text-balance; }
+@utility heading-4 { @apply text-3xl font-semibold text-balance; }
+@utility heading-5 { @apply text-2xl font-semibold text-balance; }
+@utility heading-6 { @apply text-xl font-semibold text-balance; }
+@utility title-2 { @apply text-lg font-medium; }
+@utility title-3 { @apply text-base font-medium; }
+@utility title-4 { @apply text-sm font-medium; }
+@utility title-5 { @apply text-xs font-medium; }
+@utility body-3 { @apply text-base font-normal text-pretty; }
+@utility body-4 { @apply text-sm font-semibold; }
+@utility body-5 { @apply text-sm font-medium; }
+@utility body-6 { @apply text-sm font-normal text-pretty; }
+@utility button-md { @apply text-base font-semibold; }
+@utility button-sm { @apply text-sm font-semibold; }
+@utility caption-2 { @apply text-sm font-normal; }
+@utility caption-3 { @apply text-xs font-semibold; }
+@utility caption-4 { @apply text-xs font-medium; }
+@utility caption-5 { @apply text-xs font-normal; }
+
+/* Buttons: 8px vertical, 12px horizontal; full state set. */
+@utility btn {
+    @apply button-sm inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 transition duration-300 ease-brand
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-amber active:scale-[0.98]
+        disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary { @apply btn bg-brand-amber text-brand-navy hover:bg-amber-400; }
+@utility btn-navy { @apply btn bg-brand-navy text-white hover:bg-brand-slate; }
+@utility btn-success { @apply btn bg-brand-emerald text-white hover:bg-emerald-600; }
+@utility btn-danger { @apply btn bg-brand-crimson text-white hover:bg-red-700; }
+@utility btn-ghost { @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-100; }
+
+@utility card { @apply rounded-2xl border border-slate-200 bg-brand-card; }
+@utility input {
+    @apply body-6 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400
+        transition duration-300 ease-brand focus:border-brand-amber focus:outline-2 focus:outline-brand-amber/40;
+}
+@utility label { @apply title-4 mb-2 block text-slate-700; }
+@utility field-error { @apply caption-5 mt-1 text-brand-crimson; }
+
+@utility table-head { @apply caption-3 px-3 py-2 text-left uppercase tracking-wide text-slate-500; }
+@utility table-cell { @apply body-6 px-3 py-3 text-slate-700; }
+
+[x-cloak] { display: none !important; }
+
+.leaflet-container { font-family: var(--font-sans); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers\Web\Admin;
+
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+/**
+ * Portal accounts (ADMIN, TODA_PRESIDENT). Drivers and passengers register through the app.
+ */
+class UserManagementController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $role = $request->query('role');
+
+        $users = User::with('toda:id,code')
+            ->when($role, fn ($q) => $q->where('role', $role))
+            ->orderBy('role')
+            ->orderBy('full_name')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('admin.users.index', ['users' => $users, 'role' => $role, 'roles' => UserRole::cases()]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request)]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate($this->rules($request));
+
+        $user = User::create([...$data, 'phone_verified_at' => now(), 'is_active' => true]);
+
+        return redirect()->route('admin.users.index')->with('status', "{$user->full_name} can now sign in to the portal.");
+    }
+
+    public function edit(Request $request, User $user): View
+    {
+        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
+
+        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request)]);
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
+
+        $data = $request->validate($this->rules($request, $user));
+        if (blank($data['password'] ?? null)) {
+            unset($data['password']);
+        }
+        $data['is_active'] = $request->boolean('is_active');
+
+        $user->update($data);
+
+        return redirect()->route('admin.users.index')->with('status', "{$user->full_name} was updated.");
+    }
+
+    private function rules(Request $request, ?User $user = null): array
+    {
+        return [
+            'full_name' => ['required', 'string', 'max:150'],
+            'phone_number' => ['required', 'regex:/^\+639\d{9}$/', Rule::unique('users', 'phone_number')->ignore($user?->id)],
+            'email' => ['nullable', 'email', 'max:255'],
+            'role' => ['required', Rule::in(array_map(fn ($r) => $r->value, $this->assignableRoles($request)))],
+            'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(10)->letters()->numbers()],
+        ];
+    }
+
+    /** Only a SUPER_ADMIN may create other admins. */
+    private function assignableRoles(Request $request): array
+    {
+        return $request->user()->hasRole('SUPER_ADMIN')
+            ? [UserRole::ADMIN, UserRole::TODA_PRESIDENT]
+            : [UserRole::TODA_PRESIDENT];
+    }
+}

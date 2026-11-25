@@ -1,0 +1,40 @@
+@extends('layouts.portal')
+
+@php $editing = $user->exists; @endphp
+@section('title', $editing ? 'Edit account' : 'Add portal account')
+@section('heading', $editing ? 'Edit '.$user->full_name : 'Add portal account')
+@section('breadcrumb')<a href="{{ route('admin.users.index') }}" class="hover:underline">Accounts</a>@endsection
+
+@section('content')
+<form method="POST" action="{{ $editing ? route('admin.users.update', $user) : route('admin.users.store') }}" class="card max-w-2xl space-y-4 p-6">
+    @csrf
+    @if ($editing) @method('PUT') @endif
+    <x-field name="full_name" label="Full name" :value="$user->full_name" required maxlength="150" placeholder="Rodel Macaraeg" />
+    <div class="grid gap-4 sm:grid-cols-2">
+        <x-field name="phone_number" label="Mobile number" type="tel" :value="$user->phone_number ?? '+639'" required pattern="\+639\d{9}" help="Used to sign in. Format +639XXXXXXXXX." />
+        <x-field name="email" label="Email (optional)" type="email" :value="$user->email" />
+    </div>
+    <div>
+        <label for="role" class="label">Role</label>
+        <select id="role" name="role" class="input" required>
+            @foreach ($roles as $r)
+                <option value="{{ $r->value }}" @selected(old('role', $user->role?->value) === $r->value)>{{ ucwords(strtolower(str_replace('_', ' ', $r->value))) }}</option>
+            @endforeach
+        </select>
+        <p class="caption-5 mt-1 text-slate-500">Attach a TODA president to their TODA from the TODA edit page.</p>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <x-field name="password" label="{{ $editing ? 'New password (optional)' : 'Password' }}" type="password" autocomplete="new-password" :required="! $editing" help="At least 10 characters with letters and numbers." />
+        <x-field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" :required="! $editing" />
+    </div>
+    @if ($editing)
+        <label class="body-6 flex items-center gap-2 text-slate-700">
+            <input type="checkbox" name="is_active" value="1" class="size-4 accent-brand-amber" @checked(old('is_active', $user->is_active))> Account can sign in
+        </label>
+    @endif
+    <div class="flex flex-wrap gap-2 pt-2">
+        <button type="submit" class="btn-primary">{{ $editing ? 'Save changes' : 'Create account' }}</button>
+        <a href="{{ route('admin.users.index') }}" class="btn-ghost">Cancel</a>
+    </div>
+</form>
+@endsection

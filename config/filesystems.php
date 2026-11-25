@@ -80,6 +80,8 @@ return [
         ] : [
             'driver' => 'local',
             'root' => storage_path('app/vault'),
+            // Separate serve prefix so signed vault links never collide with /storage.
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/vault-files',
             'visibility' => 'private',
             'serve' => true,
             'throw' => true,

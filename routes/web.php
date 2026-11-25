@@ -1,7 +1,84 @@
 <?php
 
+use App\Http\Controllers\Web\Admin;
+use App\Http\Controllers\Web\Auth\LoginController;
+use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\PublicTrackingController;
+use App\Http\Controllers\Web\Toda;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::redirect('/', '/dashboard');
+
+/* ---------- Authentication ---------- */
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+});
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+
+// Session-authenticated private channel auth for the web portal (mobile uses /api/broadcasting/auth).
+Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class, 'authenticate'])
+    ->middleware(['auth']);
+
+/* ---------- Public shared-trip tracking ---------- */
+Route::get('/track/{shareToken}', [PublicTrackingController::class, 'show'])->name('track.show');
+Route::get('/track/{shareToken}/status', [PublicTrackingController::class, 'status'])->name('track.status');
+
+/* ---------- Portal ---------- */
+Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/queue', [DashboardController::class, 'queue'])->name('dashboard.queue');
+
+    /* Super Admin & Admin */
+    Route::middleware('role:SUPER_ADMIN,ADMIN')->prefix('admin')->name('admin.')->group(function () {
+        Route::resource('todas', Admin\TodaManagementController::class)->except('show');
+        Route::resource('terminals', Admin\TerminalGeofenceController::class)->except('show');
+
+        Route::get('drivers', [Admin\AdminDriverAuditController::class, 'index'])->name('drivers.index');
+        Route::get('drivers/{driver}', [Admin\AdminDriverAuditController::class, 'show'])->name('drivers.show');
+        Route::get('drivers/{driver}/documents/{document}', [Admin\AdminDriverAuditController::class, 'document'])->name('drivers.document');
+        Route::post('drivers/{driver}/approve', [Admin\AdminDriverAuditController::class, 'approve'])->name('drivers.approve');
+        Route::post('drivers/{driver}/reject', [Admin\AdminDriverAuditController::class, 'reject'])->name('drivers.reject');
+        Route::post('drivers/{driver}/documents/{document}/verify', [Admin\AdminDriverAuditController::class, 'verifyDocument'])->name('drivers.verify-document');
+
+        Route::resource('users', Admin\UserManagementController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+
+        Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
+        Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
+
+        Route::get('sos', [Admin\LiveSosCommandCenterController::class, 'index'])->name('sos.index');
+        Route::get('sos/feed', [Admin\LiveSosCommandCenterController::class, 'feed'])->name('sos.feed');
+        Route::post('sos/{incident}/status', [Admin\LiveSosCommandCenterController::class, 'updateStatus'])->name('sos.status');
+
+        Route::get('config', [Admin\SystemConfigController::class, 'index'])->name('config.index');
+        Route::put('config', [Admin\SystemConfigController::class, 'update'])->name('config.update');
+
+        Route::get('audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
+    });
+
+    /* TODA President (hard-scoped to users.toda_id) */
+    Route::middleware(['role:TODA_PRESIDENT', 'toda.scope'])->prefix('toda')->name('toda.')->group(function () {
+        Route::get('queue', [Toda\TodaQueueMonitorController::class, 'index'])->name('queue.index');
+        Route::post('queue/{entry}/move', [Toda\TodaQueueMonitorController::class, 'move'])->name('queue.move');
+        Route::post('queue/{entry}/remove', [Toda\TodaQueueMonitorController::class, 'remove'])->name('queue.remove');
+        Route::get('terminals/{terminal}', [Toda\TodaQueueMonitorController::class, 'terminal'])->name('terminals.show');
+
+        Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
+        Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');
+        Route::post('vetting/{membership}/reject', [Toda\DriverVettingController::class, 'reject'])->name('vetting.reject');
+
+        Route::get('fares', [Toda\FareScheduleController::class, 'index'])->name('fares.index');
+        Route::put('fares', [Toda\FareScheduleController::class, 'updateFares'])->name('fares.update');
+        Route::post('fares/peak-hours', [Toda\FareScheduleController::class, 'storePeak'])->name('fares.peak.store');
+        Route::delete('fares/peak-hours/{peak}', [Toda\FareScheduleController::class, 'destroyPeak'])->name('fares.peak.destroy');
+
+        Route::get('qr', [Toda\DestinationQrGeneratorController::class, 'index'])->name('qr.index');
+        Route::post('qr', [Toda\DestinationQrGeneratorController::class, 'store'])->name('qr.store');
+        Route::get('qr/{qr}/poster', [Toda\DestinationQrGeneratorController::class, 'poster'])->name('qr.poster');
+        Route::delete('qr/{qr}', [Toda\DestinationQrGeneratorController::class, 'destroy'])->name('qr.destroy');
+
+        Route::get('wallet', [Toda\TodaWalletController::class, 'index'])->name('wallet.index');
+        Route::post('wallet/{wallet}/credit', [Toda\TodaWalletController::class, 'credit'])->name('wallet.credit');
+    });
 });

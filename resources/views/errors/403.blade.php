@@ -1,0 +1,6 @@
+@extends('errors.layout')
+@section('title', 'Access denied')
+@section('code', '403')
+@section('icon', 'ph-lock-key')
+@section('heading', 'You cannot open this page')
+@section('message', $exception->getMessage() ?: 'Your account does not have permission for this record.')

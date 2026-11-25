@@ -1,0 +1,51 @@
+@extends('layouts.portal')
+
+@section('title', 'TODAs')
+@section('heading', 'TODAs')
+@section('breadcrumb', 'Network')
+@section('actions')
+    <a href="{{ route('admin.todas.create') }}" class="btn-primary"><i class="ph ph-plus" aria-hidden="true"></i> Add TODA</a>
+@endsection
+
+@section('content')
+    <div class="card overflow-hidden">
+        @if ($todas->isEmpty())
+            <x-empty-state icon="ph-users-three" title="No TODAs yet" body="Add the first Tricycle Operators and Drivers Association to start registering terminals and drivers.">
+                <a href="{{ route('admin.todas.create') }}" class="btn-primary">Add TODA</a>
+            </x-empty-state>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[720px]">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="table-head">TODA</th><th class="table-head">Code</th><th class="table-head">LGU</th>
+                            <th class="table-head">President</th><th class="table-head text-right">Terminals</th>
+                            <th class="table-head text-right">Approved drivers</th><th class="table-head text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($todas as $toda)
+                            <tr class="hover:bg-slate-50">
+                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $toda->name }}</span></td>
+                                <td class="table-cell font-mono">{{ $toda->code }}</td>
+                                <td class="table-cell">{{ $toda->lgu_municipality }}</td>
+                                <td class="table-cell">
+                                    @if ($toda->president)
+                                        {{ $toda->president->full_name }}<span class="caption-5 block text-slate-500">{{ $toda->president->phone_number }}</span>
+                                    @else
+                                        <span class="caption-4 text-amber-700">Not assigned</span>
+                                    @endif
+                                </td>
+                                <td class="table-cell text-right font-mono"><a class="text-brand-sky hover:underline" href="{{ route('admin.terminals.index', ['toda' => $toda->id]) }}">{{ $toda->terminals_count }}</a></td>
+                                <td class="table-cell text-right font-mono">{{ $toda->memberships_count }}</td>
+                                <td class="table-cell text-right">
+                                    <a href="{{ route('admin.todas.edit', $toda) }}" class="btn-ghost px-2" title="Edit {{ $toda->name }}"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span class="sr-only">Edit</span></a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+@endsection
