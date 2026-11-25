@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\KycController;
@@ -45,6 +46,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/pending', [TodaPresidentController::class, 'pending']);
         Route::post('/{driver}/endorse', [TodaPresidentController::class, 'endorse'])->whereUuid('driver');
         Route::post('/{driver}/reject', [TodaPresidentController::class, 'reject'])->whereUuid('driver');
+    });
+
+    // Gate 6: admin final approval and 5-minute document links (Task 3.4).
+    Route::prefix('admin/drivers')->middleware(['auth:sanctum', 'role:SUPER_ADMIN,ADMIN'])->group(function () {
+        Route::get('/', [AdminDriverApprovalController::class, 'index']);
+        Route::get('/{driver}', [AdminDriverApprovalController::class, 'show'])->whereUuid('driver');
+        Route::get('/{driver}/documents/{document}', [AdminDriverApprovalController::class, 'document'])->whereUuid(['driver', 'document']);
+        Route::post('/{driver}/approve', [AdminDriverApprovalController::class, 'approve'])->whereUuid('driver');
+        Route::post('/{driver}/reject', [AdminDriverApprovalController::class, 'reject'])->whereUuid('driver');
     });
 
     // eKYC: each attempt is a paid vendor call, so 5 per hour per user.

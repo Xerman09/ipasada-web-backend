@@ -5,14 +5,12 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DriverDocument;
 use App\Models\DriverProfile;
-use App\Models\DriverWallet;
 use App\Models\KycVerification;
 use App\Models\PassengerProfile;
 use App\Services\ActivityLoggerService;
+use App\Services\DriverApprovalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
@@ -22,7 +20,7 @@ class AdminDriverAuditController extends Controller
 {
     public const STATUSES = ['SUBMITTED', 'ENDORSED_BY_TODA', 'APPROVED', 'REJECTED', 'SUSPENDED', 'EXPIRED', 'DRAFT'];
 
-    public function __construct(private ActivityLoggerService $logger) {}
+    public function __construct(private ActivityLoggerService $logger, private DriverApprovalService $approval) {}
 
     public function index(Request $request): View
     {
@@ -65,14 +63,7 @@ class AdminDriverAuditController extends Controller
     {
         abort_unless($document->driver_id === $driver->user_id, 404);
 
-        $this->logger->log('driver_document_viewed', $document, null, [
-            'document_type' => $document->document_type,
-            'driver_id' => $driver->user_id,
-        ]);
-
-        return redirect()->away(
-            Storage::disk('private_vault')->temporaryUrl($document->file_path, now()->addMinutes(5))
-        );
+        return redirect()->away($this->approval->documentLink($document)['url']);
     }
 
     public function verifyDocument(DriverProfile $driver, DriverDocument $document, Request $request): RedirectResponse
@@ -87,17 +78,12 @@ class AdminDriverAuditController extends Controller
 
     public function approve(DriverProfile $driver): RedirectResponse
     {
-        if (! in_array($driver->verification_status, ['ENDORSED_BY_TODA', 'SUSPENDED', 'EXPIRED'], true)) {
+        if (! in_array($driver->verification_status, DriverApprovalService::APPROVABLE, true)) {
             return back()->withErrors(['driver' => 'Only drivers endorsed by their TODA can be approved.']);
         }
 
-        DB::transaction(function () use ($driver) {
-            $driver->update(['verification_status' => 'APPROVED']);
-            $driver->user->todaMemberships()->whereNotNull('endorsed_at')->whereNull('approved_at')->update(['approved_at' => now()]);
-            DriverWallet::firstOrCreate(['driver_id' => $driver->user_id], ['balance' => 0.00, 'is_locked' => false]);
-        });
+        $this->approval->approve($driver);
 
-        // FCM "Your driver account is fully approved!" is sent once push delivery lands (Phase 3).
         return redirect()->route('admin.drivers.show', $driver)->with('status', ($driver->user->full_name ?? 'Driver').' is approved and their wallet is ready.');
     }
 
@@ -107,13 +93,12 @@ class AdminDriverAuditController extends Controller
             'reason.min' => 'Give the driver a reason of at least 10 characters so they know what to fix.',
         ]);
 
-        $old = $driver->verification_status;
-        $driver->update(['verification_status' => 'REJECTED']);
-        $this->logger->log('driver_rejected', $driver, ['verification_status' => $old], [
-            'verification_status' => 'REJECTED',
-            'reason' => $data['reason'],
-        ]);
+        if (! in_array($driver->verification_status, DriverApprovalService::REJECTABLE, true)) {
+            return back()->withErrors(['driver' => 'Only applications still in review can be rejected.']);
+        }
 
-        return redirect()->route('admin.drivers.show', $driver)->with('status', 'The application was rejected and the reason was logged.');
+        $this->approval->reject($driver, $data['reason']);
+
+        return redirect()->route('admin.drivers.show', $driver)->with('status', 'The application was rejected and the driver can see the reason.');
     }
 }
