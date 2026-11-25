@@ -61,6 +61,7 @@ class AppLoginController extends Controller
                 'full_name' => $user->full_name,
                 'phone_number' => $user->phone_number,
                 'role' => $user->role->value,
+                'toda_id' => $user->toda_id,
             ],
         ]);
     }
