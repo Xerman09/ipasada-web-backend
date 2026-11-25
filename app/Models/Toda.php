@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use App\Traits\HasCustomSoftDeletes;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use MatanYadaev\EloquentSpatial\Objects\Polygon;
+use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
+
+class Toda extends Model
+{
+    use HasUuids, HasCustomSoftDeletes, HasSpatial;
+
+    protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
+
+    protected function casts(): array
+    {
+        return [
+            'boundary_polygon' => Polygon::class,
+        ];
+    }
+
+    public function president(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'president_user_id');
+    }
+
+    public function terminals(): HasMany
+    {
+        return $this->hasMany(Terminal::class, 'toda_id');
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(DriverTodaMembership::class, 'toda_id');
+    }
+
+    public function fareRules(): HasMany
+    {
+        return $this->hasMany(FareRule::class, 'toda_id');
+    }
+
+    public function peakHourSchedules(): HasMany
+    {
+        return $this->hasMany(PeakHourSchedule::class, 'toda_id');
+    }
+}

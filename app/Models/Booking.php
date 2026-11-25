@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use App\Observers\AuditObserver;
+use App\Traits\HasCustomSoftDeletes;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use MatanYadaev\EloquentSpatial\Objects\Point;
+use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
+
+#[ObservedBy([AuditObserver::class])]
+class Booking extends Model
+{
+    use HasUuids, HasCustomSoftDeletes, HasSpatial;
+
+    protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
+
+    protected $hidden = ['boarding_pin'];
+
+    protected function casts(): array
+    {
+        return [
+            'calculated_fare' => 'decimal:2',
+            'discount_amount_applied' => 'decimal:2',
+            'pickup_distance_offset_meters' => 'decimal:2',
+            'origin_risk_score' => 'integer',
+            'pickup_location' => Point::class,
+            'dropoff_location' => Point::class,
+        ];
+    }
+
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class, 'trip_id');
+    }
+
+    public function passenger(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'passenger_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'booking_id');
+    }
+
+    public function dispatchLogs(): HasMany
+    {
+        return $this->hasMany(DispatchLog::class, 'booking_id');
+    }
+
+    public function rating(): HasOne
+    {
+        return $this->hasOne(RatingFeedback::class, 'booking_id');
+    }
+}
