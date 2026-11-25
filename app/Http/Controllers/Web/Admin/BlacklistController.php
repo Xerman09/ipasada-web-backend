@@ -16,7 +16,7 @@ class BlacklistController extends Controller
 {
     public static function hash(string $value): string
     {
-        return hash('sha256', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $value)));
+        return IdentityBlacklist::hashIdentifier($value);
     }
 
     public function index(): View

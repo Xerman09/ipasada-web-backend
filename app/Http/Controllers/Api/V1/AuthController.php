@@ -1,0 +1,269 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\DriverProfile;
+use App\Models\IdentityBlacklist;
+use App\Models\PassengerProfile;
+use App\Models\User;
+use App\Models\UserConsent;
+use App\Services\OtpService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Mobile app authentication (Task 2.2): OTP, passenger/driver sign-up with the
+ * device cap and identity blacklist, sign-in, FCM token, profile and sign-out.
+ */
+class AuthController extends Controller
+{
+    /** SIM Registration Act guard: at most this many live accounts per device. */
+    public const MAX_ACCOUNTS_PER_DEVICE = 2;
+
+    public const PRIVACY_POLICY_VERSION = '1.0';
+
+    private const PHONE_RULE = ['required', 'string', 'regex:'.OtpService::PHONE_REGEX];
+
+    private const PHONE_MESSAGE = ['phone_number.regex' => 'Use the +639XXXXXXXXX format, for example +639171234567.'];
+
+    public function __construct(private readonly OtpService $otp) {}
+
+    /** POST /auth/otp/send */
+    public function sendOtp(Request $request): JsonResponse
+    {
+        $request->validate(['phone_number' => ['required', 'string', 'max:20']]);
+
+        $result = $this->otp->sendOtp($request->string('phone_number'), $request->ip());
+
+        return response()->json(['message' => 'We sent a 6-digit code to your phone.', ...$result]);
+    }
+
+    /** POST /auth/register-passenger */
+    public function registerPassenger(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'phone_number' => self::PHONE_RULE,
+            'otp' => ['required', 'digits:6'],
+            'full_name' => ['required', 'string', 'max:150'],
+            'consent_given' => ['accepted'],
+            'device_fingerprint' => ['required', 'string', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+        ], self::PHONE_MESSAGE);
+
+        $this->assertCanRegister($data);
+
+        $user = DB::transaction(function () use ($data, $request) {
+            $user = $this->createUser($data, UserRole::PASSENGER);
+            PassengerProfile::create(['user_id' => $user->id]);
+            $this->recordConsent($user, $request);
+
+            return $user;
+        });
+
+        return $this->tokenResponse($user, $data['device_fingerprint'], 201);
+    }
+
+    /** POST /auth/register-driver */
+    public function registerDriver(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'phone_number' => self::PHONE_RULE,
+            'otp' => ['required', 'digits:6'],
+            'full_name' => ['required', 'string', 'max:150'],
+            'consent_given' => ['accepted'],
+            'device_fingerprint' => ['required', 'string', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
+            'license_expiration_date' => ['required', 'date', 'after:today'],
+        ], self::PHONE_MESSAGE + ['license_expiration_date.after' => 'Your driver\'s license has expired. Renew it before signing up.']);
+
+        $licenseNumber = strtoupper($data['license_number']);
+
+        if (IdentityBlacklist::hasLicense($licenseNumber)) {
+            abort(403, 'This license number cannot be used to register. Contact iTrike support.');
+        }
+        if (DriverProfile::where('license_number', $licenseNumber)->exists()) {
+            throw ValidationException::withMessages(['license_number' => 'This license number is already registered to another driver.']);
+        }
+
+        $this->assertCanRegister($data);
+
+        $user = DB::transaction(function () use ($data, $licenseNumber, $request) {
+            $user = $this->createUser($data, UserRole::DRIVER);
+            DriverProfile::create([
+                'user_id' => $user->id,
+                'license_number' => $licenseNumber,
+                'license_expiration_date' => $data['license_expiration_date'],
+                'verification_status' => 'DRAFT',
+            ]);
+            $this->recordConsent($user, $request);
+
+            return $user;
+        });
+
+        return $this->tokenResponse($user, $data['device_fingerprint'], 201);
+    }
+
+    /** POST /auth/login with a password or an OTP. `app` limits the role to rider or customer. */
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'phone_number' => self::PHONE_RULE,
+            'password' => ['required_without:otp', 'nullable', 'string'],
+            'otp' => ['required_without:password', 'nullable', 'digits:6'],
+            'app' => ['nullable', 'in:rider,customer'],
+            'device_fingerprint' => ['nullable', 'string', 'max:255'],
+        ], self::PHONE_MESSAGE);
+
+        $throttleKey = 'app-login|'.Str::lower($data['phone_number']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            throw ValidationException::withMessages([
+                'phone_number' => 'Too many attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.',
+            ]);
+        }
+
+        $usesOtp = filled($data['otp'] ?? null);
+        $user = User::where('phone_number', $data['phone_number'])->where('is_active', true)->first();
+        $valid = $user && ($usesOtp
+            ? $this->otp->verifyOtp($data['phone_number'], $data['otp'])
+            : Hash::check($data['password'], $user->password));
+
+        if (! $valid) {
+            RateLimiter::hit($throttleKey, 300);
+            throw ValidationException::withMessages([
+                'phone_number' => $usesOtp
+                    ? 'That code is wrong or has expired. Request a new one.'
+                    : 'That phone number and password do not match an active account.',
+            ]);
+        }
+
+        $allowed = match ($data['app'] ?? null) {
+            'rider' => [UserRole::DRIVER],
+            'customer' => [UserRole::PASSENGER],
+            default => [UserRole::DRIVER, UserRole::PASSENGER],
+        };
+        if (! $user->hasRole(...$allowed)) {
+            throw ValidationException::withMessages(['phone_number' => 'This account cannot sign in to this app.']);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        return $this->tokenResponse($user, $data['device_fingerprint'] ?? $request->header('X-Device-Fingerprint'));
+    }
+
+    /** POST /auth/fcm-token */
+    public function updateFcmToken(Request $request): JsonResponse
+    {
+        $data = $request->validate(['fcm_token' => ['required', 'string', 'max:4096']]);
+        $request->user()->update(['fcm_token' => $data['fcm_token']]);
+
+        return response()->json(['message' => 'Push notifications are set up for this device.']);
+    }
+
+    /** GET /auth/me: profile, current TODA membership and active vehicle. */
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $payload = $this->userPayload($user);
+
+        if ($user->hasRole(UserRole::DRIVER)) {
+            $profile = $user->driverProfile;
+            $membership = $user->todaMemberships()->where('is_active', true)->with('toda:id,name,code')->latest()->first();
+            $vehicle = $user->vehicles()->where('is_active', true)->latest()->first();
+
+            $payload += [
+                'driver_profile' => $profile?->only(['driver_code', 'license_expiration_date', 'verification_status', 'rating_avg', 'total_trips']),
+                'toda_membership' => $membership ? [
+                    'toda_id' => $membership->toda_id,
+                    'toda_name' => $membership->toda?->name,
+                    'toda_code' => $membership->toda?->code,
+                    'body_number' => $membership->body_number,
+                    'approved_at' => $membership->approved_at,
+                ] : null,
+                'active_vehicle' => $vehicle?->only(['id', 'plate_number', 'make_model', 'mtop_number', 'mtop_expiration_date']),
+            ];
+        }
+
+        if ($user->hasRole(UserRole::PASSENGER)) {
+            $payload['passenger_profile'] = $user->passengerProfile?->only(['kyc_tier', 'discount_type', 'discount_id_verified', 'no_show_strike_count', 'is_suspended']);
+        }
+
+        return response()->json($payload);
+    }
+
+    /** POST /auth/logout */
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['message' => 'Signed out.']);
+    }
+
+    /** Shared sign-up guards: unused phone number, device cap, then the OTP (checked last so it is not wasted). */
+    private function assertCanRegister(array $data): void
+    {
+        if (User::withoutGlobalScopes()->where('phone_number', $data['phone_number'])->exists()) {
+            throw ValidationException::withMessages(['phone_number' => 'This number already has an iTrike account. Sign in instead.']);
+        }
+
+        $accountsOnDevice = User::where('device_fingerprint', $data['device_fingerprint'])->where('is_delete', false)->count();
+        if ($accountsOnDevice >= self::MAX_ACCOUNTS_PER_DEVICE) {
+            abort(403, 'This phone already has the maximum of '.self::MAX_ACCOUNTS_PER_DEVICE.' iTrike accounts.');
+        }
+
+        if (! $this->otp->verifyOtp($data['phone_number'], $data['otp'])) {
+            throw ValidationException::withMessages(['otp' => 'That code is wrong or has expired. Request a new one.']);
+        }
+    }
+
+    private function createUser(array $data, UserRole $role): User
+    {
+        return User::create([
+            'full_name' => $data['full_name'],
+            'phone_number' => $data['phone_number'],
+            'phone_verified_at' => now(),
+            // OTP-only accounts get an unusable random password until they set one.
+            'password' => Hash::make($data['password'] ?? Str::random(40)),
+            'role' => $role,
+            'device_fingerprint' => $data['device_fingerprint'],
+        ]);
+    }
+
+    /** RA 10173 (Data Privacy Act) consent record with IP and user agent. */
+    private function recordConsent(User $user, Request $request): void
+    {
+        UserConsent::create([
+            'user_id' => $user->id,
+            'consent_type' => 'PRIVACY_POLICY',
+            'policy_version' => self::PRIVACY_POLICY_VERSION,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'consented_at' => now(),
+        ]);
+    }
+
+    private function tokenResponse(User $user, ?string $deviceName, int $status = 200): JsonResponse
+    {
+        $token = $user->createToken(Str::limit($deviceName ?: 'itrike-app', 100, ''))->plainTextToken;
+
+        return response()->json(['token' => $token, 'user' => $this->userPayload($user)], $status);
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'full_name' => $user->full_name,
+            'phone_number' => $user->phone_number,
+            'role' => $user->role->value,
+            'toda_id' => $user->toda_id,
+        ];
+    }
+}

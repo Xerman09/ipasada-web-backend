@@ -1,7 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\AppLoginController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\AuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -12,11 +11,19 @@ Route::prefix('v1')->group(function () {
         'time' => now()->toIso8601String(),
     ]);
 
-    // Rider and passenger app sign-in (Sanctum token).
-    Route::post('/auth/login', [AppLoginController::class, 'store']);
+    Route::prefix('auth')->group(function () {
+        // OtpService enforces its own 3-per-hour limit; this guards the sign-up/sign-in endpoints.
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::post('/otp/send', [AuthController::class, 'sendOtp']);
+            Route::post('/register-passenger', [AuthController::class, 'registerPassenger']);
+            Route::post('/register-driver', [AuthController::class, 'registerDriver']);
+            Route::post('/login', [AuthController::class, 'login']);
+        });
 
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::post('/auth/logout', [AppLoginController::class, 'destroy']);
-        Route::get('/user', fn (Request $request) => $request->user());
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/fcm-token', [AuthController::class, 'updateFcmToken']);
+            Route::post('/logout', [AuthController::class, 'logout']);
+        });
     });
 });
