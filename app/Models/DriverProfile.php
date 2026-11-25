@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ObservedBy([AuditObserver::class])]
 class DriverProfile extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
@@ -20,6 +20,7 @@ class DriverProfile extends Model
     {
         return [
             'license_expiration_date' => 'date',
+            'rejected_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'total_trips' => 'integer',
         ];

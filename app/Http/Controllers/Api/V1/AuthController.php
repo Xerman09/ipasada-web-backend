@@ -111,14 +111,14 @@ class AuthController extends Controller
         return $this->tokenResponse($user, $data['device_fingerprint'], 201);
     }
 
-    /** POST /auth/login with a password or an OTP. `app` limits the role to rider or customer. */
+    /** POST /auth/login with a password or an OTP. `app` limits the role: rider, customer or toda (presidents). */
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
             'phone_number' => self::PHONE_RULE,
             'password' => ['required_without:otp', 'nullable', 'string'],
             'otp' => ['required_without:password', 'nullable', 'digits:6'],
-            'app' => ['nullable', 'in:rider,customer'],
+            'app' => ['nullable', 'in:rider,customer,toda'],
             'device_fingerprint' => ['nullable', 'string', 'max:255'],
         ], self::PHONE_MESSAGE);
 
@@ -147,6 +147,8 @@ class AuthController extends Controller
         $allowed = match ($data['app'] ?? null) {
             'rider' => [UserRole::DRIVER],
             'customer' => [UserRole::PASSENGER],
+            // TODA presidents vet drivers over the API (Task 3.3); they must ask for it explicitly.
+            'toda' => [UserRole::TODA_PRESIDENT],
             default => [UserRole::DRIVER, UserRole::PASSENGER],
         };
         if (! $user->hasRole(...$allowed)) {

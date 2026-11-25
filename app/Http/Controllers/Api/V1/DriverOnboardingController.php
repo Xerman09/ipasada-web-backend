@@ -202,7 +202,7 @@ class DriverOnboardingController extends Controller
             return response()->json(['message' => 'Your application is not complete yet.', ...$progress], 422);
         }
 
-        $profile->update(['verification_status' => 'SUBMITTED']);
+        $profile->update(['verification_status' => 'SUBMITTED', 'rejection_reason' => null, 'rejected_at' => null]);
 
         return response()->json(['message' => 'Application sent. Your TODA president will review it.', ...$this->progress($user->fresh())]);
     }
@@ -242,6 +242,7 @@ class DriverOnboardingController extends Controller
 
         return [
             'verification_status' => $profile?->verification_status,
+            'rejection_reason' => $profile?->rejection_reason,
             'gates' => $gates,
             'missing' => array_values(array_map(fn ($g) => $labels[$g], array_keys(array_filter($gates, fn ($done) => ! $done)))),
             'missing_documents' => array_values(array_diff(self::REQUIRED_DOCUMENTS, $documents->pluck('document_type')->all())),

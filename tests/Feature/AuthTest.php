@@ -220,6 +220,13 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'wrong'])->assertStatus(422);
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'secret-pass', 'app' => 'customer'])->assertStatus(422);
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[1], 'password' => 'secret-pass'])->assertStatus(422);
+
+        // TODA presidents sign in only when they ask for the toda app.
+        $this->makeUser(UserRole::TODA_PRESIDENT, self::PHONES[2]);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => 'secret-pass'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => 'secret-pass', 'app' => 'toda'])
+            ->assertOk()->assertJsonPath('user.role', 'TODA_PRESIDENT');
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'secret-pass', 'app' => 'toda'])->assertStatus(422);
     }
 
     public function test_me_returns_driver_toda_membership_and_fcm_token_and_logout_work(): void

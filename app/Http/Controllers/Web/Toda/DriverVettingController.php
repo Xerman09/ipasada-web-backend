@@ -5,20 +5,18 @@ namespace App\Http\Controllers\Web\Toda;
 use App\Http\Controllers\Controller;
 use App\Models\DriverDocument;
 use App\Models\DriverTodaMembership;
-use App\Services\ActivityLoggerService;
+use App\Services\DriverVettingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
  * Gate 5: TODA President vetting and body number endorsement.
+ * The endorse and reject rules live in DriverVettingService, shared with the API.
  */
 class DriverVettingController extends Controller
 {
-    public function __construct(private ActivityLoggerService $logger) {}
+    public function __construct(private DriverVettingService $vetting) {}
 
     public function index(Request $request): View
     {
@@ -48,31 +46,12 @@ class DriverVettingController extends Controller
 
     public function endorse(Request $request, DriverTodaMembership $membership): RedirectResponse
     {
-        $todaId = $request->user()->toda_id;
+        $data = $request->validate(
+            ['body_number' => DriverVettingService::bodyNumberRules($membership)],
+            ['body_number.unique' => DriverVettingService::BODY_NUMBER_TAKEN],
+        );
 
-        $data = $request->validate([
-            'body_number' => [
-                'required', 'string', 'max:30', 'alpha_dash',
-                Rule::unique('driver_toda_memberships', 'body_number')
-                    ->where('toda_id', $todaId)->where('is_active', 1)->where('is_delete', 0)
-                    ->ignore($membership->id),
-            ],
-        ], ['body_number.unique' => 'Body number :input is already assigned to another active driver in your TODA.']);
-
-        $alreadyActiveElsewhere = DriverTodaMembership::where('driver_id', $membership->driver_id)
-            ->where('is_active', true)
-            ->whereKeyNot($membership->id)
-            ->exists();
-        if ($alreadyActiveElsewhere) {
-            throw ValidationException::withMessages(['body_number' => 'This driver is still an active member of another TODA. They must leave it first.']);
-        }
-
-        DB::transaction(function () use ($membership, $data) {
-            $membership->update(['body_number' => strtoupper($data['body_number']), 'is_active' => true, 'endorsed_at' => now()]);
-            $membership->driver->driverProfile->update(['verification_status' => 'ENDORSED_BY_TODA']);
-        });
-
-        $this->logger->log('driver_endorsed_by_toda', $membership, null, ['body_number' => $membership->body_number]);
+        $membership = $this->vetting->endorse($membership, $data['body_number']);
 
         return back()->with('status', ($membership->driver->full_name ?? 'Driver')." is endorsed with body number {$membership->body_number}. An administrator will give final approval.");
     }
@@ -83,13 +62,8 @@ class DriverVettingController extends Controller
             'reason.min' => 'Give the driver a reason of at least 10 characters so they know what to fix.',
         ]);
 
-        DB::transaction(function () use ($membership) {
-            $membership->driver->driverProfile->update(['verification_status' => 'REJECTED']);
-            $membership->delete();
-        });
+        $this->vetting->reject($membership, $data['reason']);
 
-        $this->logger->log('driver_rejected_by_toda', $membership, null, ['reason' => $data['reason']]);
-
-        return back()->with('status', 'The application was rejected and the reason was logged.');
+        return back()->with('status', 'The application was rejected and the driver can see the reason.');
     }
 }

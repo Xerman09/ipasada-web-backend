@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\KycController;
+use App\Http\Controllers\Api\V1\TodaPresidentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -37,6 +38,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/documents', [DriverOnboardingController::class, 'uploadDocument'])->middleware('throttle:30,60');
         Route::post('/vehicle', [DriverOnboardingController::class, 'registerVehicle']);
         Route::post('/submit', [DriverOnboardingController::class, 'submit']);
+    });
+
+    // Gate 5: TODA president vetting (Task 3.3).
+    Route::prefix('toda/drivers')->middleware(['auth:sanctum', 'role:TODA_PRESIDENT', 'toda.scope'])->group(function () {
+        Route::get('/pending', [TodaPresidentController::class, 'pending']);
+        Route::post('/{driver}/endorse', [TodaPresidentController::class, 'endorse'])->whereUuid('driver');
+        Route::post('/{driver}/reject', [TodaPresidentController::class, 'reject'])->whereUuid('driver');
     });
 
     // eKYC: each attempt is a paid vendor call, so 5 per hour per user.

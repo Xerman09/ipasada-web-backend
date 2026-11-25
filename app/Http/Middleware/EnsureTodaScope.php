@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Toda;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -42,6 +43,11 @@ class EnsureTodaScope
     {
         if ($model instanceof Toda) {
             return $model->id === $todaId;
+        }
+
+        // users.toda_id only scopes presidents; a bound driver is checked in the controller.
+        if ($model instanceof User) {
+            return true;
         }
 
         if (array_key_exists('toda_id', $model->getAttributes())) {
