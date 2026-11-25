@@ -41,6 +41,12 @@ return [
         'sender' => env('SEMAPHORE_SENDER_NAME', 'iTrike'),
     ],
 
+    // Firebase Cloud Messaging (HTTP v1). FCM_CREDENTIALS is the path to the service-account JSON file.
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'credentials' => env('FCM_CREDENTIALS'),
+    ],
+
     // eKYC vendor (see App\Services\Kyc\HttpKycProvider). Driver: fake | http; blank picks fake locally.
     'kyc' => [
         'driver' => env('KYC_DRIVER'),
