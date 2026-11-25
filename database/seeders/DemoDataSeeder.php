@@ -29,7 +29,7 @@ use MatanYadaev\EloquentSpatial\Objects\Polygon;
 
 /**
  * Local-only demo data so the portals have something to show.
- * Demo portal logins share DEMO_ACCOUNT_PASSWORD from .env.
+ * Every demo login (portal, rider and passenger) shares DEMO_ACCOUNT_PASSWORD from .env.
  */
 class DemoDataSeeder extends Seeder
 {
@@ -43,7 +43,7 @@ class DemoDataSeeder extends Seeder
     {
         $this->password = Hash::make(env('DEMO_ACCOUNT_PASSWORD') ?: Str::random(32));
         if (! env('DEMO_ACCOUNT_PASSWORD')) {
-            $this->command?->warn('DEMO_ACCOUNT_PASSWORD is not set; demo portal accounts get a random password.');
+            $this->command?->warn('DEMO_ACCOUNT_PASSWORD is not set; demo accounts get a random password.');
         }
 
         $todaA = Toda::where('code', 'SPL-POB-01')->firstOrFail();
@@ -120,7 +120,7 @@ class DemoDataSeeder extends Seeder
     private function driver(string $name, Toda $toda, string $status, string $body, string $plate, ?float $balance = null): User
     {
         $user = User::create([
-            'full_name' => $name, 'phone_number' => '+63'.$this->phone++, 'password' => Hash::make(Str::random(32)),
+            'full_name' => $name, 'phone_number' => '+63'.$this->phone++, 'password' => $this->password,
             'role' => UserRole::DRIVER, 'phone_verified_at' => now(), 'device_fingerprint' => 'demo-'.Str::uuid(),
         ]);
 
@@ -191,7 +191,7 @@ class DemoDataSeeder extends Seeder
     {
         $passengers = collect(['Maria Clarisse Ocampo', 'Liza Fernandez', 'Paolo Manalo'])->map(function ($name) {
             $u = User::create([
-                'full_name' => $name, 'phone_number' => '+63'.$this->phone++, 'password' => Hash::make(Str::random(32)),
+                'full_name' => $name, 'phone_number' => '+63'.$this->phone++, 'password' => $this->password,
                 'role' => UserRole::PASSENGER, 'phone_verified_at' => now(), 'device_fingerprint' => 'demo-'.Str::uuid(),
             ]);
             PassengerProfile::create(['user_id' => $u->id]);
