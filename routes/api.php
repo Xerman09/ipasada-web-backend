@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
+use App\Http\Controllers\Api\V1\TripExecutionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -68,6 +69,14 @@ Route::prefix('v1')->group(function () {
     Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);
+    });
+
+    // Trip execution and boarding PIN handshake (Task 6.3).
+    Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->group(function () {
+        Route::post('/trips/{trip}/arrive', [TripExecutionController::class, 'arrive'])->whereUuid('trip');
+        Route::post('/trips/{trip}/complete', [TripExecutionController::class, 'complete'])->whereUuid('trip');
+        Route::post('/bookings/{booking}/pickup', [TripExecutionController::class, 'pickup'])->whereUuid('booking')->middleware('throttle:30,1');
+        Route::post('/bookings/{booking}/dropoff', [TripExecutionController::class, 'dropoff'])->whereUuid('booking');
     });
 
     // Gate 5: TODA president vetting (Task 3.3).

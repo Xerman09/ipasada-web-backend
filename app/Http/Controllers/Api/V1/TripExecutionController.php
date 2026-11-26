@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Events\TerminalQueueUpdated;
+use App\Events\TripStatusChanged;
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\QueueLog;
+use App\Models\TerminalQueue;
+use App\Models\Trip;
+use App\Services\ActivityLoggerService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+
+/**
+ * Trip execution and the boarding PIN handshake (Task 6.3). Routes: auth:sanctum,
+ * role:DRIVER, driver.approved. Only the trip's own driver can act on it.
+ */
+class TripExecutionController extends Controller
+{
+    /** Wrong PIN tries per booking before a 15-minute lockout (a 4-digit PIN must not be guessable). */
+    public const MAX_PIN_ATTEMPTS = 5;
+
+    public function __construct(private readonly ActivityLoggerService $logger) {}
+
+    /**
+     * POST /driver/trips/{trip}/arrive {booking_id?}: the driver is at the pickup. Starts that
+     * passenger's 5-minute wait. booking_id is needed only when several passengers wait.
+     */
+    public function arrive(Request $request, Trip $trip): JsonResponse
+    {
+        $this->assertOwnTrip($request, $trip);
+        abort_unless(in_array($trip->status, ['ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS'], true), 409, 'This trip is already finished.');
+        $data = $request->validate(['booking_id' => ['nullable', 'uuid']]);
+
+        $waiting = $trip->bookings()->where('status', 'ACCEPTED')->whereNull('driver_arrived_at')
+            ->when($data['booking_id'] ?? null, fn ($q, $id) => $q->whereKey($id))->get();
+        if ($waiting->isEmpty()) {
+            abort(409, 'No passenger on this trip is waiting to be picked up.');
+        }
+        if ($waiting->count() > 1) {
+            abort(422, 'Several passengers are waiting. Send booking_id for the pickup you are at.');
+        }
+
+        $booking = $waiting->first();
+        DB::transaction(function () use ($trip, $booking) {
+            $booking->update(['driver_arrived_at' => now()]);
+            if ($trip->status === 'ASSIGNED') {
+                $trip->update(['status' => 'DRIVER_ARRIVED']);
+            }
+        });
+
+        TripStatusChanged::safeDispatch($trip->fresh(), 'DRIVER_ARRIVED', $booking->fresh());
+
+        return response()->json([
+            'message' => 'Arrival recorded. The passenger has 5 minutes to board.',
+            'trip_status' => $trip->fresh()->status,
+            'booking_id' => $booking->id,
+            'wait_ends_at' => $booking->fresh()->driver_arrived_at->addSeconds(TripStatusChanged::WAIT_SECONDS)->toIso8601String(),
+        ]);
+    }
+
+    /** POST /driver/bookings/{booking}/pickup {boarding_pin}: the passenger tells the driver their PIN. */
+    public function pickup(Request $request, Booking $booking): JsonResponse
+    {
+        $trip = $this->tripOf($request, $booking);
+        $data = $request->validate(['boarding_pin' => ['required', 'string', 'size:4']]);
+        abort_unless($booking->status === 'ACCEPTED', 409, $booking->status === 'BOARDED' ? 'This passenger is already on board.' : 'This booking cannot be picked up.');
+
+        $limiterKey = 'boarding-pin:'.$booking->id;
+        if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_PIN_ATTEMPTS)) {
+            return response()->json([
+                'message' => 'Too many wrong PINs. Ask the passenger to show the PIN in their iTrike app, then try again in '.ceil(RateLimiter::availableIn($limiterKey) / 60).' minute(s).',
+                'reason' => 'PIN_LOCKED',
+            ], 429);
+        }
+
+        if (! hash_equals($booking->boarding_pin, $data['boarding_pin'])) {
+            RateLimiter::hit($limiterKey, 900);
+            if (RateLimiter::attempts($limiterKey) >= self::MAX_PIN_ATTEMPTS) {
+                $this->logger->log('boarding_pin_locked', $booking, null, ['driver_id' => $request->user()->id]);
+            }
+
+            return response()->json(['message' => 'Invalid Boarding PIN. Boarding denied.', 'reason' => 'INVALID_PIN'], 422);
+        }
+
+        RateLimiter::clear($limiterKey);
+        DB::transaction(function () use ($trip, $booking) {
+            $booking->update(['status' => 'BOARDED', 'boarded_at' => now()]);
+            if ($trip->status !== 'IN_PROGRESS') {
+                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? now()]);
+            }
+        });
+
+        TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
+
+        return response()->json(['message' => 'PIN confirmed. Passenger on board.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS']);
+    }
+
+    /** POST /driver/bookings/{booking}/dropoff */
+    public function dropoff(Request $request, Booking $booking): JsonResponse
+    {
+        $trip = $this->tripOf($request, $booking);
+        abort_unless($booking->status === 'BOARDED', 409, 'Only a passenger on board can be dropped off.');
+
+        $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => now()]);
+        TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
+
+        return response()->json([
+            'message' => 'Passenger dropped off.',
+            'booking_status' => 'COMPLETED',
+            'fare' => (float) $booking->calculated_fare,
+            'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
+        ]);
+    }
+
+    /**
+     * POST /driver/trips/{trip}/complete: every passenger must be dropped off (or marked a
+     * no-show) first. The driver is released and rejoins a queue to get the next ride.
+     */
+    public function complete(Request $request, Trip $trip): JsonResponse
+    {
+        $this->assertOwnTrip($request, $trip);
+        abort_unless($trip->status === 'IN_PROGRESS', 409, $trip->status === 'COMPLETED' ? 'This trip is already completed.' : 'Pick up a passenger before completing the trip.');
+
+        $open = $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count();
+        abort_if($open > 0, 409, "Drop off every passenger first ({$open} still on this trip).");
+
+        DB::transaction(function () use ($trip) {
+            $trip->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+            $trip->driver->driverProfile?->increment('total_trips');
+
+            // Release the tricycle: the ON_TRIP queue slot closes; the driver joins a queue again for the next ride.
+            TerminalQueue::where('driver_id', $trip->driver_id)->where('status', 'ON_TRIP')->get()->each(function (TerminalQueue $slot) use ($trip) {
+                $slot->update(['status' => 'OFFLINE']);
+                QueueLog::create(['terminal_id' => $slot->terminal_id, 'driver_id' => $trip->driver_id, 'event' => 'TRIP_COMPLETED', 'notes' => "Completed trip {$trip->id}."]);
+            });
+        });
+
+        TripStatusChanged::safeDispatch($trip->fresh(), 'TRIP_COMPLETED');
+        if ($trip->terminal_id) {
+            TerminalQueueUpdated::safeDispatch($trip->terminal_id, 'trip_completed');
+        }
+
+        $completed = $trip->bookings()->where('status', 'COMPLETED');
+
+        return response()->json([
+            'message' => 'Trip completed. Rejoin a terminal queue for your next ride.',
+            'trip_status' => 'COMPLETED',
+            'passengers' => $completed->count(),
+            'gross_fare' => round((float) $completed->sum('calculated_fare'), 2),
+        ]);
+    }
+
+    private function assertOwnTrip(Request $request, Trip $trip): void
+    {
+        abort_unless($trip->driver_id === $request->user()->id, 404, 'Trip not found.');
+    }
+
+    private function tripOf(Request $request, Booking $booking): Trip
+    {
+        $trip = $booking->trip;
+        abort_unless($trip && $trip->driver_id === $request->user()->id, 404, 'Booking not found.');
+
+        return $trip;
+    }
+}

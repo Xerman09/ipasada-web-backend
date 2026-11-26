@@ -16,7 +16,7 @@ use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
 #[ObservedBy([AuditObserver::class])]
 class Booking extends Model
 {
-    use HasUuids, HasCustomSoftDeletes, HasSpatial;
+    use HasCustomSoftDeletes, HasSpatial, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
@@ -29,6 +29,9 @@ class Booking extends Model
             'discount_amount_applied' => 'decimal:2',
             'pickup_distance_offset_meters' => 'decimal:2',
             'origin_risk_score' => 'integer',
+            'driver_arrived_at' => 'datetime',
+            'boarded_at' => 'datetime',
+            'dropped_off_at' => 'datetime',
             'pickup_location' => Point::class,
             'dropoff_location' => Point::class,
         ];
