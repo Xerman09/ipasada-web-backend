@@ -16,6 +16,7 @@ use App\Rules\ValidYellowPlateFormat;
 use App\Services\ActivityLoggerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -187,7 +188,7 @@ class DriverOnboardingController extends Controller
 
         return response()->json([
             'message' => 'Tricycle saved.',
-            'vehicle' => $vehicle->only(['id', 'plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model', 'chassis_number', 'engine_number']),
+            'vehicle' => Arr::only($vehicle->toArray(), ['id', 'plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model', 'chassis_number', 'engine_number']),
         ], $vehicle->wasRecentlyCreated ? 201 : 200);
     }
 
@@ -251,7 +252,7 @@ class DriverOnboardingController extends Controller
                 'requested_body_number' => $membership->body_number, 'endorsed' => (bool) $membership->endorsed_at,
             ] : null,
             'documents' => $documents->map(fn ($d) => $this->documentPayload($d))->all(),
-            'vehicle' => $vehicle?->only(['id', 'plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model']),
+            'vehicle' => $vehicle ? Arr::only($vehicle->toArray(), ['id', 'plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model']) : null,
         ];
     }
 

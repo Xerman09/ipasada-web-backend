@@ -11,6 +11,7 @@ use App\Services\DriverVettingService;
 use App\Services\SettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 /**
  * Gate 5 over the API (Task 3.3): the TODA president reviews, endorses or rejects
@@ -45,7 +46,7 @@ class TodaPresidentController extends Controller
                 'license_expiration_date' => $profile->license_expiration_date?->toDateString(),
                 'submitted_at' => $profile->updated_at,
                 'kyc' => $check ? ['status' => $check->status, 'liveness_score' => (float) $check->liveness_score] : null,
-                'vehicle' => $vehicle?->only(['plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model']),
+                'vehicle' => $vehicle ? Arr::only($vehicle->toArray(), ['plate_number', 'mtop_number', 'mtop_expiration_date', 'make_model']) : null,
                 // Types and dates only; files are opened by admins through 5-minute links (Task 3.4).
                 'documents' => ($documents->get($m->driver_id) ?? collect())->unique('document_type')->values()
                     ->map(fn (DriverDocument $d) => [

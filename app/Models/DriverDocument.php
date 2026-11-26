@@ -12,14 +12,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class DriverDocument extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
     protected function casts(): array
     {
         return [
-            'expiration_date' => 'date',
+            'expiration_date' => 'date:Y-m-d', // calendar date: serialise as Y-m-d, never a shifted UTC timestamp
             'is_verified' => 'boolean',
         ];
     }

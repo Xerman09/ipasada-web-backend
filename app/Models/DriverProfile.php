@@ -19,7 +19,7 @@ class DriverProfile extends Model
     protected function casts(): array
     {
         return [
-            'license_expiration_date' => 'date',
+            'license_expiration_date' => 'date:Y-m-d', // calendar date: serialise as Y-m-d, never a shifted UTC timestamp
             'rejected_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'total_trips' => 'integer',

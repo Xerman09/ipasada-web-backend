@@ -12,6 +12,7 @@ use App\Models\UserConsent;
 use App\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -182,7 +183,8 @@ class AuthController extends Controller
             $vehicle = $user->vehicles()->where('is_active', true)->latest()->first();
 
             $payload += [
-                'driver_profile' => $profile?->only(['driver_code', 'license_expiration_date', 'verification_status', 'rating_avg', 'total_trips']),
+                // toArray() applies the Y-m-d date casts (->only() would leak UTC timestamps).
+                'driver_profile' => $profile ? Arr::only($profile->toArray(), ['driver_code', 'license_number', 'license_expiration_date', 'verification_status', 'rejection_reason', 'rating_avg', 'total_trips']) : null,
                 'toda_membership' => $membership ? [
                     'toda_id' => $membership->toda_id,
                     'toda_name' => $membership->toda?->name,
@@ -190,7 +192,7 @@ class AuthController extends Controller
                     'body_number' => $membership->body_number,
                     'approved_at' => $membership->approved_at,
                 ] : null,
-                'active_vehicle' => $vehicle?->only(['id', 'plate_number', 'make_model', 'mtop_number', 'mtop_expiration_date']),
+                'active_vehicle' => $vehicle ? Arr::only($vehicle->toArray(), ['id', 'plate_number', 'make_model', 'mtop_number', 'mtop_expiration_date']) : null,
             ];
         }
 

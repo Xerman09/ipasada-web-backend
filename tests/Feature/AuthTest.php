@@ -234,13 +234,16 @@ class AuthTest extends TestCase
         $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
         $toda = Toda::firstOrFail();
         $driver = $this->makeUser(UserRole::DRIVER, self::PHONES[0]);
-        DriverProfile::create(['user_id' => $driver->id, 'license_number' => 'X1', 'verification_status' => 'APPROVED']);
+        DriverProfile::create(['user_id' => $driver->id, 'license_number' => 'X1', 'license_expiration_date' => '2029-06-30', 'verification_status' => 'APPROVED']);
         DriverTodaMembership::create(['driver_id' => $driver->id, 'toda_id' => $toda->id, 'body_number' => '042', 'approved_at' => now()]);
 
         $token = $driver->createToken('test')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()
             ->assertJsonPath('driver_profile.verification_status', 'APPROVED')
+            // A calendar date, not a UTC timestamp that would read as 29 June in the apps.
+            ->assertJsonPath('driver_profile.license_expiration_date', '2029-06-30')
+            ->assertJsonPath('driver_profile.license_number', 'X1')
             ->assertJsonPath('toda_membership.toda_code', $toda->code)
             ->assertJsonPath('toda_membership.body_number', '042')
             ->assertJsonPath('active_vehicle', null);

@@ -12,14 +12,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[ObservedBy([AuditObserver::class])]
 class Vehicle extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
     protected function casts(): array
     {
         return [
-            'mtop_expiration_date' => 'date',
+            'mtop_expiration_date' => 'date:Y-m-d', // calendar date: serialise as Y-m-d, never a shifted UTC timestamp
             'is_active' => 'boolean',
         ];
     }
