@@ -129,6 +129,18 @@ class TerminalQueueService
         return $removed;
     }
 
+    /** Why this driver could not join this terminal's queue right now, or null if they can (before location and selfie checks). */
+    public function eligibilityProblem(User $driver, ?Terminal $terminal): ?QueueJoinException
+    {
+        try {
+            $this->assertEligible($driver, $terminal);
+        } catch (QueueJoinException $e) {
+            return $e;
+        }
+
+        return null;
+    }
+
     /** How far from the terminal a driver may be: its geofence, or the QR drift allowance for QR check-ins. */
     public static function allowedDistance(Terminal $terminal, string $checkInMethod): int
     {

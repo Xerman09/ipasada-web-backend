@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\KycController;
@@ -15,6 +16,9 @@ Route::prefix('v1')->group(function () {
         'status' => 'ok',
         'time' => now()->toIso8601String(),
     ]);
+
+    // Printed destination and terminal QR posters (Task 5.2). Public: posters are scanned before sign-in.
+    Route::get('/qr/{hash}', [DestinationQrController::class, 'show'])->middleware('throttle:60,1');
 
     Route::prefix('auth')->group(function () {
         // OtpService enforces its own 3-per-hour limit; this guards the sign-up/sign-in endpoints.
