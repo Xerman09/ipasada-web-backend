@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\KycProvider;
+use App\Contracts\ReverseGeocoder;
+use App\Services\Geocoding\NominatimGeocoder;
+use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
 use App\Services\Kyc\HttpKycProvider;
 use Illuminate\Database\Schema\Blueprint;
@@ -16,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Reverse geocoding for booking origins: offline TODA boundaries unless Nominatim is configured.
+        $this->app->bind(ReverseGeocoder::class, fn ($app) => config('services.geocoder.driver') === 'nominatim'
+            ? new NominatimGeocoder((string) config('services.geocoder.url'), $app->make(TodaBoundaryGeocoder::class))
+            : $app->make(TodaBoundaryGeocoder::class));
+
         // eKYC vendor: the always-pass fake locally and in tests, the HTTP adapter elsewhere.
         $this->app->bind(KycProvider::class, function ($app) {
             $driver = config('services.kyc.driver') ?: ($app->environment('local', 'testing') ? 'fake' : 'http');

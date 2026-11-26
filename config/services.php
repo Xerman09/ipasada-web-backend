@@ -47,6 +47,12 @@ return [
         'credentials' => env('FCM_CREDENTIALS'),
     ],
 
+    // Booking origin reverse geocoding (Task 5.3). Driver: toda (offline, default) | nominatim.
+    'geocoder' => [
+        'driver' => env('GEOCODER_DRIVER', 'toda'),
+        'url' => env('GEOCODER_URL', 'https://nominatim.openstreetmap.org'),
+    ],
+
     // eKYC vendor (see App\Services\Kyc\HttpKycProvider). Driver: fake | http; blank picks fake locally.
     'kyc' => [
         'driver' => env('KYC_DRIVER'),
