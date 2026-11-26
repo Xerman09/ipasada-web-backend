@@ -65,8 +65,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
     });
-    Route::post('/driver/offers/{offer}/accept', [DriverOfferController::class, 'accept'])
-        ->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer');
+    Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
+        Route::post('/accept', [DriverOfferController::class, 'accept']);
+        Route::post('/decline', [DriverOfferController::class, 'decline']);
+    });
 
     // Gate 5: TODA president vetting (Task 3.3).
     Route::prefix('toda/drivers')->middleware(['auth:sanctum', 'role:TODA_PRESIDENT', 'toda.scope'])->group(function () {

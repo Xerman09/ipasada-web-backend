@@ -129,6 +129,33 @@ class TerminalQueueService
         return $removed;
     }
 
+    /**
+     * Sends a driver to the back of the line (Task 6.2: an offer timed out or was declined).
+     * Everyone behind them moves up one place and the slot becomes WAITING at MAX + 1.
+     */
+    public function demoteToBack(TerminalQueue $entry, string $event, ?string $notes = null): bool
+    {
+        return Cache::lock("lock:terminal_queue:{$entry->terminal_id}", 10)->block(5, fn () => DB::transaction(function () use ($entry, $event, $notes) {
+            $current = TerminalQueue::whereKey($entry->id)->lockForUpdate()->first();
+            if (! $current || ! in_array($current->status, self::LIVE_STATUSES, true)) {
+                return false;
+            }
+
+            TerminalQueue::where('terminal_id', $current->terminal_id)->whereIn('status', self::LIVE_STATUSES)
+                ->where('queue_position', '>', $current->queue_position)->lockForUpdate()
+                ->decrement('queue_position');
+
+            $last = (int) TerminalQueue::where('terminal_id', $current->terminal_id)->whereIn('status', self::LIVE_STATUSES)
+                ->whereKeyNot($current->id)->max('queue_position');
+            $current->update(['status' => 'WAITING', 'queue_position' => $last + 1]);
+
+            QueueLog::create(['terminal_id' => $current->terminal_id, 'driver_id' => $current->driver_id, 'event' => $event,
+                'notes' => trim(($notes ?? '').' Moved to #'.($last + 1).'.')]);
+
+            return true;
+        }));
+    }
+
     /** Why this driver could not join this terminal's queue right now, or null if they can (before location and selfie checks). */
     public function eligibilityProblem(User $driver, ?Terminal $terminal): ?QueueJoinException
     {

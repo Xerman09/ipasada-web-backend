@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Events\BookingDispatchUpdated;
 use App\Events\DispatchOfferSent;
 use App\Events\PassengerJoinedTrip;
 use App\Events\TerminalQueueUpdated;
 use App\Exceptions\DispatchException;
+use App\Jobs\CheckDriverOfferTimeoutJob;
 use App\Models\Booking;
 use App\Models\DispatchLog;
 use App\Models\Payment;
@@ -53,6 +55,9 @@ class DispatchService
 
     /** Accepting a few seconds after the 20-second window is tolerated (network delay). */
     public const OFFER_GRACE_SECONDS = 5;
+
+    /** Drivers offered one booking before it is cancelled (Task 6.2). */
+    public const MAX_OFFER_ATTEMPTS = 5;
 
     /** Bookings that occupy a seat. */
     public const SEATED_STATUSES = ['ACCEPTED', 'BOARDED'];
@@ -160,10 +165,123 @@ class DispatchService
             throw new DispatchException(DispatchException::NO_DRIVER, 'The terminal queue is busy. Try again in a moment.');
         }
 
-        DispatchOfferSent::safeDispatch($offer->setRelation('booking', $booking));
-        TerminalQueueUpdated::safeDispatch($terminal->id, 'offer_sent');
+        $this->announceOffer($offer->setRelation('booking', $booking), $terminal->id);
 
         return ['booking' => $booking, 'quote' => $quote, 'dispatch' => $this->dispatchSummary($booking)];
+    }
+
+    /** Sends the offer to the driver and starts its 20-second clock. */
+    private function announceOffer(DispatchLog $offer, string $terminalId): void
+    {
+        DispatchOfferSent::safeDispatch($offer);
+        TerminalQueueUpdated::safeDispatch($terminalId, 'offer_sent');
+        CheckDriverOfferTimeoutJob::dispatch($offer->id)->delay(now()->addSeconds(DispatchOfferSent::OFFER_SECONDS));
+    }
+
+    public function offerHasExpired(DispatchLog $offer): bool
+    {
+        return $offer->offered_at->lte(now()->subSeconds(DispatchOfferSent::OFFER_SECONDS));
+    }
+
+    /** POST /driver/offers/{offer}/decline: treated like a timeout, without waiting the 20 seconds. */
+    public function declineOffer(User $driver, DispatchLog $offer): void
+    {
+        if ($offer->driver_id !== $driver->id || ! $this->expireOffer($offer, 'DECLINED')) {
+            throw new DispatchException(DispatchException::OFFER_UNAVAILABLE, 'This ride offer is no longer available.');
+        }
+    }
+
+    /**
+     * Task 6.2: closes an unanswered offer (TIMEOUT or DECLINED), sends that driver to the
+     * back of the line and offers the booking to the next waiting driver. After
+     * MAX_OFFER_ATTEMPTS drivers, or when nobody is waiting, the booking is cancelled.
+     *
+     * @return bool false when the offer was already answered
+     */
+    public function expireOffer(DispatchLog $offer, string $outcome): bool
+    {
+        $closed = DB::transaction(function () use ($offer, $outcome) {
+            $locked = DispatchLog::whereKey($offer->id)->lockForUpdate()->first();
+            if (! $locked || $locked->outcome !== null) {
+                return false;
+            }
+            $locked->update(['outcome' => $outcome, 'responded_at' => $outcome === 'DECLINED' ? now() : null]);
+
+            return true;
+        });
+        if (! $closed) {
+            return false;
+        }
+
+        $slot = TerminalQueue::where('driver_id', $offer->driver_id)->where('status', 'OFFERED')->first();
+        if ($slot) {
+            $this->queue->demoteToBack($slot, $outcome === 'DECLINED' ? 'OFFER_DECLINED' : 'OFFER_TIMEOUT',
+                $outcome === 'DECLINED' ? 'Declined a ride offer.' : 'Did not answer a ride offer within '.DispatchOfferSent::OFFER_SECONDS.' seconds.');
+            TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_expired');
+        }
+
+        $booking = $offer->booking()->first();
+        if ($booking?->status === 'PENDING') {
+            $this->reoffer($booking, $slot?->terminal_id);
+        }
+
+        return true;
+    }
+
+    /** Sweep for offers whose delayed job never ran (no queue worker, or it ran early). */
+    public function expireStaleOffers(): int
+    {
+        $stale = DispatchLog::whereNull('outcome')->where('offered_at', '<=', now()->subSeconds(DispatchOfferSent::OFFER_SECONDS))->get();
+
+        return $stale->filter(fn (DispatchLog $o) => $this->expireOffer($o, 'TIMEOUT'))->count();
+    }
+
+    /** Offers a still-PENDING booking to the next driver who has not already passed on it. */
+    private function reoffer(Booking $booking, ?string $terminalId): void
+    {
+        $tried = $booking->dispatchLogs()->pluck('driver_id')->all();
+        if (count($tried) >= self::MAX_OFFER_ATTEMPTS) {
+            $this->cancelUnassigned($booking, 'No driver accepted your ride. Please book again.');
+
+            return;
+        }
+
+        // The same terminal first; iRide and en-route shared rides may also try the nearest other terminal.
+        $terminals = array_values(array_unique(array_filter([
+            $terminalId,
+            $booking->trip_type === 'WERIDE' ? null : rescue(fn () => $this->nearestTerminalWithDriver($booking->pickup_location, $tried)->id, null, false),
+        ])));
+
+        foreach ($terminals as $id) {
+            $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried) {
+                $slot = TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried)
+                    ->orderBy('queue_position')->lockForUpdate()->first();
+                if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING') {
+                    return null;
+                }
+                $slot->update(['status' => 'OFFERED']);
+
+                return DispatchLog::create(['booking_id' => $booking->id, 'driver_id' => $slot->driver_id, 'offered_at' => now()]);
+            }));
+
+            if ($offer) {
+                $this->announceOffer($offer->setRelation('booking', $booking), $id);
+                BookingDispatchUpdated::safeDispatch($booking, 'REOFFERED', 'Finding you another driver.');
+
+                return;
+            }
+        }
+
+        $this->cancelUnassigned($booking, 'No tricycle is available right now. Please book again in a few minutes.');
+    }
+
+    private function cancelUnassigned(Booking $booking, string $message): void
+    {
+        DB::transaction(function () use ($booking) {
+            $booking->update(['status' => 'CANCELLED']);
+            $booking->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
+        });
+        BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', $message);
     }
 
     /** Adds a pooled booking to a trip that still has a free seat. */
@@ -241,6 +359,7 @@ class DispatchService
 
         $this->queue->removeFromQueue($slot, 'TRIP_DEPARTED', "Accepted booking {$booking->id}.", 'ON_TRIP', ['OFFERED']);
         TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_accepted');
+        BookingDispatchUpdated::safeDispatch($booking->fresh(), 'ACCEPTED', "{$driver->full_name} accepted your ride and is on the way.");
 
         return $trip;
     }
@@ -276,14 +395,19 @@ class DispatchService
         return Booking::where('trip_id', $trip->id)->whereIn('status', self::SEATED_STATUSES)->count();
     }
 
-    /** Nearest active terminal (within MAX_DISPATCH_METERS) with at least one WAITING driver. */
-    private function nearestTerminalWithDriver(Point $pickup): Terminal
+    /**
+     * Nearest active terminal (within MAX_DISPATCH_METERS) with at least one WAITING driver.
+     *
+     * @param  list<string>  $excludeDrivers  drivers who already passed on this booking
+     */
+    private function nearestTerminalWithDriver(Point $pickup, array $excludeDrivers = []): Terminal
     {
         $id = DB::table('terminals')
             ->selectRaw('terminals.id, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
             ->whereExists(fn ($q) => $q->from('terminal_queues')->whereColumn('terminal_queues.terminal_id', 'terminals.id')
-                ->where('terminal_queues.status', 'WAITING')->where('terminal_queues.is_delete', 0))
+                ->where('terminal_queues.status', 'WAITING')->where('terminal_queues.is_delete', 0)
+                ->when($excludeDrivers, fn ($w) => $w->whereNotIn('terminal_queues.driver_id', $excludeDrivers)))
             ->havingRaw('meters <= ?', [self::MAX_DISPATCH_METERS])
             ->orderBy('meters')->value('id');
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
+use App\Services\DispatchService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +16,14 @@ Artisan::command('inspire', function () {
 Schedule::call(fn () => app()->call([new VerifyQueuedDriversGeofenceJob, 'handle']))
     ->name('verify-queued-drivers-geofence')
     ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Ride offers left unanswered for 20 seconds (Task 6.2). CheckDriverOfferTimeoutJob handles each
+// offer on time when a queue worker runs; this sweep catches any it missed.
+Schedule::call(fn () => app(DispatchService::class)->expireStaleOffers())
+    ->name('expire-stale-ride-offers')
+    ->everyTenSeconds()
     ->withoutOverlapping()
     ->onOneServer();
 

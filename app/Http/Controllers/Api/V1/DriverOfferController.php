@@ -8,10 +8,20 @@ use App\Services\DispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Driver response to a ride offer (Task 6.1). Declines and timeouts are Task 6.2. */
+/** Driver response to a ride offer: accept (Task 6.1) or decline (Task 6.2). */
 class DriverOfferController extends Controller
 {
     public function __construct(private readonly DispatchService $dispatch) {}
+
+    /** POST /driver/offers/{offer}/decline: the driver goes to the back of the line and the next driver is offered the ride. */
+    public function decline(Request $request, DispatchLog $offer): JsonResponse
+    {
+        abort_unless($offer->driver_id === $request->user()->id, 404, 'This ride offer is not yours.');
+
+        $this->dispatch->declineOffer($request->user(), $offer);
+
+        return response()->json(['message' => 'Offer declined. You are now at the back of the queue.']);
+    }
 
     /** POST /driver/offers/{offer}/accept */
     public function accept(Request $request, DispatchLog $offer): JsonResponse
