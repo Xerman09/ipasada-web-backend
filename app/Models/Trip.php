@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Trip extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
@@ -40,6 +41,11 @@ class Trip extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    public function commissionRecord(): HasOne
+    {
+        return $this->hasOne(CommissionRecord::class, 'trip_id');
     }
 
     public function bookings(): HasMany

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
+use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
@@ -89,6 +90,7 @@ Route::prefix('v1')->group(function () {
 
     // Trip execution and boarding PIN handshake (Task 6.3).
     Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->group(function () {
+        Route::get('/trips', [DriverTripHistoryController::class, 'index']);
         Route::post('/trips/{trip}/arrive', [TripExecutionController::class, 'arrive'])->whereUuid('trip');
         Route::post('/trips/{trip}/complete', [TripExecutionController::class, 'complete'])->whereUuid('trip');
         Route::post('/bookings/{booking}/pickup', [TripExecutionController::class, 'pickup'])->whereUuid('booking')->middleware('throttle:30,1');

@@ -42,6 +42,13 @@ Schedule::call(fn () => app(DriverLocationService::class)->pruneOffline())
     ->everyMinute()
     ->onOneServer();
 
+// RA 10173: delete GPS track points older than 90 days, keeping SOS-linked trips (Task 7.3).
+Schedule::command('itrike:purge-telemetry')
+    ->dailyAt('02:30')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('itrike:check-expiries')
     ->dailyAt('00:01')
     ->timezone('Asia/Manila')

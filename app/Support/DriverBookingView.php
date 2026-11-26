@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Booking;
+
+/**
+ * How a passenger's booking looks to a driver (Task 7.3, RA 10173 data minimisation).
+ *
+ * During a ride, and for 24 hours after it is completed, the driver sees the passenger's
+ * first name and the pickup and drop-off. After that the booking is anonymised: no
+ * name, no addresses, no coordinates, only the area, fare and times. The data itself is
+ * kept for the passenger and for admins; only the driver-facing view is reduced.
+ */
+final class DriverBookingView
+{
+    public const VISIBLE_HOURS = 24;
+
+    public static function isAnonymised(Booking $booking): bool
+    {
+        $finishedAt = $booking->dropped_off_at ?? $booking->updated_at;
+
+        return in_array($booking->status, ['COMPLETED', 'NO_SHOW', 'CANCELLED'], true)
+            && $finishedAt !== null
+            && $finishedAt->lt(now()->subHours(self::VISIBLE_HOURS));
+    }
+
+    public static function make(Booking $booking): array
+    {
+        $base = [
+            'id' => $booking->id,
+            'status' => $booking->status,
+            'trip_type' => $booking->trip_type,
+            'fare' => (float) $booking->calculated_fare,
+            'boarded_at' => $booking->boarded_at?->toIso8601String(),
+            'dropped_off_at' => $booking->dropped_off_at?->toIso8601String(),
+            'area' => $booking->origin_municipality,
+        ];
+
+        if (self::isAnonymised($booking)) {
+            return $base + ['anonymised' => true, 'passenger' => ['name' => 'Passenger'], 'pickup' => null, 'dropoff' => null];
+        }
+
+        $first = trim(strtok((string) $booking->passenger?->full_name, ' ') ?: '');
+
+        return $base + [
+            'anonymised' => false,
+            'passenger' => ['name' => $first !== '' ? $first : 'Passenger'],
+            'pickup' => ['latitude' => $booking->pickup_location->latitude, 'longitude' => $booking->pickup_location->longitude, 'address' => $booking->pickup_address],
+            'dropoff' => ['latitude' => $booking->dropoff_location->latitude, 'longitude' => $booking->dropoff_location->longitude, 'address' => $booking->dropoff_address],
+        ];
+    }
+}
