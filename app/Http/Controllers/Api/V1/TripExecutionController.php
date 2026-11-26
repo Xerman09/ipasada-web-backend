@@ -70,7 +70,10 @@ class TripExecutionController extends Controller
     public function pickup(Request $request, Booking $booking): JsonResponse
     {
         $trip = $this->tripOf($request, $booking);
-        $data = $request->validate(['boarding_pin' => ['required', 'string', 'size:4']]);
+        $data = $request->validate(
+            ['boarding_pin' => ['required', 'string', 'regex:/^\d{4}$/']],
+            ['boarding_pin.regex' => 'The boarding PIN is 4 digits.'],
+        );
         abort_unless($booking->status === 'ACCEPTED', 409, $booking->status === 'BOARDED' ? 'This passenger is already on board.' : 'This booking cannot be picked up.');
 
         $limiterKey = 'boarding-pin:'.$booking->id;
