@@ -156,6 +156,32 @@ class TerminalQueueService
         }));
     }
 
+    /**
+     * Puts a driver back at #1 (Task 6.4: their passenger was a no-show, so they keep their
+     * place). Everyone in line moves down one; the slot becomes WAITING with a fresh heartbeat.
+     */
+    public function restoreToFront(TerminalQueue $entry, string $event, ?string $notes = null): bool
+    {
+        return Cache::lock("lock:terminal_queue:{$entry->terminal_id}", 10)->block(5, fn () => DB::transaction(function () use ($entry, $event, $notes) {
+            $current = TerminalQueue::whereKey($entry->id)->lockForUpdate()->first();
+            if (! $current || in_array($current->status, self::LIVE_STATUSES, true)) {
+                return false;
+            }
+            // The driver must not already hold a live slot somewhere else.
+            if (TerminalQueue::where('driver_id', $current->driver_id)->whereIn('status', self::LIVE_STATUSES)->exists()) {
+                return false;
+            }
+
+            TerminalQueue::where('terminal_id', $current->terminal_id)->whereIn('status', self::LIVE_STATUSES)
+                ->lockForUpdate()->increment('queue_position');
+            $current->update(['status' => 'WAITING', 'queue_position' => 1, 'last_heartbeat_at' => now()]);
+
+            QueueLog::create(['terminal_id' => $current->terminal_id, 'driver_id' => $current->driver_id, 'event' => $event, 'notes' => $notes]);
+
+            return true;
+        }));
+    }
+
     /** Why this driver could not join this terminal's queue right now, or null if they can (before location and selfie checks). */
     public function eligibilityProblem(User $driver, ?Terminal $terminal): ?QueueJoinException
     {

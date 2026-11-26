@@ -10,10 +10,12 @@ use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\ActivityLoggerService;
+use App\Services\NoShowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 /**
  * Trip execution and the boarding PIN handshake (Task 6.3). Routes: auth:sanctum,
@@ -114,6 +116,30 @@ class TripExecutionController extends Controller
             'booking_status' => 'COMPLETED',
             'fare' => (float) $booking->calculated_fare,
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
+        ]);
+    }
+
+    /**
+     * POST /driver/bookings/{booking}/no-show {latitude, longitude, is_mock_gps} (Task 6.4):
+     * after a 5-minute wait, within 50 m of the pickup.
+     */
+    public function noShow(Request $request, Booking $booking, NoShowService $noShows): JsonResponse
+    {
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'is_mock_gps' => ['required', 'boolean'],
+        ]);
+
+        $result = $noShows->markNoShow($request->user(), $booking, new Point((float) $data['latitude'], (float) $data['longitude'], 4326), $request->boolean('is_mock_gps'));
+
+        return response()->json([
+            'message' => $result['queue_restored']
+                ? 'Marked as a no-show. You keep your #1 place in the queue.'
+                : 'Marked as a no-show.',
+            'booking_status' => 'NO_SHOW',
+            'passenger_penalty' => $result['penalty'],
+            'queue_restored' => $result['queue_restored'],
         ]);
     }
 
