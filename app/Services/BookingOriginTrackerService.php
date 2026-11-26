@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\ReverseGeocoder;
 use App\Exceptions\BookingOriginException;
+use App\Exceptions\PaymentUpgradeRequiredException;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\Origin\OriginAssessment;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
 /**
- * Booking origin tracker and risk score (Task 5.3).
+ * Booking origin tracker and risk score (Task 5.3), and the Tier 2 / digital
+ * payment requirement for riskier cash bookings (Task 5.4).
  *
  * Compares the booker's real device GPS with the requested pickup, records the
  * origin area, and scores the booking from 0 to 100:
@@ -34,6 +36,15 @@ class BookingOriginTrackerService
     public const RISK_NIGHT_STARTS = '21:00:00';
 
     public const RISK_NIGHT_ENDS = '05:00:00';
+
+    public const PAYMENT_METHODS = ['CASH', 'GCASH', 'MAYA', 'WALLET_CREDIT'];
+
+    /** Pre-payment that satisfies the Task 5.4 requirement. */
+    public const DIGITAL_PREPAYMENT = ['GCASH', 'MAYA'];
+
+    public const UPGRADE_RISK_SCORE = 60;
+
+    public const UPGRADE_MIN_COMPLETED_TRIPS = 2;
 
     public function __construct(private readonly ReverseGeocoder $geocoder) {}
 
@@ -87,6 +98,53 @@ class BookingOriginTrackerService
             isNightBooking: $isNight,
             completedTrips: $completed,
         );
+    }
+
+    /**
+     * Task 5.4: a Tier 1 passenger who is not pre-paying with GCash or Maya may not book when
+     *   - the risk score is 60 or more, or
+     *   - the pickup is more than 300 m from them, or
+     *   - it is 21:00-05:00, or
+     *   - they pay CASH and have fewer than 2 completed trips.
+     * Tier 2 (eKYC verified) passengers, and anyone pre-paying with GCash or Maya, may.
+     *
+     * @return list<array{trigger: string, detail: string}> why the upgrade is needed; empty when it is not
+     */
+    public function upgradeTriggers(User $passenger, OriginAssessment $assessment, string $paymentMethod): array
+    {
+        if (! in_array($paymentMethod, self::PAYMENT_METHODS, true)) {
+            throw new \InvalidArgumentException("Unknown payment method {$paymentMethod}.");
+        }
+
+        $tier = $passenger->passengerProfile?->kyc_tier ?? 'TIER_1_BASIC';
+        if ($tier === 'TIER_2_VERIFIED' || in_array($paymentMethod, self::DIGITAL_PREPAYMENT, true)) {
+            return [];
+        }
+
+        $triggers = [];
+        if ($assessment->riskScore >= self::UPGRADE_RISK_SCORE) {
+            $triggers[] = ['trigger' => 'HIGH_RISK_SCORE', 'detail' => "Risk score {$assessment->riskScore} of 100."];
+        }
+        if ($assessment->pickupOffsetMeters > self::OFFSET_HIGH_METERS) {
+            $triggers[] = ['trigger' => 'PICKUP_FAR_FROM_BOOKER', 'detail' => sprintf('Pickup is %d m from you.', (int) round($assessment->pickupOffsetMeters))];
+        }
+        if ($assessment->isNightBooking) {
+            $triggers[] = ['trigger' => 'NIGHT_BOOKING', 'detail' => 'Rides between 9 PM and 5 AM.'];
+        }
+        if ($paymentMethod === 'CASH' && $assessment->completedTrips < self::UPGRADE_MIN_COMPLETED_TRIPS) {
+            $triggers[] = ['trigger' => 'NEW_CASH_PASSENGER', 'detail' => 'Cash rides need '.self::UPGRADE_MIN_COMPLETED_TRIPS.' completed trips first.'];
+        }
+
+        return $triggers;
+    }
+
+    /** @throws PaymentUpgradeRequiredException */
+    public function enforcePaymentRequirement(User $passenger, OriginAssessment $assessment, string $paymentMethod): void
+    {
+        $triggers = $this->upgradeTriggers($passenger, $assessment, $paymentMethod);
+        if ($triggers !== []) {
+            throw new PaymentUpgradeRequiredException($triggers, $assessment->riskScore);
+        }
     }
 
     /** Stores the assessment on the booking. */
