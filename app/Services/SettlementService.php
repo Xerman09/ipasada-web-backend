@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CommissionRecord;
+use App\Models\DriverWallet;
+use App\Models\Payment;
+use App\Models\SystemConfiguration;
+use App\Models\Trip;
+use App\Models\WalletTransaction;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Financial settlement and the driver credit wallet (Task 6.5).
+ *
+ * Drivers collect fares themselves (cash or e-wallet), so the platform takes its
+ * commission out of the driver's prepaid credit wallet. A wallet below ₱0.00 is locked,
+ * and a locked wallet cannot join a terminal queue (TerminalQueueService) until topped up.
+ */
+class SettlementService
+{
+    public const DEFAULT_COMMISSION_RATE = 0.10;
+
+    public const TOP_UP_SOURCES = ['GCASH', 'MAYA', 'TODA_CASH'];
+
+    public function __construct(private readonly ActivityLoggerService $logger) {}
+
+    public static function commissionRate(): float
+    {
+        $rate = SystemConfiguration::where('key', 'DEFAULT_COMMISSION_RATE')->value('value');
+
+        return is_numeric($rate) ? max(0.0, min(0.5, (float) $rate)) : self::DEFAULT_COMMISSION_RATE;
+    }
+
+    /**
+     * Charges the commission on all of a completed trip's completed bookings. Safe to call
+     * twice: a trip is settled once. Cash payments on those bookings are marked PAID.
+     */
+    public function settleTrip(Trip $trip): ?CommissionRecord
+    {
+        if ($trip->status !== 'COMPLETED') {
+            throw new \LogicException('Only a completed trip can be settled.');
+        }
+
+        return DB::transaction(function () use ($trip) {
+            Trip::whereKey($trip->id)->lockForUpdate()->first();
+            if ($existing = CommissionRecord::where('trip_id', $trip->id)->first()) {
+                return $existing;
+            }
+
+            $completed = $trip->bookings()->where('status', 'COMPLETED')->get(['id', 'calculated_fare']);
+            $gross = round((float) $completed->sum('calculated_fare'), 2);
+
+            // The driver collected cash fares in hand.
+            Payment::whereIn('booking_id', $completed->pluck('id'))->where('payment_method', 'CASH')->where('status', 'PENDING')
+                ->get()->each->update(['status' => 'PAID', 'paid_at' => now()]);
+
+            if ($gross <= 0) {
+                return null;   // nobody rode (for example every passenger was a no-show)
+            }
+
+            $rate = self::commissionRate();
+            $commission = round($gross * $rate, 2);
+
+            $record = CommissionRecord::create([
+                'trip_id' => $trip->id, 'driver_id' => $trip->driver_id,
+                'gross_fare' => $gross, 'commission_rate' => $rate, 'commission_amount' => $commission,
+            ]);
+
+            $wallet = $this->lockedWallet($trip->driver_id);
+            $wallet->balance = round((float) $wallet->balance - $commission, 2);
+            if ($wallet->balance < 0) {
+                $wallet->is_locked = true;
+            }
+            $wallet->save();
+
+            WalletTransaction::create([
+                'wallet_id' => $wallet->id,
+                'amount' => -$commission,
+                'type' => 'COMMISSION_DEDUCTION',
+                'source' => 'SYSTEM',
+                'reference_id' => $trip->id,
+                'description' => sprintf('%d%% commission on ₱%s trip', (int) round($rate * 100), number_format($gross, 2)),
+            ]);
+
+            $this->logger->log('trip_settled', $trip, null, [
+                'gross_fare' => $gross, 'commission' => $commission, 'wallet_balance' => (float) $wallet->balance, 'wallet_locked' => $wallet->is_locked,
+            ]);
+
+            return $record;
+        });
+    }
+
+    /**
+     * Credits a driver's wallet (GCash / Maya after the webhook, or TODA cash-in) and unlocks
+     * it once the balance is back at ₱0.00 or more. A provider reference is credited once.
+     *
+     * @return array{wallet: DriverWallet, transaction: WalletTransaction, duplicate: bool}
+     */
+    public function topUpWallet(string $driverId, float $amount, string $source, ?string $referenceNumber = null, ?string $creditedBy = null): array
+    {
+        if (! in_array($source, self::TOP_UP_SOURCES, true)) {
+            throw new \InvalidArgumentException("Unknown top-up source {$source}.");
+        }
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('A top-up must be more than ₱0.00.');
+        }
+
+        $external = $referenceNumber ? $source.':'.$referenceNumber : null;
+        if ($external && ($done = WalletTransaction::with('wallet')->where('external_reference', $external)->first())) {
+            return ['wallet' => $done->wallet, 'transaction' => $done, 'duplicate' => true];
+        }
+
+        try {
+            [$wallet, $tx] = DB::transaction(function () use ($driverId, $amount, $source, $external, $referenceNumber, $creditedBy) {
+                $wallet = $this->lockedWallet($driverId);
+                $wallet->balance = round((float) $wallet->balance + $amount, 2);
+                if ($wallet->balance >= 0) {
+                    $wallet->is_locked = false;
+                }
+                $wallet->save();
+
+                $tx = WalletTransaction::create([
+                    'wallet_id' => $wallet->id,
+                    'amount' => round($amount, 2),
+                    'type' => 'TOP_UP',
+                    'source' => $source,
+                    'reference_id' => $creditedBy,
+                    'external_reference' => $external,
+                    'description' => match ($source) {
+                        'TODA_CASH' => 'TODA cash-in',
+                        'GCASH' => 'GCash top-up',
+                        'MAYA' => 'Maya top-up',
+                    }.($referenceNumber ? " · ref {$referenceNumber}" : ''),
+                ]);
+
+                return [$wallet, $tx];
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Two webhooks with the same reference at once: the other one already credited it.
+            $done = WalletTransaction::with('wallet')->where('external_reference', $external)->firstOrFail();
+
+            return ['wallet' => $done->wallet, 'transaction' => $done, 'duplicate' => true];
+        }
+
+        $this->logger->log('wallet_top_up', $wallet, null, [
+            'amount' => round($amount, 2), 'source' => $source, 'reference' => $referenceNumber, 'balance' => (float) $wallet->balance, 'unlocked' => ! $wallet->is_locked,
+        ]);
+
+        return ['wallet' => $wallet, 'transaction' => $tx, 'duplicate' => false];
+    }
+
+    private function lockedWallet(string $driverId): DriverWallet
+    {
+        $wallet = DriverWallet::firstOrCreate(['driver_id' => $driverId], ['balance' => 0, 'is_locked' => false]);
+
+        return DriverWallet::whereKey($wallet->id)->lockForUpdate()->first();
+    }
+}

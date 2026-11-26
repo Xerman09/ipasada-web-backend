@@ -11,6 +11,7 @@ use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\ActivityLoggerService;
 use App\Services\NoShowService;
+use App\Services\SettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -147,7 +148,7 @@ class TripExecutionController extends Controller
      * POST /driver/trips/{trip}/complete: every passenger must be dropped off (or marked a
      * no-show) first. The driver is released and rejoins a queue to get the next ride.
      */
-    public function complete(Request $request, Trip $trip): JsonResponse
+    public function complete(Request $request, Trip $trip, SettlementService $settlement): JsonResponse
     {
         $this->assertOwnTrip($request, $trip);
         abort_unless($trip->status === 'IN_PROGRESS', 409, $trip->status === 'COMPLETED' ? 'This trip is already completed.' : 'Pick up a passenger before completing the trip.');
@@ -171,13 +172,20 @@ class TripExecutionController extends Controller
             TerminalQueueUpdated::safeDispatch($trip->terminal_id, 'trip_completed');
         }
 
+        // Task 6.5: commission comes out of the driver's credit wallet.
+        $commission = $settlement->settleTrip($trip->fresh());
+        $wallet = $trip->driver->wallet()->first();
         $completed = $trip->bookings()->where('status', 'COMPLETED');
 
         return response()->json([
-            'message' => 'Trip completed. Rejoin a terminal queue for your next ride.',
+            'message' => $wallet?->is_locked
+                ? 'Trip completed. Your wallet is below ₱0.00, so top up before joining a queue again.'
+                : 'Trip completed. Rejoin a terminal queue for your next ride.',
             'trip_status' => 'COMPLETED',
             'passengers' => $completed->count(),
             'gross_fare' => round((float) $completed->sum('calculated_fare'), 2),
+            'commission' => $commission ? (float) $commission->commission_amount : 0.0,
+            'wallet' => $wallet ? ['balance' => (float) $wallet->balance, 'is_locked' => $wallet->is_locked] : null,
         ]);
     }
 

@@ -8,6 +8,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\KycVerification;
 use App\Models\User;
 use App\Services\DriverVettingService;
+use App\Services\SettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -87,6 +88,30 @@ class TodaPresidentController extends Controller
             'message' => 'The application was sent back to the driver with your notes.',
             'driver_id' => $driver->id,
             'verification_status' => 'REJECTED',
+        ]);
+    }
+
+    /** POST /toda/drivers/{driver}/wallet-credit {amount, reference?}: cash handed to the president (Task 6.5). */
+    public function walletCredit(Request $request, User $driver, SettlementService $settlement): JsonResponse
+    {
+        $member = DriverTodaMembership::where('toda_id', $request->user()->toda_id)->where('driver_id', $driver->id)
+            ->where('is_active', true)->whereNotNull('approved_at')->exists();
+        abort_unless($member, 404, 'This driver is not an active member of your TODA.');
+
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'between:20,5000'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ], ['amount.between' => 'Cash-in must be between ₱20 and ₱5,000.']);
+
+        $result = $settlement->topUpWallet($driver->id, (float) $data['amount'], 'TODA_CASH', null, $request->user()->id);
+        if (filled($data['reference'] ?? null)) {
+            $result['transaction']->update(['description' => 'TODA cash-in · ref '.$data['reference']]);
+        }
+
+        return response()->json([
+            'message' => '₱'.number_format((float) $data['amount'], 2)." credited to {$driver->full_name}.",
+            'balance' => (float) $result['wallet']->balance,
+            'is_locked' => $result['wallet']->is_locked,
         ]);
     }
 

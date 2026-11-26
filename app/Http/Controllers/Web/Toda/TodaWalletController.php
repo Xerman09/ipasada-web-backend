@@ -6,10 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\DriverTodaMembership;
 use App\Models\DriverWallet;
 use App\Models\WalletTransaction;
-use App\Services\ActivityLoggerService;
+use App\Services\SettlementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -36,7 +35,7 @@ class TodaWalletController extends Controller
         return view('toda.wallet.index', compact('wallets', 'bodyNumbers', 'recent'));
     }
 
-    public function credit(Request $request, DriverWallet $wallet, ActivityLoggerService $logger): RedirectResponse
+    public function credit(Request $request, DriverWallet $wallet, SettlementService $settlement): RedirectResponse
     {
         abort_unless($this->memberDriverIds($request->user()->toda_id)->contains($wallet->driver_id), 403, 'This driver is not an active member of your TODA.');
 
@@ -45,26 +44,12 @@ class TodaWalletController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ], ['amount.between' => 'Cash-in must be between ₱20 and ₱5,000.']);
 
-        $wallet = DB::transaction(function () use ($wallet, $data, $request) {
-            $wallet = DriverWallet::whereKey($wallet->id)->lockForUpdate()->first();
-            $wallet->balance = bcadd((string) $wallet->balance, (string) $data['amount'], 2);
-            if ($wallet->balance >= 0) {
-                $wallet->is_locked = false;
-            }
-            $wallet->save();
-
-            WalletTransaction::create([
-                'wallet_id' => $wallet->id,
-                'amount' => $data['amount'],
-                'type' => 'TOP_UP',
-                'reference_id' => $request->user()->id,
-                'description' => 'TODA cash-in'.(filled($data['reference']) ? " · ref {$data['reference']}" : ''),
-            ]);
-
-            return $wallet;
-        });
-
-        $logger->log('wallet_cash_in', $wallet, null, ['amount' => $data['amount'], 'balance' => $wallet->balance]);
+        // Same rules as the API cash-in: credit, unlock at ₱0.00 or more, audit (SettlementService).
+        $result = $settlement->topUpWallet($wallet->driver_id, (float) $data['amount'], 'TODA_CASH', null, $request->user()->id);
+        if (filled($data['reference'] ?? null)) {
+            $result['transaction']->update(['description' => 'TODA cash-in · ref '.$data['reference']]);
+        }
+        $wallet = $result['wallet'];   // audited by SettlementService as wallet_top_up
 
         return back()->with('status', '₱'.number_format($data['amount'], 2).' credited to '.($wallet->driver->full_name ?? 'the driver').'. New balance ₱'.number_format($wallet->balance, 2).'.');
     }

@@ -6,8 +6,10 @@ use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
+use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
+use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
 use Illuminate\Support\Facades\Route;
@@ -85,7 +87,17 @@ Route::prefix('v1')->group(function () {
         Route::get('/pending', [TodaPresidentController::class, 'pending']);
         Route::post('/{driver}/endorse', [TodaPresidentController::class, 'endorse'])->whereUuid('driver');
         Route::post('/{driver}/reject', [TodaPresidentController::class, 'reject'])->whereUuid('driver');
+        Route::post('/{driver}/wallet-credit', [TodaPresidentController::class, 'walletCredit'])->whereUuid('driver');
     });
+
+    // Driver credit wallet (Task 6.5). Not behind driver.approved: a suspended driver may still top up.
+    Route::prefix('driver/wallet')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
+        Route::get('/', [DriverWalletController::class, 'show']);
+        Route::post('/topup', [DriverWalletController::class, 'topUp'])->middleware('throttle:10,1');
+    });
+
+    // GCash / Maya webhooks (Task 6.5): public, authenticated by the HMAC signature.
+    Route::post('/payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
 
     // Gate 6: admin final approval and 5-minute document links (Task 3.4).
     Route::prefix('admin/drivers')->middleware(['auth:sanctum', 'role:SUPER_ADMIN,ADMIN'])->group(function () {
