@@ -47,6 +47,11 @@ return [
         'credentials' => env('FCM_CREDENTIALS'),
     ],
 
+    // Public live-tracking page sent in SOS texts (Task 7.2): {base_url}/{share_token}.
+    'tracking' => [
+        'base_url' => env('TRACKING_BASE_URL', 'https://itrike.ph/track'),
+    ],
+
     // GCash / Maya payment webhooks (Task 6.5): HMAC-SHA256 secrets for X-Signature.
     'payments' => [
         'gcash' => ['webhook_secret' => env('GCASH_WEBHOOK_SECRET')],

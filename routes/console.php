@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Services\DispatchService;
 use App\Services\DriverLocationService;
@@ -25,6 +26,13 @@ Schedule::call(fn () => app()->call([new VerifyQueuedDriversGeofenceJob, 'handle
 Schedule::call(fn () => app(DispatchService::class)->expireStaleOffers())
     ->name('expire-stale-ride-offers')
     ->everyTenSeconds()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Route deviation and long-stop warnings for active trips (Task 7.2).
+Schedule::call(fn () => app()->call([new DetectRouteDeviationJob, 'handle']))
+    ->name('detect-route-deviation')
+    ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
 

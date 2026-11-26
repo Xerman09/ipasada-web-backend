@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
+use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
 use Illuminate\Support\Facades\Route;
@@ -72,6 +73,14 @@ Route::prefix('v1')->group(function () {
     Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);
+    });
+
+    // Dual-sided SOS and emergency contacts (Task 7.2).
+    Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        Route::post('/sos', [SosController::class, 'trigger'])->middleware('throttle:10,1');
+        Route::get('/me/emergency-contacts', [SosController::class, 'contacts']);
+        Route::post('/me/emergency-contacts', [SosController::class, 'addContact']);
+        Route::delete('/me/emergency-contacts/{contact}', [SosController::class, 'removeContact'])->whereUuid('contact');
     });
 
     // Live GPS telemetry (Task 7.1): one fix every few seconds, so a generous per-driver limit.

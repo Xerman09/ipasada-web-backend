@@ -29,11 +29,17 @@ class SosStatusChanged implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
+        $reporter = $this->incident->reporter;
+
         return [
             'id' => $this->incident->id,
             'status' => $this->incident->status,
+            'priority' => $this->incident->status === 'TRIGGERED' ? 'HIGH' : 'NORMAL',
             'lat' => $this->incident->location?->latitude,
             'lng' => $this->incident->location?->longitude,
+            'trip_id' => $this->incident->trip_id,
+            'reporter' => $reporter ? ['name' => $reporter->full_name, 'role' => $reporter->role?->value, 'phone' => $reporter->phone_number] : null,
+            'created_at' => $this->incident->created_at?->toIso8601String(),
         ];
     }
 
