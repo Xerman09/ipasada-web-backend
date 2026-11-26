@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
+use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
@@ -72,6 +73,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);
     });
+
+    // Live GPS telemetry (Task 7.1): one fix every few seconds, so a generous per-driver limit.
+    Route::post('/driver/location', [DriverLocationController::class, 'store'])
+        ->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved', 'throttle:120,1']);
 
     // Trip execution and boarding PIN handshake (Task 6.3).
     Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->group(function () {

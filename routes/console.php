@@ -2,6 +2,7 @@
 
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Services\DispatchService;
+use App\Services\DriverLocationService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -25,6 +26,12 @@ Schedule::call(fn () => app(DispatchService::class)->expireStaleOffers())
     ->name('expire-stale-ride-offers')
     ->everyTenSeconds()
     ->withoutOverlapping()
+    ->onOneServer();
+
+// Drop drivers who stopped sending GPS from the drivers:online index (Task 7.1).
+Schedule::call(fn () => app(DriverLocationService::class)->pruneOffline())
+    ->name('prune-offline-drivers')
+    ->everyMinute()
     ->onOneServer();
 
 Schedule::command('itrike:check-expiries')
