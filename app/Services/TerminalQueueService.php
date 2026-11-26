@@ -38,6 +38,12 @@ class TerminalQueueService
 
     public const LOCATION_TTL_SECONDS = 600;
 
+    /**
+     * QR check-in is the fallback when indoor GPS drifts: scanning the terminal's poster
+     * proves presence, so GPS only has to be within this many metres (or the geofence, if larger).
+     */
+    public const QR_CHECKIN_MAX_DRIFT_METERS = 300;
+
     public function __construct(
         private readonly KycProvider $kyc,
         private readonly ActivityLoggerService $logger,
@@ -45,10 +51,11 @@ class TerminalQueueService
 
     /**
      * @param  string  $selfieImagePath  private_vault key of the live selfie taken at the terminal
+     * @param  'GPS'|'QR'  $checkInMethod  QR = the driver scanned the terminal's TERMINAL_CHECKIN poster
      *
      * @throws QueueJoinException
      */
-    public function joinQueue(User $driverUser, string $terminalId, Point $currentLocation, bool $isGpsMocked, string $selfieImagePath): TerminalQueue
+    public function joinQueue(User $driverUser, string $terminalId, Point $currentLocation, bool $isGpsMocked, string $selfieImagePath, string $checkInMethod = 'GPS'): TerminalQueue
     {
         $terminal = Terminal::find($terminalId);
         $this->assertEligible($driverUser, $terminal);
@@ -63,10 +70,13 @@ class TerminalQueueService
         }
 
         $distance = $this->distanceMeters($terminal, $currentLocation);
-        if ($distance === null || $distance > $terminal->geofence_radius_meters) {
+        $limit = self::allowedDistance($terminal, $checkInMethod);
+        if ($distance === null || $distance > $limit) {
             throw new QueueJoinException(QueueJoinException::OUTSIDE_GEOFENCE, sprintf(
-                'Driver outside terminal geofence. You are about %d m from %s; come within %d m to join.',
-                (int) round($distance ?? 0), $terminal->name, $terminal->geofence_radius_meters,
+                $checkInMethod === 'QR'
+                    ? 'Driver outside terminal geofence. You are about %d m from %s, too far for a QR check-in (limit %d m).'
+                    : 'Driver outside terminal geofence. You are about %d m from %s; come within %d m to join.',
+                (int) round($distance ?? 0), $terminal->name, $limit,
             ));
         }
 
@@ -74,7 +84,7 @@ class TerminalQueueService
         $this->rememberLocation($driverUser, $currentLocation);
 
         try {
-            $entry = Cache::lock("lock:terminal_queue:{$terminal->id}", 10)->block(5, fn () => $this->place($driverUser, $terminal));
+            $entry = Cache::lock("lock:terminal_queue:{$terminal->id}", 10)->block(5, fn () => $this->place($driverUser, $terminal, $checkInMethod));
         } catch (LockTimeoutException) {
             throw new QueueJoinException(QueueJoinException::QUEUE_BUSY, 'The queue is busy. Try again in a moment.', 409);
         }
@@ -117,6 +127,21 @@ class TerminalQueueService
         }
 
         return $removed;
+    }
+
+    /** How far from the terminal a driver may be: its geofence, or the QR drift allowance for QR check-ins. */
+    public static function allowedDistance(Terminal $terminal, string $checkInMethod): int
+    {
+        return $checkInMethod === 'QR'
+            ? max($terminal->geofence_radius_meters, self::QR_CHECKIN_MAX_DRIFT_METERS)
+            : $terminal->geofence_radius_meters;
+    }
+
+    /** Records a heartbeat (and GPS fix) for the driver's live queue slot. */
+    public function heartbeat(TerminalQueue $entry, Point $location): void
+    {
+        $entry->update(['last_heartbeat_at' => now()]);
+        $this->rememberLocation($entry->driver, $location);
     }
 
     /** Metres from the terminal using the checklist's ST_Distance_Sphere query (MySQL 8). */
@@ -187,9 +212,9 @@ class TerminalQueueService
     }
 
     /** Atomic FIFO placement under the Redis lock and a row lock on the terminal. */
-    private function place(User $driver, Terminal $terminal): TerminalQueue
+    private function place(User $driver, Terminal $terminal, string $checkInMethod): TerminalQueue
     {
-        return DB::transaction(function () use ($driver, $terminal) {
+        return DB::transaction(function () use ($driver, $terminal, $checkInMethod) {
             Terminal::whereKey($terminal->id)->lockForUpdate()->first();
 
             $last = (int) TerminalQueue::where('terminal_id', $terminal->id)->whereIn('status', self::LIVE_STATUSES)
@@ -200,6 +225,7 @@ class TerminalQueueService
                 'driver_id' => $driver->id,
                 'queue_position' => $last + 1,
                 'status' => 'WAITING',
+                'check_in_method' => $checkInMethod,
                 'joined_at' => now(),
                 'last_heartbeat_at' => now(),
             ]);
@@ -208,7 +234,7 @@ class TerminalQueueService
                 'terminal_id' => $terminal->id,
                 'driver_id' => $driver->id,
                 'event' => 'JOINED_QUEUE',
-                'notes' => 'Joined at position '.$entry->queue_position.'.',
+                'notes' => 'Joined at position '.$entry->queue_position.($checkInMethod === 'QR' ? ' by QR check-in.' : '.'),
             ]);
 
             return $entry;

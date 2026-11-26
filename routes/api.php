@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
+use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/documents', [DriverOnboardingController::class, 'uploadDocument'])->middleware('throttle:30,60');
         Route::post('/vehicle', [DriverOnboardingController::class, 'registerVehicle']);
         Route::post('/submit', [DriverOnboardingController::class, 'submit']);
+    });
+
+    // Terminal queue (Task 4.4). Joining is limited to stop retry floods against the selfie vendor.
+    Route::prefix('driver/queue')->middleware(['auth:sanctum'])->group(function () {
+        Route::middleware(['role:DRIVER', 'driver.approved'])->group(function () {
+            Route::post('/join', [DriverQueueController::class, 'join'])->middleware('throttle:10,1');
+            Route::post('/checkin-qr', [DriverQueueController::class, 'checkinQr'])->middleware('throttle:10,1');
+            Route::post('/heartbeat', [DriverQueueController::class, 'heartbeat'])->middleware('throttle:12,1');
+            Route::post('/leave', [DriverQueueController::class, 'leave']);
+            Route::get('/status', [DriverQueueController::class, 'status']);
+        });
+        Route::post('/depart-walkin', [DriverQueueController::class, 'departWalkin'])->middleware('role:DRIVER,TODA_PRESIDENT');
     });
 
     // Gate 5: TODA president vetting (Task 3.3).

@@ -66,8 +66,10 @@ class VerifyQueuedDriversGeofenceJob
 
         if ($ping && $entry->terminal) {
             $distance = $queue->distanceMeters($entry->terminal, new Point($ping['lat'], $ping['lng'], 4326));
-            if ($distance !== null && $distance > $entry->terminal->geofence_radius_meters) {
-                return ['outside', sprintf('Left the terminal geofence (%d m away, limit %d m).', (int) round($distance), $entry->terminal->geofence_radius_meters)];
+            // QR check-ins get the drift allowance, or indoor GPS would remove them at once.
+            $limit = TerminalQueueService::allowedDistance($entry->terminal, $entry->check_in_method ?? 'GPS');
+            if ($distance !== null && $distance > $limit) {
+                return ['outside', sprintf('Left the terminal geofence (%d m away, limit %d m).', (int) round($distance), $limit)];
             }
         }
 
