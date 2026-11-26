@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Exceptions;
+
+use Illuminate\Http\JsonResponse;
+use RuntimeException;
+
+/** A booking or offer could not go ahead. `reason` is a stable code for the apps. */
+class DispatchException extends RuntimeException
+{
+    public const NO_DRIVER = 'NO_DRIVER_AVAILABLE';
+
+    public const NOT_AT_TERMINAL = 'NOT_AT_TERMINAL';
+
+    public const ACTIVE_BOOKING = 'ACTIVE_BOOKING_EXISTS';
+
+    public const DUPLICATE_REQUEST = 'DUPLICATE_REQUEST_IN_PROGRESS';
+
+    public const OFFER_UNAVAILABLE = 'OFFER_NO_LONGER_AVAILABLE';
+
+    public const NO_VEHICLE = 'NO_ACTIVE_VEHICLE';
+
+    public function __construct(public readonly string $reason, string $message, public readonly int $status = 409)
+    {
+        parent::__construct($message);
+    }
+
+    public function render(): JsonResponse
+    {
+        return response()->json(['message' => $this->getMessage(), 'reason' => $this->reason], $this->status);
+    }
+}

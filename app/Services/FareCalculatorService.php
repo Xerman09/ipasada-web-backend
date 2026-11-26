@@ -47,7 +47,9 @@ class FareCalculatorService
      */
     public function calculateFare(string $todaId, string $tripType, Point $pickup, Point $dropoff, CarbonInterface $time, ?User $passenger = null): FareQuote
     {
-        $rule = FareRule::where('toda_id', $todaId)->where('trip_type', $tripType)->where('is_active', true)->latest()->first()
+        // En-route shared rides (WERIDE_SHARED) are priced with the TODA's shared (WERIDE) fare.
+        $ruleType = $tripType === 'WERIDE_SHARED' ? 'WERIDE' : $tripType;
+        $rule = FareRule::where('toda_id', $todaId)->where('trip_type', $ruleType)->where('is_active', true)->latest()->first()
             ?? throw new FareUnavailableException("This TODA has no active {$tripType} fare yet.");
 
         $local = Carbon::instance($time)->setTimezone(self::TIMEZONE);

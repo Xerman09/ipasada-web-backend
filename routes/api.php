@@ -3,9 +3,11 @@
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
+use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\KycController;
+use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,6 +59,14 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('/depart-walkin', [DriverQueueController::class, 'departWalkin'])->middleware('role:DRIVER,TODA_PRESIDENT');
     });
+
+    // Booking and dispatch (Task 6.1).
+    Route::prefix('passenger/bookings')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
+    });
+    Route::post('/driver/offers/{offer}/accept', [DriverOfferController::class, 'accept'])
+        ->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer');
 
     // Gate 5: TODA president vetting (Task 3.3).
     Route::prefix('toda/drivers')->middleware(['auth:sanctum', 'role:TODA_PRESIDENT', 'toda.scope'])->group(function () {
