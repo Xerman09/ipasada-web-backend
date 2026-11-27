@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Booking;
+use App\Services\NoShowService;
 
 /**
  * How a passenger's booking looks to a driver (Task 7.3, RA 10173 data minimisation).
@@ -47,6 +48,9 @@ final class DriverBookingView
         return $base + [
             'anonymised' => false,
             'passenger' => ['name' => $first !== '' ? $first : 'Passenger'],
+            // The 5-minute boarding wait (Task 6.4): the no-show button opens at wait_ends_at.
+            'driver_arrived_at' => $booking->driver_arrived_at?->toIso8601String(),
+            'wait_ends_at' => $booking->driver_arrived_at?->copy()->addSeconds(NoShowService::WAIT_SECONDS)->toIso8601String(),
             'pickup' => ['latitude' => $booking->pickup_location->latitude, 'longitude' => $booking->pickup_location->longitude, 'address' => $booking->pickup_address],
             'dropoff' => ['latitude' => $booking->dropoff_location->latitude, 'longitude' => $booking->dropoff_location->longitude, 'address' => $booking->dropoff_address],
         ];

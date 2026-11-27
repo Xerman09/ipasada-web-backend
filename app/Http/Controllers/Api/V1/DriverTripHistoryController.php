@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Trip;
+use App\Services\DriverLocationService;
 use App\Support\DriverBookingView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +12,32 @@ use Illuminate\Http\Request;
 /** GET /driver/trips: the driver's recent trips, with passengers anonymised after 24 hours (Task 7.3). */
 class DriverTripHistoryController extends Controller
 {
+    /**
+     * GET /driver/trips/current (Task 9.6): the trip the driver is on now, with every
+     * passenger's stop and step, or {trip: null}. The rider app's active-trip screen and
+     * background tracking start from this, so a restarted app picks the trip up again.
+     */
+    public function current(Request $request): JsonResponse
+    {
+        $trip = Trip::where('driver_id', $request->user()->id)
+            ->whereIn('status', DriverLocationService::ACTIVE_TRIP_STATUSES)
+            ->with(['bookings' => fn ($q) => $q->where('status', '!=', 'CANCELLED')->orderBy('created_at'), 'bookings.passenger:id,full_name', 'terminal:id,name'])
+            ->latest()->first();
+
+        if (! $trip) {
+            return response()->json(['trip' => null]);
+        }
+
+        return response()->json(['trip' => [
+            'id' => $trip->id,
+            'trip_type' => $trip->trip_type,
+            'status' => $trip->status,
+            'terminal' => $trip->terminal ? ['id' => $trip->terminal->id, 'name' => $trip->terminal->name] : null,
+            'started_at' => $trip->started_at?->toIso8601String(),
+            'bookings' => $trip->bookings->map(fn ($b) => DriverBookingView::make($b))->values(),
+        ]]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $trips = Trip::where('driver_id', $request->user()->id)
