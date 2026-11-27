@@ -32,6 +32,7 @@ final class DriverBookingView
             'status' => $booking->status,
             'trip_type' => $booking->trip_type,
             'fare' => (float) $booking->calculated_fare,
+            'has_baggage' => (bool) $booking->has_baggage,
             'boarded_at' => $booking->boarded_at?->toIso8601String(),
             'dropped_off_at' => $booking->dropped_off_at?->toIso8601String(),
             'area' => $booking->origin_municipality,

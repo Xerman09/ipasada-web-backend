@@ -24,10 +24,16 @@ class PaymentUpgradeRequiredException extends RuntimeException
             'reason' => 'PAYMENT_UPGRADE_REQUIRED',
             'origin_risk_score' => $this->riskScore,
             'triggers' => $this->triggers,
-            'options' => [
-                ['action' => 'COMPLETE_TIER_2_KYC', 'endpoint' => '/api/v1/kyc/verify', 'label' => 'Verify your identity'],
-                ['action' => 'SWITCH_TO_DIGITAL_PREPAYMENT', 'payment_methods' => ['GCASH', 'MAYA'], 'label' => 'Pay ahead with GCash or Maya'],
-            ],
+            'options' => self::options(),
         ], 422);
+    }
+
+    /** The two ways forward, also shown by the fare estimate before booking (Task 9.3). */
+    public static function options(): array
+    {
+        return [
+            ['action' => 'COMPLETE_TIER_2_KYC', 'endpoint' => '/api/v1/kyc/verify', 'label' => 'Verify your identity'],
+            ['action' => 'SWITCH_TO_DIGITAL_PREPAYMENT', 'payment_methods' => ['GCASH', 'MAYA'], 'label' => 'Pay ahead with GCash or Maya'],
+        ];
     }
 }

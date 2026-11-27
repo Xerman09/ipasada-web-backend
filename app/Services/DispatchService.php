@@ -125,6 +125,7 @@ class DispatchService
             'dropoff_location' => $dropoff,
             'pickup_address' => $data['pickup_address'] ?? null,
             'dropoff_address' => $data['dropoff_address'] ?? null,
+            'has_baggage' => (bool) ($data['has_baggage'] ?? false),
             ...collect($assessment->toArray())->except('risk_factors')->all(),
             'boarding_pin' => self::boardingPin(),
             'share_token' => Str::random(64),

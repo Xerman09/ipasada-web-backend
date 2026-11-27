@@ -39,6 +39,7 @@ class DriverOfferController extends Controller
                 'pickup' => ['latitude' => $booking->pickup_location->latitude, 'longitude' => $booking->pickup_location->longitude, 'address' => $booking->pickup_address],
                 'dropoff' => ['latitude' => $booking->dropoff_location->latitude, 'longitude' => $booking->dropoff_location->longitude, 'address' => $booking->dropoff_address],
                 'fare' => (float) $booking->calculated_fare,
+                'has_baggage' => (bool) $booking->has_baggage,
             ],
         ]);
     }

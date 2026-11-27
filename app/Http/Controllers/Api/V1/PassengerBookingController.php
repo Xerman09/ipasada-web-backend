@@ -44,6 +44,7 @@ class PassengerBookingController extends Controller
             'booker_longitude' => ['required', 'numeric', 'between:-180,180'],
             'gps_accuracy_meters' => ['required', 'numeric', 'min:0'],
             'is_mock_gps' => ['required', 'boolean'],
+            'has_baggage' => ['sometimes', 'boolean'],
         ]);
 
         $result = $this->dispatch->createBooking($request->user(), $data, $key);
@@ -75,6 +76,7 @@ class PassengerBookingController extends Controller
             'status' => $booking->status,
             'trip_type' => $booking->trip_type,
             'trip_id' => $booking->trip_id,
+            'has_baggage' => (bool) $booking->has_baggage,
             // Shown to the passenger only; the driver must ask for it at pickup.
             'boarding_pin' => $booking->boarding_pin,
             'share_token' => $booking->share_token,

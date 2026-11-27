@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\FareUnavailableException;
+use App\Exceptions\PaymentUpgradeRequiredException;
+use App\Http\Controllers\Controller;
+use App\Services\BookingOriginTrackerService;
+use App\Services\DispatchService;
+use App\Services\FareCalculatorService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use MatanYadaev\EloquentSpatial\Objects\Point;
+
+/**
+ * POST /passenger/fare-estimate (Task 9.3): what the passenger sees before booking.
+ *
+ * Prices iRide and weRide for the TODA that serves the pickup, says whether peak pricing is
+ * on, and runs the same origin checks as booking: mock GPS and poor accuracy are refused,
+ * and a ride that would need Tier 2 KYC or digital pre-payment is flagged up front instead
+ * of failing at the booking step. Nothing is stored.
+ */
+class FareEstimateController extends Controller
+{
+    public function __construct(
+        private readonly FareCalculatorService $fares,
+        private readonly BookingOriginTrackerService $origin,
+    ) {}
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pickup_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'pickup_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'dropoff_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'dropoff_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'booker_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'booker_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'gps_accuracy_meters' => ['required', 'numeric', 'min:0'],
+            'is_mock_gps' => ['required', 'boolean'],
+            'payment_method' => ['sometimes', Rule::in(BookingOriginTrackerService::PAYMENT_METHODS)],
+        ]);
+
+        $passenger = $request->user();
+        $pickup = new Point((float) $data['pickup_latitude'], (float) $data['pickup_longitude'], 4326);
+        $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
+        $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
+        $payment = $data['payment_method'] ?? 'CASH';
+
+        // Same refusal as booking (BookingOriginException renders a 422 with a reason).
+        $assessment = $this->origin->assess($passenger, $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
+
+        $terminal = DB::table('terminals')
+            ->join('todas', 'todas.id', '=', 'terminals.toda_id')
+            ->selectRaw('terminals.id, terminals.name, terminals.toda_id, todas.name AS toda_name, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
+            ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
+            ->havingRaw('meters <= ?', [DispatchService::MAX_DISPATCH_METERS])
+            ->orderBy('meters')->first();
+
+        if (! $terminal) {
+            return response()->json([
+                'message' => 'No iTrike TODA serves this pickup point yet. Move the pickup closer to a TODA terminal.',
+                'reason' => 'OUTSIDE_SERVICE_AREA',
+            ], 422);
+        }
+
+        // weRide from a terminal pools at that terminal; anywhere else it joins a passing shared ride.
+        $atTerminal = (float) $terminal->meters <= DispatchService::TERMINAL_POOL_RADIUS_METERS;
+        $options = [
+            'IRIDE' => $this->option('IRIDE', $terminal->toda_id, $pickup, $dropoff, $passenger, 'Solo ride straight to your drop-off.'),
+            'WERIDE' => $this->option($atTerminal ? 'WERIDE' : 'WERIDE_SHARED', $terminal->toda_id, $pickup, $dropoff, $passenger, $atTerminal
+                ? 'Shared from '.$terminal->name.'. Leaves when the tricycle fills up.'
+                : 'Joins a shared tricycle already heading your way. You pay only your own distance.'),
+        ];
+
+        $multiplier = collect($options)->pluck('quote.peak_multiplier')->filter()->max() ?? 1.0;
+        $triggers = $this->origin->upgradeTriggers($passenger, $assessment, $payment);
+
+        return response()->json([
+            'toda' => ['id' => $terminal->toda_id, 'name' => $terminal->toda_name],
+            'terminal' => ['id' => $terminal->id, 'name' => $terminal->name, 'distance_meters' => (int) round((float) $terminal->meters), 'at_terminal' => $atTerminal],
+            'distance_meters' => (int) round($this->fares->distanceMeters($pickup, $dropoff)),
+            'options' => $options,
+            'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
+            'payment' => [
+                'method' => $payment,
+                'kyc_tier' => $passenger->passengerProfile?->kyc_tier ?? 'TIER_1_BASIC',
+                'upgrade_required' => $triggers !== [],
+                'origin_risk_score' => $assessment->riskScore,
+                'triggers' => $triggers,
+                'options' => $triggers === [] ? [] : PaymentUpgradeRequiredException::options(),
+            ],
+        ]);
+    }
+
+    private function option(string $type, string $todaId, Point $pickup, Point $dropoff, $passenger, string $note): array
+    {
+        try {
+            $quote = $this->fares->calculateFare($todaId, $type, $pickup, $dropoff, now(), $passenger)->toArray();
+
+            return ['trip_type' => $type, 'available' => true, 'quote' => $quote, 'note' => $note];
+        } catch (FareUnavailableException) {
+            return ['trip_type' => $type, 'available' => false, 'quote' => null, 'note' => 'This TODA does not offer this ride yet.'];
+        }
+    }
+}

@@ -29,6 +29,7 @@ class Booking extends Model
             'discount_amount_applied' => 'decimal:2',
             'pickup_distance_offset_meters' => 'decimal:2',
             'origin_risk_score' => 'integer',
+            'has_baggage' => 'boolean',
             'driver_arrived_at' => 'datetime',
             'boarded_at' => 'datetime',
             'dropped_off_at' => 'datetime',

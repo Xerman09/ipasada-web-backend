@@ -107,10 +107,12 @@ class DispatchTest extends TestCase
             'trip_type' => 'IRIDE', 'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
             'dropoff_latitude' => $t->latitude + 0.02, 'dropoff_longitude' => $t->longitude, 'payment_method' => 'CASH',
             'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
-        ])->assertCreated()->json('booking.id');
+            'has_baggage' => true,
+        ])->assertCreated()->assertJsonPath('booking.has_baggage', true)->json('booking.id');
 
-        // Ana (#1) gets the offer.
+        // Ana (#1) gets the offer, which tells her about the baggage.
         $this->assertSame('Ana', $this->offeredTo());
+        Event::assertDispatched(DispatchOfferSent::class, fn (DispatchOfferSent $e) => $e->broadcastWith()['has_baggage'] === true);
         $this->assertSame(['Ana' => 1, 'Ben' => 2, 'Cris' => 3, 'Dodi' => 4], $this->line());
 
         // 19 seconds: nothing yet.

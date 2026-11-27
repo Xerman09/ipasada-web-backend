@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
+use App\Http\Controllers\Api\V1\FareEstimateController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
@@ -71,6 +72,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
     });
+    // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
+    Route::post('/passenger/fare-estimate', FareEstimateController::class)->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:30,1']);
     Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);
