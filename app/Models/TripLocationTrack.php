@@ -13,7 +13,7 @@ use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
  */
 class TripLocationTrack extends Model
 {
-    use HasUuids, HasSpatial;
+    use HasSpatial, HasUuids;
 
     protected $guarded = ['id'];
 

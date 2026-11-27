@@ -12,7 +12,7 @@ use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
 
 class Toda extends Model
 {
-    use HasUuids, HasCustomSoftDeletes, HasSpatial;
+    use HasCustomSoftDeletes, HasSpatial, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 

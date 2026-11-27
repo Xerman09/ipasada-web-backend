@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RatingFeedback extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $table = 'ratings_feedback';
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DriverWallet extends Model
 {
-    use HasUuids, HasCustomSoftDeletes;
+    use HasCustomSoftDeletes, HasUuids;
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 

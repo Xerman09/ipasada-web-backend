@@ -11,6 +11,7 @@ use App\Models\Trip;
 use App\Services\QueueBoardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -77,7 +78,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, array{name: string, status: string, url: string, submitted: string}>
+     * @return Collection<int, array{name: string, status: string, url: string, submitted: string}>
      */
     private function pendingVetting(?string $todaId)
     {
