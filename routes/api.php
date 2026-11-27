@@ -63,6 +63,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/heartbeat', [DriverQueueController::class, 'heartbeat'])->middleware('throttle:12,1');
             Route::post('/leave', [DriverQueueController::class, 'leave']);
             Route::get('/status', [DriverQueueController::class, 'status']);
+            Route::get('/terminals', [DriverQueueController::class, 'terminals']);
         });
         Route::post('/depart-walkin', [DriverQueueController::class, 'departWalkin'])->middleware('role:DRIVER,TODA_PRESIDENT');
     });
@@ -79,6 +80,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);
     });
+    // The open offer after a missed broadcast or an app restart (Task 9.5).
+    Route::get('/driver/offers/current', [DriverOfferController::class, 'current'])->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved']);
 
     // Dual-sided SOS and emergency contacts (Task 7.2).
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {

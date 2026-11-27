@@ -8,6 +8,7 @@ use App\Exceptions\QueueJoinException;
 use App\Http\Controllers\Controller;
 use App\Models\DestinationQrCode;
 use App\Models\DriverDocument;
+use App\Models\DriverTodaMembership;
 use App\Models\QueueLog;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
@@ -136,6 +137,44 @@ class DriverQueueController extends Controller
             'departed_driver_id' => $entry->driver_id,
             'next_driver' => $next ? ['driver_id' => $next->driver_id, 'full_name' => $next->driver?->full_name] : null,
         ]);
+    }
+
+    /**
+     * GET /driver/queue/terminals?latitude=&longitude= (Task 9.5): the open terminals of the
+     * driver's TODA, nearest first, with the line length and whether the driver may join now.
+     */
+    public function terminals(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+        ]);
+        $driver = $request->user();
+        $todaId = DriverTodaMembership::where('driver_id', $driver->id)->where('is_active', true)->whereNotNull('approved_at')->value('toda_id');
+        $here = isset($data['latitude']) ? new Point((float) $data['latitude'], (float) $data['longitude'], 4326) : null;
+        // Said before the selfie, not after it: without a verified license photo the selfie cannot pass.
+        $licenseProblem = TerminalQueueService::hasVerifiedLicense($driver)
+            ? null : new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, TerminalQueueService::NO_VERIFIED_LICENSE, 403);
+
+        $terminals = Terminal::where('toda_id', $todaId)->where('is_active', true)->get()->map(function (Terminal $t) use ($driver, $here, $licenseProblem) {
+            $distance = $here ? $this->queue->distanceMeters($t, $here) : null;
+            $problem = $this->queue->eligibilityProblem($driver, $t) ?? $licenseProblem;
+
+            return [
+                'id' => $t->id,
+                'name' => $t->name,
+                'latitude' => $t->location->latitude,
+                'longitude' => $t->location->longitude,
+                'drivers_in_line' => TerminalQueue::where('terminal_id', $t->id)->whereIn('status', TerminalQueueService::LIVE_STATUSES)->count(),
+                'allowed_distance_meters' => TerminalQueueService::allowedDistance($t, 'GPS'),
+                'your_distance_meters' => $distance === null ? null : (int) round($distance),
+                'can_join' => $problem === null,
+                'reason' => $problem?->reason,
+                'message' => $problem?->getMessage(),
+            ];
+        });
+
+        return response()->json($terminals->sortBy(fn ($t) => $t['your_distance_meters'] ?? PHP_INT_MAX)->values());
     }
 
     /** GET /driver/queue/status */

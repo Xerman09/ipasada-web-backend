@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Events\DispatchOfferSent;
 use App\Http\Controllers\Controller;
 use App\Models\DispatchLog;
 use App\Services\DispatchService;
@@ -12,6 +13,24 @@ use Illuminate\Http\Request;
 class DriverOfferController extends Controller
 {
     public function __construct(private readonly DispatchService $dispatch) {}
+
+    /**
+     * GET /driver/offers/current: the open offer, if any, with the seconds left. The app also
+     * gets offers over Reverb; this covers a missed event or an app restart (Task 9.5).
+     */
+    public function current(Request $request): JsonResponse
+    {
+        $offer = DispatchLog::with('booking')->where('driver_id', $request->user()->id)->whereNull('outcome')
+            ->latest('offered_at')->first();
+
+        if (! $offer || $offer->booking?->status !== 'PENDING' || $this->dispatch->offerHasExpired($offer)) {
+            return response()->json(['offer' => null]);
+        }
+
+        $left = max(0, DispatchOfferSent::OFFER_SECONDS - (int) $offer->offered_at->diffInSeconds(now(), true));
+
+        return response()->json(['offer' => ['expires_in' => $left] + (new DispatchOfferSent($offer))->broadcastWith()]);
+    }
 
     /** POST /driver/offers/{offer}/decline: the driver goes to the back of the line and the next driver is offered the ride. */
     public function decline(Request $request, DispatchLog $offer): JsonResponse

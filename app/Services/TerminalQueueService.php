@@ -33,6 +33,14 @@ class TerminalQueueService
     /** Queue slots that hold a place in line. */
     public const LIVE_STATUSES = ['WAITING', 'OFFERED'];
 
+    /** Gate 6 compares the selfie with the license photo an iTrike administrator verified. */
+    public const NO_VERIFIED_LICENSE = 'Your license photo has not been verified by iTrike yet, so your selfie cannot be checked. Ask your TODA to contact iTrike support.';
+
+    public static function hasVerifiedLicense(User $driver): bool
+    {
+        return DriverDocument::where('driver_id', $driver->id)->where('document_type', 'LTO_LICENSE')->where('is_verified', true)->exists();
+    }
+
     /** Latest GPS fix per driver, read by the geofence watchdog (Task 4.3). */
     public const LOCATION_KEY = 'driver:location:%s';
 
@@ -256,7 +264,7 @@ class TerminalQueueService
             ->where('is_verified', true)->latest()->first();
 
         if (! $reference || ! $vault->exists($reference->file_path)) {
-            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, 'No verified license photo is on file to compare your selfie with. Contact your TODA.', 403);
+            throw new QueueJoinException(QueueJoinException::NOT_ELIGIBLE, self::NO_VERIFIED_LICENSE, 403);
         }
         if (! $vault->exists($selfiePath)) {
             throw new QueueJoinException(QueueJoinException::FACE_MISMATCH, 'Take a new selfie and try again.');
