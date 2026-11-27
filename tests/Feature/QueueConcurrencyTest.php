@@ -31,7 +31,7 @@ class QueueConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
 
-    private const WORKERS = 8;
+    private const WORKERS = 10;
 
     private Terminal $terminal;
 
