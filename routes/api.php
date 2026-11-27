@@ -71,6 +71,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('passenger/bookings')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
+        Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
     Route::post('/passenger/fare-estimate', FareEstimateController::class)->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:30,1']);
@@ -82,6 +83,8 @@ Route::prefix('v1')->group(function () {
     // Dual-sided SOS and emergency contacts (Task 7.2).
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
         Route::post('/sos', [SosController::class, 'trigger'])->middleware('throttle:10,1');
+        // The in-trip SOS slider (Task 9.4); same as /sos with this trip.
+        Route::post('/trips/{trip}/sos', [SosController::class, 'triggerForTrip'])->whereUuid('trip')->middleware('throttle:10,1');
         Route::get('/me/emergency-contacts', [SosController::class, 'contacts']);
         Route::post('/me/emergency-contacts', [SosController::class, 'addContact']);
         Route::delete('/me/emergency-contacts/{contact}', [SosController::class, 'removeContact'])->whereUuid('contact');

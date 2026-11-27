@@ -28,7 +28,23 @@ class SosController extends Controller
             'trip_id' => ['nullable', 'uuid'],
         ]);
 
-        $result = $this->sos->triggerSos($request->user(), $data['trip_id'] ?? null, new Point((float) $data['latitude'], (float) $data['longitude'], 4326));
+        return $this->respond($request, $data['trip_id'] ?? null, $data);
+    }
+
+    /** POST /trips/{trip}/sos {latitude, longitude}: the passenger app's in-trip SOS slider. */
+    public function triggerForTrip(Request $request, string $trip): JsonResponse
+    {
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        return $this->respond($request, $trip, $data);
+    }
+
+    private function respond(Request $request, ?string $tripId, array $data): JsonResponse
+    {
+        $result = $this->sos->triggerSos($request->user(), $tripId, new Point((float) $data['latitude'], (float) $data['longitude'], 4326));
         $incident = $result['incident'];
 
         return response()->json([
