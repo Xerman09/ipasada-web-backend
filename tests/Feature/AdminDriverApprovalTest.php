@@ -9,6 +9,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\DriverWallet;
 use App\Models\Toda;
 use App\Models\User;
+use App\Services\DriverApprovalService;
 use App\Services\PushNotificationService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -69,11 +70,13 @@ class AdminDriverApprovalTest extends TestCase
         ]);
     }
 
-    private function endorsedDriver(string $status = 'ENDORSED_BY_TODA'): User
+    private function endorsedDriver(string $status = 'ENDORSED_BY_TODA', bool $licenseVerified = true): User
     {
         $driver = $this->user(UserRole::DRIVER);
         DriverProfile::create(['user_id' => $driver->id, 'license_number' => 'L'.$this->n, 'verification_status' => $status]);
         DriverTodaMembership::create(['driver_id' => $driver->id, 'toda_id' => $this->toda->id, 'body_number' => 'B'.$this->n, 'is_active' => true, 'endorsed_at' => now()]);
+        DriverDocument::create(['driver_id' => $driver->id, 'document_type' => 'LTO_LICENSE', 'file_path' => "drivers/{$driver->id}/license.jpg",
+            'expiration_date' => now()->addYear(), 'is_verified' => $licenseVerified, 'verified_by' => $licenseVerified ? $this->admin->id : null]);
 
         return $driver;
     }
@@ -106,6 +109,29 @@ class AdminDriverApprovalTest extends TestCase
         $this->assertDatabaseHas('system_activity_logs', ['action' => 'driver_approved', 'user_id' => $this->admin->id]);
 
         $this->postJson("/api/v1/admin/drivers/{$driver->id}/approve")->assertStatus(409);
+    }
+
+    public function test_approval_needs_a_verified_license_photo(): void
+    {
+        $driver = $this->endorsedDriver(licenseVerified: false);
+
+        $this->asAdmin()->postJson("/api/v1/admin/drivers/{$driver->id}/approve")
+            ->assertStatus(409)->assertJsonPath('message', DriverApprovalService::NEEDS_VERIFIED_LICENSE);
+        $this->assertSame('ENDORSED_BY_TODA', $driver->driverProfile->fresh()->verification_status);
+        $this->assertNull(DriverWallet::where('driver_id', $driver->id)->first());
+
+        // The portal hides the button, explains why, and refuses a forced post.
+        $profile = $driver->driverProfile;
+        $this->withoutVite()->actingAs($this->admin)->get("/admin/drivers/{$profile->id}")
+            ->assertOk()->assertDontSee('Approve driver')->assertSee('Verify the driver&#039;s LTO license photo first.', false);
+        $this->post("/admin/drivers/{$profile->id}/approve")->assertSessionHasErrors(['driver' => DriverApprovalService::NEEDS_VERIFIED_LICENSE]);
+        $this->assertSame('ENDORSED_BY_TODA', $profile->fresh()->verification_status);
+
+        // Once the photo is verified, approval goes through.
+        DriverDocument::where('driver_id', $driver->id)->update(['is_verified' => true, 'verified_by' => $this->admin->id]);
+        $this->get("/admin/drivers/{$profile->id}")->assertSee('Approve driver');
+        $this->post("/admin/drivers/{$profile->id}/approve")->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('APPROVED', $profile->fresh()->verification_status);
     }
 
     public function test_reinstated_driver_keeps_their_wallet_balance(): void
@@ -176,7 +202,8 @@ class AdminDriverApprovalTest extends TestCase
         $this->asAdmin()->getJson("/api/v1/admin/drivers/{$driver->id}/documents/{$doc->id}")->assertNotFound();
         $this->assertDatabaseMissing('system_activity_logs', ['action' => 'driver_document_viewed']);
 
-        $show = $this->getJson("/api/v1/admin/drivers/{$other->id}")->assertOk()->assertJsonPath('documents.0.id', $doc->id);
+        $show = $this->getJson("/api/v1/admin/drivers/{$other->id}")->assertOk();
+        $this->assertContains($doc->id, collect($show->json('documents'))->pluck('id')->all());
         $this->assertStringNotContainsString($doc->file_path, $show->getContent());
         $this->getJson('/api/v1/admin/drivers')->assertOk()->assertJsonCount(2);
     }

@@ -9,6 +9,7 @@ use App\Models\KycVerification;
 use App\Models\PassengerProfile;
 use App\Services\ActivityLoggerService;
 use App\Services\DriverApprovalService;
+use App\Services\TerminalQueueService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -80,6 +81,9 @@ class AdminDriverAuditController extends Controller
     {
         if (! in_array($driver->verification_status, DriverApprovalService::APPROVABLE, true)) {
             return back()->withErrors(['driver' => 'Only drivers endorsed by their TODA can be approved.']);
+        }
+        if (! TerminalQueueService::hasVerifiedLicense($driver->user)) {
+            return back()->withErrors(['driver' => DriverApprovalService::NEEDS_VERIFIED_LICENSE]);
         }
 
         $this->approval->approve($driver);

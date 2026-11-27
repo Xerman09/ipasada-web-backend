@@ -19,7 +19,9 @@
         'VEHICLE_OR' => 'Vehicle OR', 'VEHICLE_CR' => 'Vehicle CR', 'TODA_ENDORSEMENT' => 'TODA endorsement letter',
         'PRE_SHIFT_SELFIE' => 'Pre-shift selfie', 'DISCOUNT_ID' => 'Discount ID',
     ];
-    $canApprove =in_array($driver->verification_status, ['ENDORSED_BY_TODA', 'SUSPENDED', 'EXPIRED'], true);
+    $awaitingApproval = in_array($driver->verification_status, \App\Services\DriverApprovalService::APPROVABLE, true);
+    $licenseVerified = $documents->contains(fn ($d) => $d->document_type === 'LTO_LICENSE' && $d->is_verified);
+    $canApprove = $awaitingApproval && $licenseVerified;
 @endphp
 @section('title', $user->full_name ?? 'Driver')
 @section('heading', $user->full_name ?? 'Unnamed driver')
@@ -143,6 +145,7 @@
         @else
             <p class="body-6 mt-2 text-slate-500">
                 @if ($driver->verification_status === 'APPROVED') This driver is approved and can join terminal queues.
+                @elseif ($awaitingApproval) {{ \App\Services\DriverApprovalService::NEEDS_VERIFIED_LICENSE }}
                 @else Approval opens once the TODA president endorses this driver. @endif
             </p>
         @endif

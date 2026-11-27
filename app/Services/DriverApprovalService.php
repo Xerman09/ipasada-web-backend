@@ -23,6 +23,9 @@ class DriverApprovalService
     /** An admin can send back an application that is still in review. */
     public const REJECTABLE = ['SUBMITTED', 'ENDORSED_BY_TODA'];
 
+    /** The queue's selfie check compares against this photo, so an approved driver without it could never work. */
+    public const NEEDS_VERIFIED_LICENSE = "Verify the driver's LTO license photo first. Their selfie is checked against it before they can join a queue.";
+
     public function __construct(
         private readonly ActivityLoggerService $logger,
         private readonly PushNotificationService $push,
@@ -42,11 +45,14 @@ class DriverApprovalService
         return ['url' => Storage::disk('private_vault')->temporaryUrl($document->file_path, $expiresAt), 'expires_at' => $expiresAt];
     }
 
-    /** Sets APPROVED, stamps the TODA membership and opens a ₱0.00 credit wallet. */
+    /** Needs a verified LTO license photo. Sets APPROVED, stamps the TODA membership and opens a ₱0.00 credit wallet. */
     public function approve(DriverProfile $profile): void
     {
         if (! in_array($profile->verification_status, self::APPROVABLE, true)) {
             abort(409, 'Only drivers endorsed by their TODA can be approved.');
+        }
+        if (! TerminalQueueService::hasVerifiedLicense($profile->user)) {
+            abort(409, self::NEEDS_VERIFIED_LICENSE);
         }
 
         DB::transaction(function () use ($profile) {
