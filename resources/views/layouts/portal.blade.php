@@ -19,6 +19,7 @@
             ['System', [
                 ['Portal accounts', 'admin.users.index', 'admin.users.*', 'ph-user-gear'],
                 ['Configuration', 'admin.config.index', 'admin.config.*', 'ph-sliders-horizontal'],
+                ['App releases', 'admin.releases.index', 'admin.releases.*', 'ph-package'],
             ]],
         ]
         : [

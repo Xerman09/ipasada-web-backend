@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\AppRelease;
+use App\Models\SystemActivityLog;
+use App\Models\User;
+use App\Services\AppReleaseService;
+use Database\Seeders\SampleTodaAndFareSeeder;
+use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Task 9.7: version check, the signed GitHub release webhook and the admin release manager. */
+class AppReleaseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SECRET = 'test-release-secret';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        config(['services.github.release_webhook_secret' => self::SECRET]);
+    }
+
+    private function release(string $app, string $name, bool $force = false, bool $active = true): AppRelease
+    {
+        [, $code] = AppReleaseService::parseTag($name);
+
+        return AppRelease::create([
+            'app' => $app, 'version_name' => $name, 'version_code' => $code, 'is_force_update' => $force, 'is_active' => $active,
+            'apk_download_url' => "https://github.com/example/itrike/releases/download/v{$name}/itrike-{$app}-v{$name}.apk",
+        ]);
+    }
+
+    private function github(array $body, string $event = 'release', ?string $secret = self::SECRET)
+    {
+        $raw = json_encode($body);
+        $headers = ['X-GitHub-Event' => $event, 'Content-Type' => 'application/json'];
+        if ($secret !== null) {
+            $headers['X-Hub-Signature-256'] = 'sha256='.hash_hmac('sha256', $raw, $secret);
+        }
+
+        return $this->call('POST', '/api/v1/webhooks/github-release', [], [], [], $this->transformHeadersToServerVars($headers), $raw);
+    }
+
+    private function releaseEvent(string $tag, array $assets, string $body = 'Bug fixes', array $extra = []): array
+    {
+        return ['action' => 'published', 'release' => array_merge([
+            'tag_name' => $tag, 'draft' => false, 'prerelease' => false, 'body' => $body,
+            'assets' => array_map(fn ($n) => ['name' => $n, 'browser_download_url' => "https://github.com/example/itrike/releases/download/{$tag}/{$n}"], $assets),
+        ], $extra)];
+    }
+
+    public function test_tags_map_to_version_codes(): void
+    {
+        $this->assertSame(['1.2.3', 10203], AppReleaseService::parseTag('v1.2.3'));
+        $this->assertSame(['10.0.12', 100012], AppReleaseService::parseTag('10.0.12'));
+        $this->assertNull(AppReleaseService::parseTag('v1.2'));
+        $this->assertNull(AppReleaseService::parseTag('v1.200.0'));
+        $this->assertNull(AppReleaseService::parseTag('v1.2.3-beta'));
+    }
+
+    public function test_version_check_offers_the_newest_active_release_for_that_app(): void
+    {
+        $this->release('rider', '1.0.0');
+        $this->release('rider', '1.1.0');
+        $this->release('rider', '1.2.0', active: false);
+        $this->release('customer', '2.0.0');
+
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000')
+            ->assertOk()
+            ->assertJsonPath('update_available', true)
+            ->assertJsonPath('force_update', false)
+            ->assertJsonPath('latest.version_name', '1.1.0')
+            ->assertJsonPath('latest.version_code', 10100);
+
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10100')
+            ->assertOk()->assertJsonPath('update_available', false)->assertJsonPath('latest', null);
+
+        $this->getJson('/api/v1/app/version-check?app=driver&version_code=1')->assertStatus(422);
+        $this->getJson('/api/v1/app/version-check?app=rider')->assertStatus(422);
+    }
+
+    public function test_a_skipped_forced_release_still_forces_the_update(): void
+    {
+        $this->release('customer', '1.0.1', force: true);
+        $this->release('customer', '1.0.2');
+
+        $this->getJson('/api/v1/app/version-check?app=customer&version_code=10000')
+            ->assertJsonPath('force_update', true)->assertJsonPath('latest.version_name', '1.0.2');
+        // Already on the forced version: the newer one is optional.
+        $this->getJson('/api/v1/app/version-check?app=customer&version_code=10001')
+            ->assertJsonPath('force_update', false)->assertJsonPath('update_available', true);
+    }
+
+    public function test_webhook_rejects_a_bad_or_missing_signature(): void
+    {
+        $event = $this->releaseEvent('v1.3.0', ['itrike-rider-v1.3.0.apk']);
+        $this->github($event, secret: 'wrong')->assertStatus(401);
+        $this->github($event, secret: null)->assertStatus(401);
+        $this->assertSame(0, AppRelease::count());
+
+        config(['services.github.release_webhook_secret' => '']);
+        $this->github($event)->assertStatus(503);
+    }
+
+    public function test_webhook_records_one_release_per_app_apk(): void
+    {
+        $this->github([], 'ping')->assertOk()->assertJsonPath('message', 'pong');
+
+        $this->github($this->releaseEvent('v1.3.0', ['itrike-customer-v1.3.0.apk', 'itrike-rider-v1.3.0.apk', 'checksums.txt'], "Faster maps\n".AppReleaseService::FORCE_MARKER))
+            ->assertCreated()->assertJsonCount(2, 'releases');
+
+        $rider = AppRelease::where('app', 'rider')->sole();
+        $this->assertSame(10300, $rider->version_code);
+        $this->assertSame('1.3.0', $rider->version_name);
+        $this->assertTrue($rider->is_force_update);
+        $this->assertSame('Faster maps', $rider->release_notes);
+        $this->assertStringEndsWith('itrike-rider-v1.3.0.apk', $rider->apk_download_url);
+        $this->assertSame(1, SystemActivityLog::where('action', 'app_release_created')->where('model_id', $rider->id)->count());
+
+        // A resend (GitHub's own webhook and the workflow both post) does not duplicate, and keeps the admin's choice.
+        $rider->update(['is_force_update' => false]);
+        $this->github($this->releaseEvent('v1.3.0', ['itrike-rider-v1.3.0.apk'], 'Faster maps, fixed'))->assertCreated();
+        $this->assertSame(2, AppRelease::count());
+        $this->assertFalse($rider->fresh()->is_force_update);
+        $this->assertSame('Faster maps, fixed', $rider->fresh()->release_notes);
+    }
+
+    public function test_webhook_ignores_drafts_prereleases_and_releases_without_apks(): void
+    {
+        $this->github($this->releaseEvent('v1.4.0', ['itrike-rider-v1.4.0.apk'], extra: ['draft' => true]))->assertStatus(202);
+        $this->github($this->releaseEvent('v1.4.0', ['itrike-rider-v1.4.0.apk'], extra: ['prerelease' => true]))->assertStatus(202);
+        $this->github(['action' => 'deleted'] + $this->releaseEvent('v1.4.0', ['itrike-rider-v1.4.0.apk']))->assertStatus(202);
+        $this->github($this->releaseEvent('v1.4.0', []))->assertStatus(202);
+        $this->github($this->releaseEvent('v1.4.0', ['itrike-rider-v1.4.0.apk']), 'push')->assertStatus(202);
+        $this->github($this->releaseEvent('nightly', ['itrike-rider.apk']))->assertStatus(422);
+        $this->assertSame(0, AppRelease::count());
+    }
+
+    public function test_admins_manage_releases_and_others_cannot(): void
+    {
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        $admin = User::create(['full_name' => 'Release Admin', 'phone_number' => '+639002999001', 'password' => 'unused-password', 'role' => UserRole::ADMIN]);
+        $president = User::where('role', UserRole::TODA_PRESIDENT)->firstOrFail();
+
+        $this->actingAs($president)->get('/admin/releases')->assertForbidden();
+
+        $this->actingAs($admin)->get('/admin/releases')->assertOk()->assertSee('iTrike Rider (drivers)')->assertSee('No releases yet');
+
+        $this->actingAs($admin)->post('/admin/releases', [
+            'app' => 'rider', 'tag' => '1.5.0', 'apk_download_url' => 'https://github.com/example/itrike/releases/download/v1.5.0/itrike-rider-v1.5.0.apk', 'release_notes' => 'New trip screen',
+        ])->assertRedirect()->assertSessionHas('status');
+        $release = AppRelease::sole();
+        $this->assertSame(10500, $release->version_code);
+        $this->assertFalse($release->is_force_update);
+
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'rider', 'tag' => '1.5.0', 'apk_download_url' => 'https://example.com/a.apk'])->assertSessionHasErrors('tag');
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'rider', 'tag' => '1.6.0', 'apk_download_url' => 'http://example.com/a.apk'])->assertSessionHasErrors('apk_download_url');
+
+        $this->actingAs($admin)->patch("/admin/releases/{$release->id}", ['is_force_update' => '1'])->assertRedirect();
+        $this->assertTrue($release->fresh()->is_force_update);
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000')->assertJsonPath('force_update', true);
+
+        $this->actingAs($admin)->patch("/admin/releases/{$release->id}", ['is_active' => '0'])->assertRedirect();
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000')->assertJsonPath('update_available', false);
+        $this->assertSame(2, SystemActivityLog::where('action', 'app_release_changed')->count());
+
+        $this->actingAs($president)->patch("/admin/releases/{$release->id}", ['is_active' => '1'])->assertForbidden();
+    }
+}

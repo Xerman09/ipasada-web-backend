@@ -55,6 +55,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::put('config', [Admin\SystemConfigController::class, 'update'])->name('config.update');
 
         Route::get('audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
+
+        Route::get('releases', [Admin\AppReleaseManagerController::class, 'index'])->name('releases.index');
+        Route::post('releases', [Admin\AppReleaseManagerController::class, 'store'])->name('releases.store');
+        Route::patch('releases/{release}', [Admin\AppReleaseManagerController::class, 'update'])->name('releases.update');
     });
 
     /* TODA President (hard-scoped to users.toda_id) */

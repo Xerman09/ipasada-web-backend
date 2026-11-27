@@ -52,6 +52,9 @@ return [
         'base_url' => env('TRACKING_BASE_URL', 'https://itrike.ph/track'),
     ],
 
+    // In-app updates (Task 9.7): HMAC secret for X-Hub-Signature-256 on the GitHub release webhook.
+    'github' => ['release_webhook_secret' => env('GITHUB_RELEASE_WEBHOOK_SECRET')],
+
     // GCash / Maya payment webhooks (Task 6.5): HMAC-SHA256 secrets for X-Signature.
     'payments' => [
         'gcash' => ['webhook_secret' => env('GCASH_WEBHOOK_SECRET')],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
+use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
@@ -123,6 +124,10 @@ Route::prefix('v1')->group(function () {
     });
 
     // GCash / Maya webhooks (Task 6.5): public, authenticated by the HMAC signature.
+    // In-app updates (Task 9.7): the version check works signed out; the webhook is HMAC-signed.
+    Route::get('/app/version-check', [AppReleaseController::class, 'versionCheck'])->middleware('throttle:60,1');
+    Route::post('/webhooks/github-release', [AppReleaseController::class, 'githubWebhook'])->middleware('throttle:30,1');
+
     Route::post('/payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
 
     // Gate 6: admin final approval and 5-minute document links (Task 3.4).
