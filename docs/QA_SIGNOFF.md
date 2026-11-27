@@ -13,7 +13,7 @@ php artisan test tests/Feature/QaSignOffTest.php tests/Unit/CustomSoftDeleteTest
 | 2 | Queue locking | 10 separate PHP processes join one terminal at the same moment against MySQL. Positions come out 1 to 10 with no duplicates or gaps. The same driver joining 4 times at once gets one slot. | `QueueConcurrencyTest` | PASS |
 | 3 | Isolated fares | Two weRide passengers on one trip each pay for their own pickup-to-drop-off distance (₱13.50 and ₱18.00 gross), not the combined route. The verified student gets exactly 20% off (₱14.40). Unverified IDs pay full fare. | `FareCalculatorTest` | PASS |
 | 4 | Mock-GPS block | `is_mock_gps = true` on a location ping and on a queue join returns 422 and is logged. Live check on the dev server: the ping returned 422 `MOCK_GPS`. | `DriverLocationTest`, `DriverQueueApiTest`, `NoShowTest` | PASS |
-| 5 | Expiry guard | `itrike:check-expiries` with an expired LTO license removes the driver from every waiting queue (slot set to SUSPENDED) and blocks them from working. See the note below. | `CheckDocumentExpiriesTest` | PASS, with a note |
+| 5 | Expiry guard | `itrike:check-expiries` with an expired LTO license removes the driver from every waiting queue (slot set to SUSPENDED) and blocks them from working. See the note below. | `CheckDocumentExpiriesTest` | PASS (EXPIRED kept, see note) |
 | 6 | Vault security | A direct GET on a vault file returns 403, including with a made-up signature. Files open only through a signed link that lasts 300 seconds, and each view is logged. Live check on the dev server: 403 for both. | `PortalAccessTest`, `AdminDriverApprovalTest` | PASS |
 | 7 | Boarding PIN | A wrong, missing or malformed PIN is rejected and the trip stays DRIVER_ARRIVED. Only the exact PIN starts the ride. | `PinVerificationTest` | PASS |
 | 8 | No-show restoration | After the 5-minute wait, a no-show charges the passenger ₱25 and puts the driver back at `queue_position = 1`. Everyone else moves down one. Before 5 minutes, or more than 50 m from the pickup, it is refused. | `NoShowTest` | PASS |
@@ -28,8 +28,7 @@ The checklist says an expired license sets the driver to SUSPENDED. The app uses
 status, EXPIRED, for an expired license, and keeps SUSPENDED for an expired MTOP or other
 compliance document. Both statuses block the driver from the queue and from offers in the
 same way, and the queue slot itself is set to SUSPENDED. EXPIRED tells the driver and the
-admin that renewing the license fixes it. If the status must read SUSPENDED, it is one line
-in `app/Console/Commands/CheckDocumentExpiries.php`.
+admin that renewing the license fixes it. Decided on 2026-11-27: keep EXPIRED.
 
 ## Not covered by these tests
 
