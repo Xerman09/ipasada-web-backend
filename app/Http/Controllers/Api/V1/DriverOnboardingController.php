@@ -14,6 +14,7 @@ use App\Models\Vehicle;
 use App\Rules\UniqueActiveTodaMembership;
 use App\Rules\ValidYellowPlateFormat;
 use App\Services\ActivityLoggerService;
+use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -64,7 +65,7 @@ class DriverOnboardingController extends Controller
         $profile = $this->editableProfile($user);
 
         $data = $request->validate([
-            'full_name' => ['required', 'string', 'max:150'],
+            ...PersonName::rules(),
             'email' => ['nullable', 'email', 'max:255'],
             'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
             'license_expiration_date' => ['required', 'date', 'after:today'],
@@ -73,7 +74,7 @@ class DriverOnboardingController extends Controller
         ], [
             'license_expiration_date.after' => 'Your driver\'s license has expired. Renew it first.',
             'toda_id.exists' => 'Choose a TODA from the list.',
-        ]);
+        ] + PersonName::MESSAGES);
 
         $license = strtoupper($data['license_number']);
         if (IdentityBlacklist::hasLicense($license)) {
@@ -84,7 +85,7 @@ class DriverOnboardingController extends Controller
         }
 
         DB::transaction(function () use ($user, $profile, $data, $license) {
-            $user->update(['full_name' => $data['full_name'], 'email' => $data['email'] ?? null]);
+            $user->update([...PersonName::attributes($data), 'email' => $data['email'] ?? null]);
             $profile->update(['license_number' => $license, 'license_expiration_date' => $data['license_expiration_date']]);
 
             // One pending application at a time; switching TODA moves it.

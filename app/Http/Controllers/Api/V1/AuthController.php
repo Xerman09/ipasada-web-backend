@@ -9,7 +9,10 @@ use App\Models\IdentityBlacklist;
 use App\Models\PassengerProfile;
 use App\Models\User;
 use App\Models\UserConsent;
+use App\Models\UserEmergencyContact;
+use App\Models\UserTrustedDevice;
 use App\Services\OtpService;
+use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -17,6 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,11 +33,23 @@ class AuthController extends Controller
     /** SIM Registration Act guard: at most this many live accounts per device. */
     public const MAX_ACCOUNTS_PER_DEVICE = 2;
 
-    public const PRIVACY_POLICY_VERSION = '1.0';
+    /** 1.1: sign-up also collects birthday, sex, email, home address and an emergency contact. */
+    public const PRIVACY_POLICY_VERSION = '1.1';
 
     private const PHONE_RULE = ['required', 'string', 'regex:'.OtpService::PHONE_REGEX];
 
     private const PHONE_MESSAGE = ['phone_number.regex' => 'Use the +639XXXXXXXXX format, for example +639171234567.'];
+
+    /** Name parts and a strong password typed twice, for both apps' sign-up. */
+    private static function accountRules(): array
+    {
+        return [
+            ...PersonName::rules(),
+            'password' => ['required', 'string', 'max:255', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()],
+        ];
+    }
+
+    private const ACCOUNT_MESSAGES = PersonName::MESSAGES + ['password.confirmed' => 'The two passwords do not match.'];
 
     public function __construct(private readonly OtpService $otp) {}
 
@@ -52,17 +69,41 @@ class AuthController extends Controller
         $data = $request->validate([
             'phone_number' => self::PHONE_RULE,
             'otp' => ['required', 'digits:6'],
-            'full_name' => ['required', 'string', 'max:150'],
+            ...self::accountRules(),
             'consent_given' => ['accepted'],
             'device_fingerprint' => ['required', 'string', 'max:255'],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
-        ], self::PHONE_MESSAGE);
+            'birth_date' => ['required', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'sex' => ['required', Rule::in(['MALE', 'FEMALE'])],
+            'email' => ['nullable', 'email:rfc', 'max:255'],
+            'address_street' => ['nullable', 'string', 'max:150'],
+            'address_barangay' => ['required', 'string', 'max:100'],
+            'address_city' => ['required', 'string', 'max:100'],
+            'emergency_contact_name' => ['required', 'string', 'max:100'],
+            'emergency_contact_relationship' => ['required', 'string', 'max:50'],
+            'emergency_contact_phone' => ['required', 'string', 'regex:'.OtpService::PHONE_REGEX, 'different:phone_number'],
+        ], self::PHONE_MESSAGE + self::ACCOUNT_MESSAGES + [
+            'birth_date.before' => 'Your birthday must be in the past.',
+            'birth_date.date_format' => 'Enter your birthday as YYYY-MM-DD, for example 1995-08-21.',
+            'emergency_contact_phone.regex' => 'Use the +639XXXXXXXXX format, for example +639171234567.',
+            'emergency_contact_phone.different' => 'Add someone else\'s number, not your own.',
+        ]);
 
         $this->assertCanRegister($data);
 
         $user = DB::transaction(function () use ($data, $request) {
             $user = $this->createUser($data, UserRole::PASSENGER);
-            PassengerProfile::create(['user_id' => $user->id]);
+            PassengerProfile::create([
+                'user_id' => $user->id,
+                'address_street' => PersonName::clean($data['address_street'] ?? null),
+                'address_barangay' => PersonName::clean($data['address_barangay']),
+                'address_city' => PersonName::clean($data['address_city']),
+            ]);
+            UserEmergencyContact::create([
+                'user_id' => $user->id,
+                'contact_name' => PersonName::clean($data['emergency_contact_name']),
+                'relationship' => PersonName::clean($data['emergency_contact_relationship']),
+                'contact_phone' => $data['emergency_contact_phone'],
+            ]);
             $this->recordConsent($user, $request);
 
             return $user;
@@ -77,13 +118,12 @@ class AuthController extends Controller
         $data = $request->validate([
             'phone_number' => self::PHONE_RULE,
             'otp' => ['required', 'digits:6'],
-            'full_name' => ['required', 'string', 'max:150'],
+            ...self::accountRules(),
             'consent_given' => ['accepted'],
             'device_fingerprint' => ['required', 'string', 'max:255'],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
             'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
             'license_expiration_date' => ['required', 'date', 'after:today'],
-        ], self::PHONE_MESSAGE + ['license_expiration_date.after' => 'Your driver\'s license has expired. Renew it before signing up.']);
+        ], self::PHONE_MESSAGE + self::ACCOUNT_MESSAGES + ['license_expiration_date.after' => 'Your driver\'s license has expired. Renew it before signing up.']);
 
         $licenseNumber = strtoupper($data['license_number']);
 
@@ -121,6 +161,8 @@ class AuthController extends Controller
             'otp' => ['required_without:password', 'nullable', 'digits:6'],
             'app' => ['nullable', 'in:rider,customer,toda,admin'],
             'device_fingerprint' => ['nullable', 'string', 'max:255'],
+            // The texted code that confirms a password sign-in on a new phone.
+            'device_code' => ['nullable', 'digits:6'],
         ], self::PHONE_MESSAGE);
 
         $throttleKey = 'app-login|'.Str::lower($data['phone_number']).'|'.$request->ip();
@@ -157,9 +199,33 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['phone_number' => 'This account cannot sign in to this app.']);
         }
 
-        RateLimiter::clear($throttleKey);
+        $device = $data['device_fingerprint'] ?? $request->header('X-Device-Fingerprint');
 
-        return $this->tokenResponse($user, $data['device_fingerprint'] ?? $request->header('X-Device-Fingerprint'));
+        // App accounts: a password alone is not enough on a phone the account has not used.
+        // A texted code proves the SIM is in this phone, and the phone is trusted from then on.
+        if (! $usesOtp && $user->hasRole(UserRole::DRIVER, UserRole::PASSENGER) && ! $this->isTrustedDevice($user, $device)) {
+            if (! filled($data['device_code'] ?? null)) {
+                $sent = $this->otp->sendOtp($user->phone_number, $request->ip());
+
+                return response()->json([
+                    'otp_required' => true,
+                    'message' => 'This phone is new to your account. Enter the code we texted to '.self::maskPhone($user->phone_number).'.',
+                    'phone_hint' => self::maskPhone($user->phone_number),
+                    ...Arr::only($sent, ['expires_in', 'mock_code']),
+                ], 202);
+            }
+            if (! $this->otp->verifyOtp($user->phone_number, $data['device_code'])) {
+                RateLimiter::hit($throttleKey, 300);
+                throw ValidationException::withMessages(['device_code' => 'That code is wrong or has expired. Request a new one.']);
+            }
+        }
+
+        RateLimiter::clear($throttleKey);
+        if ($user->hasRole(UserRole::DRIVER, UserRole::PASSENGER)) {
+            $this->trustDevice($user, $device);
+        }
+
+        return $this->tokenResponse($user, $device);
     }
 
     /** POST /auth/fcm-token */
@@ -230,15 +296,45 @@ class AuthController extends Controller
 
     private function createUser(array $data, UserRole $role): User
     {
-        return User::create([
-            'full_name' => $data['full_name'],
+        $user = User::create([
+            ...PersonName::attributes($data),
             'phone_number' => $data['phone_number'],
             'phone_verified_at' => now(),
-            // OTP-only accounts get an unusable random password until they set one.
-            'password' => Hash::make($data['password'] ?? Str::random(40)),
+            'email' => isset($data['email']) ? Str::lower(trim($data['email'])) : null,
+            'birth_date' => $data['birth_date'] ?? null,
+            'sex' => $data['sex'] ?? null,
+            'password' => Hash::make($data['password']),
             'role' => $role,
             'device_fingerprint' => $data['device_fingerprint'],
         ]);
+        // Signed up with a texted code on this phone, so it is trusted.
+        $this->trustDevice($user, $data['device_fingerprint']);
+
+        return $user;
+    }
+
+    /** The sign-up phone, or one that has passed a texted code before. */
+    private function isTrustedDevice(User $user, ?string $device): bool
+    {
+        if (! filled($device)) {
+            return false;
+        }
+
+        return $device === $user->device_fingerprint
+            || UserTrustedDevice::where('user_id', $user->id)->where('device_fingerprint', $device)->exists();
+    }
+
+    private function trustDevice(User $user, ?string $device): void
+    {
+        if (filled($device)) {
+            UserTrustedDevice::updateOrCreate(['user_id' => $user->id, 'device_fingerprint' => $device], ['last_used_at' => now()]);
+        }
+    }
+
+    /** +639171234567 => +63 917 ••• 4567 */
+    private static function maskPhone(string $phone): string
+    {
+        return '+63 '.substr($phone, 3, 3).' ••• '.substr($phone, -4);
     }
 
     /** RA 10173 (Data Privacy Act) consent record with IP and user agent. */
@@ -266,6 +362,9 @@ class AuthController extends Controller
         return [
             'id' => $user->id,
             'full_name' => $user->full_name,
+            'first_name' => $user->first_name,
+            'middle_name' => $user->middle_name,
+            'last_name' => $user->last_name,
             'phone_number' => $user->phone_number,
             'role' => $user->role->value,
             'toda_id' => $user->toda_id,

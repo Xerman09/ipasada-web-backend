@@ -24,6 +24,11 @@ class User extends Authenticatable
 
     protected $fillable = [
         'full_name',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'birth_date',
+        'sex',
         'phone_number',
         'phone_verified_at',
         'email',
@@ -47,6 +52,7 @@ class User extends Authenticatable
         return [
             'role' => UserRole::class,
             'phone_verified_at' => 'datetime',
+            'birth_date' => 'date:Y-m-d',
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];

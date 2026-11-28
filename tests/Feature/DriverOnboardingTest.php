@@ -52,7 +52,7 @@ class DriverOnboardingTest extends TestCase
     private function profilePayload(array $overrides = []): array
     {
         return [
-            'full_name' => 'Juan Santos', 'email' => 'juan@example.com', 'license_number' => 'n03-12-345678',
+            'first_name' => 'Juan', 'middle_name' => 'Reyes', 'last_name' => 'Santos', 'email' => 'juan@example.com', 'license_number' => 'n03-12-345678',
             'license_expiration_date' => now()->addYears(2)->toDateString(), 'toda_id' => $this->toda->id,
             'requested_body_number' => 't-021', ...$overrides,
         ];
@@ -85,7 +85,7 @@ class DriverOnboardingTest extends TestCase
         $this->postJson('/api/v1/driver/profile', $this->profilePayload())->assertOk()->assertJsonPath('gates.profile', true)
             ->assertJsonPath('toda.requested_body_number', 'T-021');
         $this->assertSame('N03-12-345678', $driver->driverProfile->fresh()->license_number);
-        $this->assertSame('Juan Santos', $driver->fresh()->full_name);
+        $this->assertSame(['Juan', 'Reyes', 'Santos', 'Juan Reyes Santos'], [$driver->fresh()->first_name, $driver->fresh()->middle_name, $driver->fresh()->last_name, $driver->fresh()->full_name]);
         $this->assertDatabaseHas('driver_toda_memberships', ['driver_id' => $driver->id, 'toda_id' => $this->toda->id, 'is_active' => false, 'endorsed_at' => null]);
 
         foreach (['LTO_LICENSE', 'NBI_CLEARANCE', 'MTOP_FRANCHISE'] as $type) {

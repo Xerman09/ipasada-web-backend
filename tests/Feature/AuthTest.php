@@ -8,6 +8,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\IdentityBlacklist;
 use App\Models\Toda;
 use App\Models\User;
+use App\Models\UserTrustedDevice;
 use App\Services\OtpService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -23,6 +24,8 @@ class AuthTest extends TestCase
     private const PHONES = ['+639181110001', '+639181110002', '+639181110003', '+639181110004'];
 
     private const DEVICE = 'android:Pixel 8:abc123';
+
+    private const PASSWORD = 'Tricycle#2026';
 
     protected function setUp(): void
     {
@@ -60,9 +63,22 @@ class AuthTest extends TestCase
         return [
             'phone_number' => self::PHONES[0],
             'otp' => '123456',
-            'full_name' => 'Ana Reyes',
+            'first_name' => 'Ana',
+            'middle_name' => 'Santos',
+            'last_name' => 'Reyes',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
             'consent_given' => true,
             'device_fingerprint' => self::DEVICE,
+            'birth_date' => '1995-08-21',
+            'sex' => 'FEMALE',
+            'email' => 'Ana.Reyes@Example.com',
+            'address_street' => '12 Rizal St.',
+            'address_barangay' => 'Poblacion',
+            'address_city' => 'Lipa City',
+            'emergency_contact_name' => 'Rosa Reyes',
+            'emergency_contact_relationship' => 'Mother',
+            'emergency_contact_phone' => '+639181119999',
             ...$overrides,
         ];
     }
@@ -70,7 +86,10 @@ class AuthTest extends TestCase
     private function driverPayload(array $overrides = []): array
     {
         return [
-            ...$this->passengerPayload(['full_name' => 'Ben Cruz']),
+            ...array_diff_key($this->passengerPayload(['first_name' => 'Ben', 'middle_name' => null, 'last_name' => 'Cruz']), array_flip([
+                'birth_date', 'sex', 'email', 'address_street', 'address_barangay', 'address_city',
+                'emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_phone',
+            ])),
             'license_number' => 'N01-23-456789',
             'license_expiration_date' => now()->addYear()->toDateString(),
             ...$overrides,
@@ -80,7 +99,7 @@ class AuthTest extends TestCase
     private function makeUser(UserRole $role, string $phone, ?string $device = null): User
     {
         return User::create([
-            'full_name' => 'Existing '.$role->value, 'phone_number' => $phone, 'password' => Hash::make('secret-pass'),
+            'full_name' => 'Existing '.$role->value, 'phone_number' => $phone, 'password' => Hash::make(self::PASSWORD),
             'role' => $role, 'phone_verified_at' => now(), 'device_fingerprint' => $device,
         ]);
     }
@@ -119,12 +138,84 @@ class AuthTest extends TestCase
         $this->assertNotNull($user->phone_verified_at);
         $this->assertSame(self::DEVICE, $user->device_fingerprint);
         $this->assertSame('TIER_1_BASIC', $user->passengerProfile->kyc_tier);
+        $this->assertSame(['Ana', 'Santos', 'Reyes', 'Ana Santos Reyes'], [$user->first_name, $user->middle_name, $user->last_name, $user->full_name]);
+        $this->assertSame(['1995-08-21', 'FEMALE', 'ana.reyes@example.com'], [$user->birth_date->toDateString(), $user->sex, $user->email]);
+        $this->assertSame(['12 Rizal St.', 'Poblacion', 'Lipa City'], [$user->passengerProfile->address_street, $user->passengerProfile->address_barangay, $user->passengerProfile->address_city]);
+        $this->assertDatabaseHas('user_emergency_contacts', ['user_id' => $user->id, 'contact_name' => 'Rosa Reyes', 'relationship' => 'Mother', 'contact_phone' => '+639181119999']);
+        $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
+        $this->assertDatabaseHas('user_trusted_devices', ['user_id' => $user->id, 'device_fingerprint' => self::DEVICE]);
         $this->assertDatabaseHas('user_consents', [
             'user_id' => $user->id, 'consent_type' => 'PRIVACY_POLICY', 'ip_address' => '127.0.0.1', 'user_agent' => 'iTrike/1.0 test',
         ]);
 
         $this->withToken($res->json('token'))->getJson('/api/v1/auth/me')
-            ->assertOk()->assertJsonPath('phone_number', self::PHONES[0])->assertJsonPath('passenger_profile.kyc_tier', 'TIER_1_BASIC');
+            ->assertOk()->assertJsonPath('phone_number', self::PHONES[0])->assertJsonPath('passenger_profile.kyc_tier', 'TIER_1_BASIC')
+            ->assertJsonPath('first_name', 'Ana')->assertJsonPath('last_name', 'Reyes');
+    }
+
+    public function test_sign_up_needs_a_strong_password_typed_twice(): void
+    {
+        $this->issueOtp(self::PHONES[0]);
+        $post = fn (array $o) => $this->postJson('/api/v1/auth/register-passenger', $this->passengerPayload($o));
+
+        foreach (['Sh0rt!', 'alllowercase1!', 'ALLUPPERCASE1!', 'NoNumbers!!', 'NoSymbols123'] as $weak) {
+            $post(['password' => $weak, 'password_confirmation' => $weak])->assertStatus(422)->assertJsonValidationErrors('password');
+        }
+        $post(['password_confirmation' => 'Tricycle#2027'])->assertStatus(422)->assertJsonPath('errors.password.0', 'The two passwords do not match.');
+        $post(['password' => null, 'password_confirmation' => null])->assertStatus(422)->assertJsonValidationErrors('password');
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_sign_up_checks_names_and_passenger_details(): void
+    {
+        $this->issueOtp(self::PHONES[0]);
+        $post = fn (array $o) => $this->postJson('/api/v1/auth/register-passenger', $this->passengerPayload($o));
+
+        $post(['first_name' => 'Ana2'])->assertStatus(422)->assertJsonPath('errors.first_name.0', 'Use letters only in your first name.');
+        $post(['last_name' => ''])->assertStatus(422)->assertJsonValidationErrors('last_name');
+        $post(['birth_date' => now()->addDay()->toDateString()])->assertStatus(422)->assertJsonPath('errors.birth_date.0', 'Your birthday must be in the past.');
+        $post(['sex' => 'OTHER'])->assertStatus(422)->assertJsonValidationErrors('sex');
+        $post(['email' => 'not-an-email'])->assertStatus(422)->assertJsonValidationErrors('email');
+        $post(['address_barangay' => ''])->assertStatus(422)->assertJsonValidationErrors('address_barangay');
+        $post(['emergency_contact_phone' => self::PHONES[0]])->assertStatus(422)->assertJsonPath('errors.emergency_contact_phone.0', 'Add someone else\'s number, not your own.');
+        $post(['emergency_contact_relationship' => ''])->assertStatus(422)->assertJsonValidationErrors('emergency_contact_relationship');
+        $this->assertDatabaseCount('users', 0);
+
+        // Middle name, street and email are optional; names with Ñ, periods and hyphens are fine.
+        $post(['first_name' => '  Ma.  Niña ', 'middle_name' => null, 'last_name' => 'Dela Cruz-Peña', 'email' => null, 'address_street' => null])->assertCreated();
+        $user = User::where('phone_number', self::PHONES[0])->firstOrFail();
+        $this->assertSame(['Ma. Niña', null, 'Dela Cruz-Peña', 'Ma. Niña Dela Cruz-Peña'], [$user->first_name, $user->middle_name, $user->last_name, $user->full_name]);
+    }
+
+    public function test_password_sign_in_on_a_new_phone_needs_a_texted_code(): void
+    {
+        $this->issueOtp(self::PHONES[0]);
+        $this->postJson('/api/v1/auth/register-passenger', $this->passengerPayload())->assertCreated();
+        $login = fn (string $device, array $extra = []) => $this->withHeader('X-Device-Fingerprint', $device)
+            ->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => self::PASSWORD, 'app' => 'customer', ...$extra]);
+
+        // The sign-up phone goes straight in.
+        $login(self::DEVICE)->assertOk()->assertJsonStructure(['token']);
+
+        // A new phone gets a texted code first, and no token.
+        $this->forgetOtpKeys();
+        $login('ios:iPhone 15:new')->assertStatus(202)->assertJsonPath('otp_required', true)
+            ->assertJsonPath('phone_hint', '+63 918 ••• 0001')->assertJsonPath('mock_code', '123456')->assertJsonMissingPath('token');
+        $login('ios:iPhone 15:new', ['device_code' => '000000'])->assertStatus(422)->assertJsonValidationErrors('device_code');
+        $login('ios:iPhone 15:new', ['device_code' => '123456'])->assertOk()->assertJsonStructure(['token']);
+
+        // Trusted from then on; a wrong password never sends a code.
+        $login('ios:iPhone 15:new')->assertOk();
+        $this->withHeader('X-Device-Fingerprint', 'web:other')->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'Wrong#Pass1', 'app' => 'customer'])
+            ->assertStatus(422)->assertJsonMissingPath('otp_required');
+
+        // Signing in with a texted code trusts that phone too.
+        $this->forgetOtpKeys();
+        $this->issueOtp(self::PHONES[0]);
+        $this->withHeader('X-Device-Fingerprint', 'web:third')->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'otp' => '123456', 'app' => 'customer'])->assertOk();
+        $login('web:third')->assertOk();
+        $this->assertSame(3, UserTrustedDevice::where('user_id', User::where('phone_number', self::PHONES[0])->value('id'))->count());
     }
 
     public function test_registration_needs_a_valid_otp_and_consent(): void
@@ -207,8 +298,9 @@ class AuthTest extends TestCase
 
     public function test_login_with_otp_or_password_and_app_role_check(): void
     {
-        $this->makeUser(UserRole::DRIVER, self::PHONES[0]);
+        $this->makeUser(UserRole::DRIVER, self::PHONES[0], self::DEVICE);
         $this->makeUser(UserRole::ADMIN, self::PHONES[1]);
+        $this->withHeader('X-Device-Fingerprint', self::DEVICE);
 
         $this->issueOtp(self::PHONES[0]);
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'otp' => '123456', 'app' => 'rider'])
@@ -216,17 +308,17 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'otp' => '123456'])
             ->assertStatus(422); // the code was used
 
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'secret-pass'])->assertOk();
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => self::PASSWORD])->assertOk();
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'wrong'])->assertStatus(422);
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'secret-pass', 'app' => 'customer'])->assertStatus(422);
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[1], 'password' => 'secret-pass'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => self::PASSWORD, 'app' => 'customer'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[1], 'password' => self::PASSWORD])->assertStatus(422);
 
         // TODA presidents sign in only when they ask for the toda app.
         $this->makeUser(UserRole::TODA_PRESIDENT, self::PHONES[2]);
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => 'secret-pass'])->assertStatus(422);
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => 'secret-pass', 'app' => 'toda'])
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => self::PASSWORD])->assertStatus(422);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => self::PASSWORD, 'app' => 'toda'])
             ->assertOk()->assertJsonPath('user.role', 'TODA_PRESIDENT');
-        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => 'secret-pass', 'app' => 'toda'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => self::PASSWORD, 'app' => 'toda'])->assertStatus(422);
     }
 
     public function test_me_returns_driver_toda_membership_and_fcm_token_and_logout_work(): void
