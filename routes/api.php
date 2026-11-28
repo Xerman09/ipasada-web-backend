@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\FareEstimateController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
+use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
@@ -76,6 +77,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
+    Route::prefix('passenger/places')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::get('/', [PassengerPlacesController::class, 'index']);
+        Route::post('/', [PassengerPlacesController::class, 'store'])->middleware('throttle:30,1');
+        Route::delete('/{place}', [PassengerPlacesController::class, 'destroy'])->whereUuid('place');
+    });
     Route::post('/passenger/fare-estimate', FareEstimateController::class)->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:30,1']);
     Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);

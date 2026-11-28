@@ -126,6 +126,7 @@ class DispatchService
             'pickup_address' => $data['pickup_address'] ?? null,
             'dropoff_address' => $data['dropoff_address'] ?? null,
             'has_baggage' => (bool) ($data['has_baggage'] ?? false),
+            'pickup_note' => filled($data['pickup_note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $data['pickup_note'])) : null,
             ...collect($assessment->toArray())->except('risk_factors')->all(),
             'boarding_pin' => self::boardingPin(),
             'share_token' => Str::random(64),

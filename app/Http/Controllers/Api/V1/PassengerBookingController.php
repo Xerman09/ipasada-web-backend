@@ -49,6 +49,8 @@ class PassengerBookingController extends Controller
             'gps_accuracy_meters' => ['required', 'numeric', 'min:0'],
             'is_mock_gps' => ['required', 'boolean'],
             'has_baggage' => ['sometimes', 'boolean'],
+            // A landmark or instruction for the driver, e.g. "blue gate beside the sari-sari store".
+            'pickup_note' => ['nullable', 'string', 'max:200'],
         ]);
 
         $result = $this->dispatch->createBooking($request->user(), $data, $key);
@@ -119,6 +121,7 @@ class PassengerBookingController extends Controller
             'trip_type' => $booking->trip_type,
             'trip_id' => $booking->trip_id,
             'has_baggage' => (bool) $booking->has_baggage,
+            'pickup_note' => $booking->pickup_note,
             // Shown to the passenger only; the driver must ask for it at pickup.
             'boarding_pin' => $booking->boarding_pin,
             'share_token' => $booking->share_token,

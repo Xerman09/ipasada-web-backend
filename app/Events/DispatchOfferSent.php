@@ -46,6 +46,7 @@ class DispatchOfferSent implements ShouldBroadcastNow
             'dropoff' => ['latitude' => $b->dropoff_location->latitude, 'longitude' => $b->dropoff_location->longitude, 'address' => $b->dropoff_address],
             'fare' => (float) $b->calculated_fare,
             'has_baggage' => (bool) $b->has_baggage,
+            'pickup_note' => $b->pickup_note,
             'pickup_distance_meters' => $terminal ? (int) round($fares->distanceMeters($terminal->location, $b->pickup_location)) : null,
             'ride_distance_meters' => (int) round($fares->distanceMeters($b->pickup_location, $b->dropoff_location)),
             'expires_in' => self::OFFER_SECONDS,

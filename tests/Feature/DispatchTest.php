@@ -107,12 +107,14 @@ class DispatchTest extends TestCase
             'trip_type' => 'IRIDE', 'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
             'dropoff_latitude' => $t->latitude + 0.02, 'dropoff_longitude' => $t->longitude, 'payment_method' => 'CASH',
             'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
-            'has_baggage' => true,
-        ])->assertCreated()->assertJsonPath('booking.has_baggage', true)->json('booking.id');
+            'has_baggage' => true, 'pickup_note' => '  Blue gate,   beside the sari-sari store ',
+        ])->assertCreated()->assertJsonPath('booking.has_baggage', true)
+            ->assertJsonPath('booking.pickup_note', 'Blue gate, beside the sari-sari store')->json('booking.id');
 
-        // Ana (#1) gets the offer, which tells her about the baggage.
+        // Ana (#1) gets the offer, which tells her about the baggage and the landmark.
         $this->assertSame('Ana', $this->offeredTo());
-        Event::assertDispatched(DispatchOfferSent::class, fn (DispatchOfferSent $e) => $e->broadcastWith()['has_baggage'] === true);
+        Event::assertDispatched(DispatchOfferSent::class, fn (DispatchOfferSent $e) => $e->broadcastWith()['has_baggage'] === true
+            && $e->broadcastWith()['pickup_note'] === 'Blue gate, beside the sari-sari store');
         $this->assertSame(['Ana' => 1, 'Ben' => 2, 'Cris' => 3, 'Dodi' => 4], $this->line());
 
         // 19 seconds: nothing yet.
@@ -136,7 +138,8 @@ class DispatchTest extends TestCase
         // Cris accepts: Cris leaves the line, the rest move up, the booking is matched.
         $this->app['auth']->forgetGuards();
         $offer = DispatchLog::whereNull('outcome')->firstOrFail();
-        $this->actingAs($cris, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        $this->actingAs($cris, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk()
+            ->assertJsonPath('booking.pickup_note', 'Blue gate, beside the sari-sari store');
 
         $this->assertSame(['Dodi' => 1, 'Ana' => 2, 'Ben' => 3], $this->line());
         $this->assertSame('ACCEPTED', Booking::find($bookingId)->status);
