@@ -73,6 +73,7 @@ Route::prefix('v1')->group(function () {
 
     // Booking and dispatch (Task 6.1).
     Route::prefix('passenger/bookings')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::get('/', [PassengerBookingController::class, 'index']);
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');

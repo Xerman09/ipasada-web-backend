@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Passenger ride history**: new `GET /passenger/bookings` lists the passenger's own rides, newest
+  first, 20 a page: status, iRide/weRide, pickup and drop-off, fare, discount, their rating, and the
+  driver's first name and plate. It never includes the boarding PIN or other passengers.
 - **Passengers can see and edit their own details**: `GET /auth/me` now also returns a passenger's
   email, birthday, sex and home address, which were saved at sign-up but never sent back. New
   `PATCH /me/profile` updates name, birthday, sex, email and address; once a passenger is identity

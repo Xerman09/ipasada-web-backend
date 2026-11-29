@@ -13,12 +13,46 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** Passenger booking (Task 6.1). */
 class PassengerBookingController extends Controller
 {
     public function __construct(private readonly DispatchService $dispatch) {}
+
+    /**
+     * GET /passenger/bookings?page=&per_page=: the passenger's rides, newest first (ride history).
+     * Open a ride with GET /passenger/bookings/{id} for the live view and the boarding PIN.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $bookings = Booking::where('passenger_id', $request->user()->id)
+            ->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number'])
+            ->latest()
+            ->paginate(min(50, max(1, (int) $request->query('per_page', 20))));
+        $ratings = RatingFeedback::whereIn('booking_id', $bookings->getCollection()->pluck('id'))->pluck('rating', 'booking_id');
+
+        return response()->json([
+            'data' => $bookings->getCollection()->map(fn (Booking $b) => [
+                'id' => $b->id,
+                'status' => $b->status,
+                'trip_type' => $b->trip_type,
+                'pickup' => ['latitude' => $b->pickup_location->latitude, 'longitude' => $b->pickup_location->longitude, 'address' => $b->pickup_address],
+                'dropoff' => ['latitude' => $b->dropoff_location->latitude, 'longitude' => $b->dropoff_location->longitude, 'address' => $b->dropoff_address],
+                'fare' => (float) $b->calculated_fare,
+                'discount_amount_applied' => (float) $b->discount_amount_applied,
+                'rating' => $ratings[$b->id] ?? null,
+                'driver' => $b->trip ? [
+                    'first_name' => $b->trip->driver ? Str::before($b->trip->driver->full_name, ' ') : null,
+                    'plate_number' => $b->trip->vehicle?->plate_number,
+                ] : null,
+                'created_at' => $b->created_at?->toIso8601String(),
+                'dropped_off_at' => $b->dropped_off_at?->toIso8601String(),
+            ])->values(),
+            'meta' => ['current_page' => $bookings->currentPage(), 'last_page' => $bookings->lastPage(), 'total' => $bookings->total()],
+        ]);
+    }
 
     /** POST /passenger/bookings; requires an Idempotency-Key header (one per booking attempt). */
     public function store(Request $request): JsonResponse

@@ -127,6 +127,35 @@ class PassengerTripTest extends TestCase
         $this->postJson("/api/v1/passenger/bookings/{$booking->id}/rating", ['rating' => 1])->assertStatus(409);
     }
 
+    public function test_ride_history_lists_only_my_rides_newest_first_with_driver_and_rating(): void
+    {
+        [$ana, $ben] = [$this->user(UserRole::PASSENGER, 'Ana Reyes'), $this->user(UserRole::PASSENGER, 'Ben Cruz')];
+        $this->trip([[$ana, 'COMPLETED', 0.02], [$ben, 'COMPLETED', 0.01]]);
+        $done = Booking::where('passenger_id', $ana->id)->first();
+        $done->forceFill(['created_at' => now()->subDay()])->save();
+        RatingFeedback::create(['booking_id' => $done->id, 'passenger_id' => $ana->id, 'driver_id' => $this->driver->id, 'rating' => 4]);
+        $t = $this->terminal->location;
+        $pending = Booking::create(['passenger_id' => $ana->id, 'trip_type' => 'IRIDE', 'status' => 'CANCELLED',
+            'pickup_location' => new Point($t->latitude, $t->longitude, 4326), 'dropoff_location' => new Point($t->latitude + 0.03, $t->longitude, 4326),
+            'dropoff_address' => 'Market', 'calculated_fare' => 25, 'boarding_pin' => '9999', 'share_token' => Str::random(64)]);
+
+        $res = $this->actingAs($ana, 'sanctum')->getJson('/api/v1/passenger/bookings')->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.id', $pending->id)
+            ->assertJsonPath('data.0.driver', null)
+            ->assertJsonPath('data.1.id', $done->id)
+            ->assertJsonPath('data.1.status', 'COMPLETED')
+            ->assertJsonPath('data.1.fare', 15)
+            ->assertJsonPath('data.1.rating', 4)
+            ->assertJsonPath('data.1.driver.first_name', 'Ramon')
+            ->assertJsonPath('data.1.driver.plate_number', '707-PTV')
+            ->assertJsonPath('data.1.dropoff.address', 'Stop 0.02');
+        $this->assertStringNotContainsString('boarding_pin', $res->getContent());
+        $this->assertStringNotContainsString('Ben', $res->getContent());
+
+        $this->getJson('/api/v1/passenger/bookings?per_page=1&page=2')->assertJsonPath('data.0.id', $done->id)->assertJsonPath('meta.last_page', 2);
+    }
+
     public function test_rating_needs_a_finished_ride_and_valid_stars(): void
     {
         $ana = $this->user(UserRole::PASSENGER, 'Ana Reyes');
