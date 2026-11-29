@@ -9,6 +9,7 @@
             ]],
             ['Network', [
                 ['TODAs', 'admin.todas.index', 'admin.todas.*', 'ph-users-three'],
+                ['TODA applications', 'admin.toda-applications.index', 'admin.toda-applications.*', 'ph-tray', \App\Models\TodaApplication::where('status', 'PENDING')->count()],
                 ['Terminals', 'admin.terminals.index', 'admin.terminals.*', 'ph-map-pin-area'],
             ]],
             ['Compliance', [
@@ -76,7 +77,8 @@
             @foreach ($nav as [$group, $items])
                 <p class="caption-3 px-3 pb-2 pt-6 uppercase tracking-wider text-slate-500">{{ $group }}</p>
                 <ul class="space-y-1">
-                    @foreach ($items as [$label, $route, $pattern, $icon])
+                    @foreach ($items as $item)
+                        @php [$label, $route, $pattern, $icon] = $item; $badge = $item[4] ?? 0; @endphp
                         @php $active = request()->routeIs($pattern); @endphp
                         <li>
                             <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
@@ -84,6 +86,9 @@
                                       {{ $active ? 'bg-brand-amber text-brand-navy' : 'text-slate-300 hover:bg-brand-slate hover:text-white' }}">
                                 <i class="{{ $active ? 'ph-fill' : 'ph' }} {{ $icon }} text-xl" aria-hidden="true"></i>
                                 {{ $label }}
+                                @if ($badge)
+                                    <span class="caption-3 ml-auto rounded-full px-2 {{ $active ? 'bg-brand-navy text-white' : 'bg-brand-amber text-brand-navy' }}" aria-label="{{ $badge }} waiting">{{ $badge }}</span>
+                                @endif
                             </a>
                         </li>
                     @endforeach

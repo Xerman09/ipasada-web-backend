@@ -72,6 +72,15 @@
                     <span x-cloak x-show="submitting">Signing in…</span>
                 </button>
             </form>
+
+            <div class="mt-8 rounded-xl border border-slate-200 bg-white p-4">
+                <p class="title-4 text-brand-navy">Lead a TODA that isn’t on iPasada yet?</p>
+                <p class="caption-5 mt-1 text-slate-500">Apply to join. An administrator reviews it and opens your portal account.</p>
+                <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                    <a href="{{ route('toda-application.create') }}" class="body-6 font-semibold text-brand-sky hover:underline">Register your TODA</a>
+                    <a href="{{ route('toda-application.status') }}" class="body-6 text-slate-500 hover:underline">Check application status</a>
+                </div>
+            </div>
         </div>
     </section>
 </div>

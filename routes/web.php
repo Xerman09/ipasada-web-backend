@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\Toda;
+use App\Http\Controllers\Web\TodaApplicationController;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,15 @@ Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class,
 Route::get('/track/{shareToken}', [PublicTrackingController::class, 'show'])->name('track.show');
 Route::get('/track/{shareToken}/status', [PublicTrackingController::class, 'status'])->name('track.status');
 
+/* ---------- Public TODA registration (an admin approves before anything goes live) ---------- */
+Route::prefix('toda-application')->name('toda-application.')->group(function () {
+    Route::get('/', [TodaApplicationController::class, 'create'])->name('create');
+    Route::post('/', [TodaApplicationController::class, 'store'])->middleware('throttle:5,60')->name('store');
+    Route::get('/submitted', [TodaApplicationController::class, 'submitted'])->name('submitted');
+    Route::get('/status', [TodaApplicationController::class, 'status'])->name('status');
+    Route::post('/status', [TodaApplicationController::class, 'lookup'])->middleware('throttle:20,10')->name('lookup');
+});
+
 /* ---------- Portal ---------- */
 Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -34,6 +44,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
     Route::middleware('role:SUPER_ADMIN,ADMIN')->prefix('admin')->name('admin.')->group(function () {
         Route::resource('todas', Admin\TodaManagementController::class)->except('show');
         Route::resource('terminals', Admin\TerminalGeofenceController::class)->except('show');
+
+        Route::get('toda-applications', [Admin\TodaApplicationReviewController::class, 'index'])->name('toda-applications.index');
+        Route::get('toda-applications/{application}', [Admin\TodaApplicationReviewController::class, 'show'])->whereUuid('application')->name('toda-applications.show');
+        Route::get('toda-applications/{application}/documents/{document}', [Admin\TodaApplicationReviewController::class, 'document'])->whereUuid('application')->name('toda-applications.document');
+        Route::post('toda-applications/{application}/approve', [Admin\TodaApplicationReviewController::class, 'approve'])->whereUuid('application')->name('toda-applications.approve');
+        Route::post('toda-applications/{application}/reject', [Admin\TodaApplicationReviewController::class, 'reject'])->whereUuid('application')->name('toda-applications.reject');
 
         Route::get('drivers', [Admin\AdminDriverAuditController::class, 'index'])->name('drivers.index');
         Route::get('drivers/{driver}', [Admin\AdminDriverAuditController::class, 'show'])->name('drivers.show');

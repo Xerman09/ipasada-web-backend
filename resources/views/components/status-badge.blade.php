@@ -16,6 +16,8 @@
         'SUPER_ADMIN' => 'bg-brand-navy text-white', 'ADMIN' => 'bg-brand-slate text-white',
         'TODA_PRESIDENT' => 'bg-amber-100 text-amber-800', 'DRIVER' => 'bg-emerald-100 text-emerald-800',
         'PASSENGER' => 'bg-sky-100 text-sky-800',
+        // applications
+        'PENDING' => 'bg-amber-100 text-amber-800',
         'ACTIVE' => 'bg-emerald-100 text-emerald-800', 'INACTIVE' => 'bg-slate-100 text-slate-700',
     ];
     $labels = ['IRIDE' => 'iRide', 'WERIDE' => 'weRide', 'ENDORSED_BY_TODA' => 'Endorsed by TODA', 'FALSE_ALARM' => 'False alarm', 'TODA_PRESIDENT' => 'TODA president', 'SUPER_ADMIN' => 'Super admin', 'ON_TRIP' => 'On trip'];
