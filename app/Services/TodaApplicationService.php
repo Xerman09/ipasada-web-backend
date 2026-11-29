@@ -27,7 +27,7 @@ class TodaApplicationService
 
     /**
      * @param  array<string, mixed>  $data  validated form fields
-     * @param  array<string, UploadedFile>  $files  keyed like TodaApplication::DOCUMENTS
+     * @param  array<string, UploadedFile|null>  $files  keyed like TodaApplication::DOCUMENTS
      */
     public function submit(array $data, array $files, ?string $ip): TodaApplication
     {
@@ -37,15 +37,15 @@ class TodaApplicationService
             'status' => 'PENDING',
             'consented_at' => now(),
             'ip_address' => $ip,
-            // Filled in below, once the id exists for the vault keys.
-            'accreditation_file_path' => '',
-            'president_id_file_path' => '',
         ]);
         $application->id = (string) Str::uuid();
 
         $vault = Storage::disk('private_vault');
         foreach (TodaApplication::DOCUMENTS as $key => [$column]) {
-            $file = $files[$key];
+            $file = $files[$key] ?? null;
+            if (! $file) {
+                continue; // an optional paper that was not sent
+            }
             $path = "toda-applications/{$application->id}/{$key}-".Str::random(8).'.'.($file->guessExtension() ?: 'bin');
             $vault->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'private']);
             $application->{$column} = $path;
@@ -88,6 +88,8 @@ class TodaApplicationService
                 'name' => $final['name'],
                 'code' => strtoupper($final['code']),
                 'lgu_municipality' => $final['lgu_municipality'],
+                'accreditation_number' => $application->accreditation_number,
+                'accreditation_valid_until' => $application->accreditation_valid_until,
                 'president_user_id' => $president->id,
                 'boundary_polygon' => self::polygon($final['boundary_points']),
             ]);
@@ -124,6 +126,7 @@ class TodaApplicationService
     public function documentLink(TodaApplication $application, string $document): string
     {
         [$column] = TodaApplication::DOCUMENTS[$document];
+        abort_unless($application->{$column}, 404, 'This paper was not sent with the application.');
         $expiresAt = now()->addSeconds(self::LINK_TTL_SECONDS);
 
         $this->logger->log('toda_application_document_viewed', $application, null, ['document' => $document, 'link_expires_at' => $expiresAt->toIso8601String()]);

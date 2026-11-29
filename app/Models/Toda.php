@@ -20,6 +20,7 @@ class Toda extends Model
     {
         return [
             'boundary_polygon' => Polygon::class,
+            'accreditation_valid_until' => 'date',
         ];
     }
 

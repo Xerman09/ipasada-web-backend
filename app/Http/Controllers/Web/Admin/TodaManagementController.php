@@ -99,6 +99,8 @@ class TodaManagementController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('todas', 'code')->ignore($toda?->id)->where('is_delete', 0)],
             'lgu_municipality' => ['required', 'string', 'max:100'],
+            'accreditation_number' => ['nullable', 'string', 'max:60'],
+            'accreditation_valid_until' => ['nullable', 'date_format:Y-m-d'],
             'president_user_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where('role', UserRole::TODA_PRESIDENT->value)->where('is_delete', 0)],
             'boundary' => ['required', 'json'],
         ]);
@@ -115,6 +117,8 @@ class TodaManagementController extends Controller
             'name' => $input['name'],
             'code' => strtoupper($input['code']),
             'lgu_municipality' => $input['lgu_municipality'],
+            'accreditation_number' => $input['accreditation_number'] ?? null,
+            'accreditation_valid_until' => $input['accreditation_valid_until'] ?? null,
             'president_user_id' => $input['president_user_id'] ?? null,
             'boundary_polygon' => new Polygon([new LineString($ring, 4326)], 4326),
         ]];

@@ -22,6 +22,10 @@
                     'City or municipality' => $a->lgu_municipality,
                     'Member drivers' => $a->member_count,
                     'Accreditation no.' => $a->accreditation_number ?: '—',
+                    'Accreditation valid until' => $a->accreditation_valid_until
+                        ? $a->accreditation_valid_until->format('M j, Y').($a->accreditation_valid_until->isPast() ? ' (expired)' : '')
+                        : 'Not given',
+                    'Registered with' => $a->registration_agency ? $a->registration_agency.' · '.$a->registration_number : 'Not given',
                     'Sent' => $a->created_at->format('M j, Y g:i A'),
                     'Consent (RA 10173)' => $a->consented_at->format('M j, Y g:i A'),
                 ] as $k => $v)
@@ -39,7 +43,7 @@
                 @endforeach
             </dl>
             @if ($a->isPending())
-                <p class="caption-5 mt-4 rounded-lg bg-amber-50 p-3 text-amber-900"><i class="ph ph-phone" aria-hidden="true"></i> Call {{ $a->phone_number }} to confirm the person really leads this TODA before approving.</p>
+                <p class="caption-5 mt-4 rounded-lg bg-amber-50 p-3 text-amber-900"><i class="ph ph-phone" aria-hidden="true"></i> Check the proof of presidency, then call {{ $a->phone_number }} to confirm the person really leads this TODA before approving.</p>
             @endif
         </section>
     </div>
@@ -50,11 +54,17 @@
             <p class="caption-5 text-slate-500">Opening a document creates a link that expires in 5 minutes and is written to the audit trail.</p>
         </div>
         <ul class="divide-y divide-slate-100">
-            @foreach (\App\Models\TodaApplication::DOCUMENTS as $key => [$column, $label])
+            @foreach (\App\Models\TodaApplication::DOCUMENTS as $key => [$column, $label, $required])
+                @php $sent = (bool) $a->{$column}; @endphp
                 <li class="flex flex-wrap items-center gap-3 px-6 py-3">
-                    <i class="ph ph-file-text text-2xl text-brand-navy" aria-hidden="true"></i>
-                    <p class="title-4 min-w-0 flex-1 text-brand-navy">{{ $label }}</p>
-                    <a href="{{ route('admin.toda-applications.document', [$a, $key]) }}" target="_blank" rel="noopener" class="btn-ghost"><i class="ph ph-eye" aria-hidden="true"></i> View</a>
+                    <i class="ph {{ $sent ? 'ph-file-text text-brand-navy' : 'ph-file-dashed text-slate-400' }} text-2xl" aria-hidden="true"></i>
+                    <div class="min-w-0 flex-1">
+                        <p class="title-4 text-brand-navy">{{ $label }}</p>
+                        <p class="caption-5 {{ ! $sent && $required ? 'text-brand-crimson' : 'text-slate-500' }}">{{ $sent ? ($required ? 'Required' : 'Optional') : ($required ? 'Missing (sent before this was required)' : 'Not sent') }}</p>
+                    </div>
+                    @if ($sent)
+                        <a href="{{ route('admin.toda-applications.document', [$a, $key]) }}" target="_blank" rel="noopener" class="btn-ghost"><i class="ph ph-eye" aria-hidden="true"></i> View</a>
+                    @endif
                 </li>
             @endforeach
         </ul>

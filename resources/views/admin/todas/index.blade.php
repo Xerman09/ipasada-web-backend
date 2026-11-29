@@ -26,7 +26,14 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($todas as $toda)
                             <tr class="hover:bg-slate-50">
-                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $toda->name }}</span></td>
+                                <td class="table-cell">
+                                    <span class="body-5 text-brand-navy">{{ $toda->name }}</span>
+                                    @if ($toda->accreditation_valid_until?->isPast())
+                                        <span class="caption-5 block text-brand-crimson">Accreditation expired {{ $toda->accreditation_valid_until->format('M j, Y') }}</span>
+                                    @elseif ($toda->accreditation_valid_until && $toda->accreditation_valid_until->lte(now()->addDays(30)))
+                                        <span class="caption-5 block text-amber-700">Accreditation expires {{ $toda->accreditation_valid_until->format('M j, Y') }}</span>
+                                    @endif
+                                </td>
                                 <td class="table-cell font-mono">{{ $toda->code }}</td>
                                 <td class="table-cell">{{ $toda->lgu_municipality }}</td>
                                 <td class="table-cell">

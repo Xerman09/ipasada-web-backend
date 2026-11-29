@@ -14,13 +14,33 @@
     </div>
 
     <ol class="mt-8 grid gap-3 sm:grid-cols-3" aria-label="How it works">
-        @foreach ([['ph-note-pencil', 'Apply', 'Send this form with your papers.'], ['ph-magnifying-glass', 'Admin review', 'We check your accreditation and call the president.'], ['ph-seal-check', 'Go live', 'Sign in, add terminals and fares, then vet your drivers.']] as $i => [$icon, $title, $body])
+        @foreach ([['ph-note-pencil', 'Apply', 'Send this form with your accreditation, proof you are president and your ID.'], ['ph-magnifying-glass', 'Admin review', 'We check your accreditation and call the president.'], ['ph-seal-check', 'Go live', 'Sign in, add terminals and fares, then vet your drivers.']] as $i => [$icon, $title, $body])
             <li class="card flex items-start gap-3 p-4">
                 <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700"><i class="ph {{ $icon }} text-xl" aria-hidden="true"></i></span>
                 <div><p class="title-4 text-brand-navy">{{ $i + 1 }}. {{ $title }}</p><p class="caption-5 mt-0.5 text-slate-500">{{ $body }}</p></div>
             </li>
         @endforeach
     </ol>
+
+    <section class="card mt-3 p-5" aria-labelledby="needs">
+        <h2 id="needs" class="title-3 text-brand-navy">What you’ll need</h2>
+        @php
+            $docs = collect(\App\Models\TodaApplication::DOCUMENTS);
+            $needs = [
+                ...$docs->filter(fn ($d) => $d[2])->map(fn ($d) => [$d[1], true])->values()->all(),
+                ['The date your accreditation expires', true],
+                ...$docs->reject(fn ($d) => $d[2])->map(fn ($d) => [$d[1], false])->values()->all(),
+            ];
+        @endphp
+        <ul class="mt-3 grid gap-x-8 gap-y-2 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
+            @foreach ($needs as [$label, $required])
+                <li class="body-6 flex items-start gap-2 {{ $required ? 'text-slate-700' : 'text-slate-500' }}">
+                    <i class="ph {{ $required ? 'ph-check-circle text-brand-emerald' : 'ph-circle-dashed text-slate-400' }} mt-0.5 text-lg" aria-hidden="true"></i>
+                    {{ $label }}
+                </li>
+            @endforeach
+        </ul>
+    </section>
 
     @if ($errors->any())
         <div role="alert" class="mt-8 rounded-xl border border-brand-crimson/30 bg-red-50 p-4">
@@ -43,7 +63,23 @@
                     <x-field name="member_count" label="Number of member drivers" type="number" min="1" max="5000" required placeholder="45" />
                 </div>
                 <x-field name="area_served" label="Barangays or routes you serve" required maxlength="300" placeholder="Brgy. I to VII, public market to SM City" />
-                <x-field name="accreditation_number" label="LGU accreditation or permit number (optional)" maxlength="60" placeholder="TODA-2026-0142" />
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-field name="accreditation_number" label="LGU accreditation or permit no. (optional)" maxlength="60" placeholder="TODA-2026-0142" />
+                    <x-field name="accreditation_valid_until" label="Accreditation valid until" type="date" required :min="now()->addDay()->toDateString()" help="The expiry date printed on your accreditation." />
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="f_registration_agency" class="label">Association registered with (optional)</label>
+                        <select id="f_registration_agency" name="registration_agency" class="input @error('registration_agency') border-brand-crimson @enderror">
+                            <option value="">Not registered / not sure</option>
+                            @foreach (\App\Models\TodaApplication::REGISTRATION_AGENCIES as $value => $label)
+                                <option value="{{ $value }}" @selected(old('registration_agency') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('registration_agency')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    <x-field name="registration_number" label="Registration no. (optional)" maxlength="60" placeholder="DOLE-RO4A-2025-0311" />
+                </div>
             </section>
 
             <section class="card space-y-4 p-6">
@@ -65,12 +101,14 @@
             <section class="card space-y-4 p-6">
                 <div>
                     <h2 class="heading-6 text-brand-navy">3. Papers</h2>
-                    <p class="caption-5 text-slate-500">Photos or PDFs up to 5 MB each. They are stored encrypted and only iPasada reviewers can open them.</p>
+                    <p class="caption-5 text-slate-500">Photos or PDFs up to 5 MB each. The first three are required. They are stored encrypted and only iPasada reviewers can open them.</p>
                 </div>
-                @foreach ([['accreditation_file', 'TODA accreditation or LGU registration', 'Certificate of accreditation, Sangguniang Bayan resolution or business permit.'], ['president_id_file', 'Government ID of the president', 'Any valid ID: driver’s license, UMID, PhilSys, passport.']] as [$name, $label, $help])
+                @foreach (\App\Models\TodaApplication::DOCUMENTS as $key => [$column, $label, $required, $help])
+                    @php $name = $key.'_file'; @endphp
                     <div>
                         <label for="f_{{ $name }}" class="label">{{ $label }}</label>
-                        <input id="f_{{ $name }}" name="{{ $name }}" type="file" required accept="image/jpeg,image/png,application/pdf"
+                        <input id="f_{{ $name }}" name="{{ $name }}" type="file" @if ($required) required @endif
+                               accept="image/jpeg,image/png,application/pdf{{ $key === 'member_list' ? ',.xlsx,.xls,.csv' : '' }}"
                                class="input file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-brand-navy @error($name) border-brand-crimson @enderror">
                         @error($name)<p class="field-error">{{ $message }}</p>@else<p class="caption-5 mt-1 text-slate-500">{{ $help }}</p>@enderror
                     </div>

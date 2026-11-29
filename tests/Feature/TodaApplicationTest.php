@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -37,6 +38,7 @@ class TodaApplicationTest extends TestCase
             'area_served' => 'Brgy. I to III, riverside to public market',
             'member_count' => 42,
             'accreditation_number' => 'TODA-2026-0142',
+            'accreditation_valid_until' => now()->addYear()->toDateString(),
             'boundary' => json_encode([[14.07, 121.32], [14.07, 121.33], [14.08, 121.33]]),
             'president_name' => 'Ramon Dela Cruz',
             'phone_number' => self::PHONE,
@@ -44,6 +46,7 @@ class TodaApplicationTest extends TestCase
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
             'accreditation_file' => UploadedFile::fake()->create('accreditation.pdf', 200, 'application/pdf'),
+            'president_proof_file' => UploadedFile::fake()->create('board-resolution.pdf', 150, 'application/pdf'),
             'president_id_file' => UploadedFile::fake()->image('id.jpg'),
             'consent' => '1',
             ...$overrides,
@@ -81,6 +84,10 @@ class TodaApplicationTest extends TestCase
         $this->assertNotNull($application->consented_at);
         Storage::disk('private_vault')->assertExists($application->accreditation_file_path);
         Storage::disk('private_vault')->assertExists($application->president_id_file_path);
+        Storage::disk('private_vault')->assertExists($application->president_proof_file_path);
+        // The optional papers were not sent, and that is fine.
+        $this->assertNull($application->registration_file_path);
+        $this->assertNull($application->member_list_file_path);
 
         // No TODA and no portal account yet.
         $this->assertSame(0, Toda::count());
@@ -93,10 +100,18 @@ class TodaApplicationTest extends TestCase
 
     public function test_application_needs_papers_consent_an_area_and_a_free_number(): void
     {
+        // Many attempts from one address here; the form's limit of 5 an hour is not under test.
+        $this->withoutMiddleware(ThrottleRequests::class);
+
         $this->post('/toda-application', $this->payload(['accreditation_file' => null, 'consent' => null, 'boundary' => '[[14.07,121.32]]']))
             ->assertSessionHasErrors(['accreditation_file', 'consent']);
         $this->post('/toda-application', $this->payload(['boundary' => '[[14.07,121.32]]']))->assertSessionHasErrors('boundary');
         $this->post('/toda-application', $this->payload(['boundary' => json_encode([[40.7, -74], [40.8, -74], [40.8, -73.9]])]))->assertSessionHasErrors('boundary');
+
+        $this->post('/toda-application', $this->payload(['president_proof_file' => null]))->assertSessionHasErrors('president_proof_file');
+        $this->post('/toda-application', $this->payload(['accreditation_valid_until' => now()->subDay()->toDateString()]))->assertSessionHasErrors('accreditation_valid_until');
+        $this->post('/toda-application', $this->payload(['accreditation_valid_until' => null]))->assertSessionHasErrors('accreditation_valid_until');
+        $this->post('/toda-application', $this->payload(['registration_agency' => 'DOLE']))->assertSessionHasErrors('registration_number');
 
         User::factory()->role(UserRole::PASSENGER)->create(['phone_number' => self::PHONE]);
         $this->post('/toda-application', $this->payload())->assertSessionHasErrors('phone_number');
@@ -140,6 +155,8 @@ class TodaApplicationTest extends TestCase
         $toda = Toda::where('code', 'SPC-UNO-01')->firstOrFail();
         $president = User::where('phone_number', self::PHONE)->firstOrFail();
         $this->assertSame('Brgy. Uno Riverside TODA', $toda->name);
+        $this->assertSame('TODA-2026-0142', $toda->accreditation_number);
+        $this->assertSame(now()->addYear()->toDateString(), $toda->accreditation_valid_until->toDateString());
         $this->assertSame(UserRole::TODA_PRESIDENT, $president->role);
         $this->assertSame($toda->id, $president->toda_id);
         $this->assertSame($president->id, $toda->president_user_id);
@@ -194,5 +211,31 @@ class TodaApplicationTest extends TestCase
         // After a rejection the same number may apply again.
         $this->apply(['toda_name' => 'Barangay Uno Riverside TODA (resubmitted)']);
         $this->assertSame(2, TodaApplication::count());
+    }
+
+    public function test_optional_registration_and_member_list_are_kept_for_the_reviewer(): void
+    {
+        $application = $this->apply([
+            'registration_agency' => 'DOLE',
+            'registration_number' => 'DOLE-RO4A-2025-0311',
+            'registration_file' => UploadedFile::fake()->create('dole.pdf', 100, 'application/pdf'),
+            'member_list_file' => UploadedFile::fake()->create('members.xlsx', 40, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+        ]);
+
+        $this->assertSame('DOLE', $application->registration_agency);
+        Storage::disk('private_vault')->assertExists($application->registration_file_path);
+        Storage::disk('private_vault')->assertExists($application->member_list_file_path);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get("/admin/toda-applications/{$application->id}")->assertOk()
+            ->assertSee('Proof you are the TODA president')->assertSee('DOLE · DOLE-RO4A-2025-0311');
+        $this->actingAs($admin)->get("/admin/toda-applications/{$application->id}/documents/member_list")->assertRedirect();
+    }
+
+    public function test_a_paper_that_was_not_sent_cannot_be_opened(): void
+    {
+        $application = $this->apply();
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}/documents/registration")->assertNotFound();
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}/documents/nope")->assertNotFound();
     }
 }

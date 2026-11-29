@@ -33,6 +33,9 @@ class TodaApplicationController extends Controller
             'area_served' => ['required', 'string', 'max:300'],
             'member_count' => ['required', 'integer', 'min:1', 'max:5000'],
             'accreditation_number' => ['nullable', 'string', 'max:60'],
+            'accreditation_valid_until' => ['required', 'date_format:Y-m-d', 'after:today'],
+            'registration_agency' => ['nullable', Rule::in(array_keys(TodaApplication::REGISTRATION_AGENCIES))],
+            'registration_number' => ['nullable', 'required_with:registration_agency', 'string', 'max:60'],
             'boundary' => ['required', 'string'],
             'president_name' => ['required', 'string', 'max:150'],
             'phone_number' => [
@@ -43,23 +46,32 @@ class TodaApplicationController extends Controller
             'email' => ['nullable', 'email:rfc', 'max:255'],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
             'accreditation_file' => ['required', File::types(['jpg', 'jpeg', 'png', 'pdf'])->max(5 * 1024)],
+            'president_proof_file' => ['required', File::types(['jpg', 'jpeg', 'png', 'pdf'])->max(5 * 1024)],
             'president_id_file' => ['required', File::types(['jpg', 'jpeg', 'png', 'pdf'])->max(5 * 1024)],
+            'registration_file' => ['nullable', File::types(['jpg', 'jpeg', 'png', 'pdf'])->max(5 * 1024)],
+            'member_list_file' => ['nullable', File::types(['jpg', 'jpeg', 'png', 'pdf', 'xlsx', 'xls', 'csv'])->max(5 * 1024)],
             'consent' => ['accepted'],
         ], [
             'phone_number.regex' => 'Enter the mobile number as +639XXXXXXXXX.',
             'phone_number.unique' => 'This number already has an iPasada account or an application under review. Use another number, or check your application status.',
             'accreditation_file.required' => 'Upload your TODA accreditation or LGU registration.',
+            'accreditation_valid_until.required' => 'Enter the date your accreditation is valid until.',
+            'accreditation_valid_until.after' => 'Your accreditation has expired. Renew it with your LGU, then apply.',
+            'registration_number.required_with' => 'Enter the registration number for the agency you picked.',
+            'president_proof_file.required' => 'Upload proof that you are the TODA president, like a board resolution or list of officers.',
             'president_id_file.required' => 'Upload a government ID of the TODA president.',
             'consent.accepted' => 'Please agree to the Terms of Service and the Privacy Policy.',
         ]);
 
         $data['boundary_points'] = TodaApplicationService::parseBoundary($data['boundary']);
-        unset($data['boundary'], $data['consent'], $data['accreditation_file'], $data['president_id_file']);
+        $files = [];
+        foreach (array_keys(TodaApplication::DOCUMENTS) as $key) {
+            $files[$key] = $request->file("{$key}_file");
+            unset($data["{$key}_file"]);
+        }
+        unset($data['boundary'], $data['consent']);
 
-        $application = $this->applications->submit($data, [
-            'accreditation' => $request->file('accreditation_file'),
-            'president_id' => $request->file('president_id_file'),
-        ], $request->ip());
+        $application = $this->applications->submit($data, $files, $request->ip());
 
         return redirect()->route('toda-application.submitted')->with('reference', $application->reference);
     }

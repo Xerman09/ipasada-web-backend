@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Stricter TODA application requirements**: applicants must now also upload proof they are the
+  elected president (board resolution, list of officers or election minutes) and give the date
+  their LGU accreditation expires (an expired one is refused). They can optionally add the
+  association's DOLE, CDA or SEC registration and a member list with body and franchise numbers.
+  The form opens with a "What you'll need" checklist. On approval the accreditation number and
+  expiry are saved on the TODA; the TODAs list flags accreditations that expired or expire within
+  30 days, and admins can update them when a TODA renews.
 - **TODAs can apply to join, with admin approval**: a public "Register your TODA" form at
   `/toda-application` collects the TODA's details, member count, the area it serves (drawn on a
   map), the president's details and portal password, and two papers (accreditation and the

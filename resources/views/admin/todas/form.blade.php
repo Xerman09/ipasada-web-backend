@@ -18,6 +18,10 @@
             <x-field name="code" label="Code" :value="$toda->code" required maxlength="20" placeholder="SPL-POB-01" help="Letters, numbers and dashes." />
             <x-field name="lgu_municipality" label="LGU municipality" :value="$toda->lgu_municipality" required maxlength="100" />
         </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+            <x-field name="accreditation_number" label="LGU accreditation no." :value="$toda->accreditation_number" maxlength="60" />
+            <x-field name="accreditation_valid_until" label="Accreditation valid until" type="date" :value="$toda->accreditation_valid_until?->toDateString()" help="Update this when the TODA renews." />
+        </div>
         <div>
             <label for="president_user_id" class="label">TODA president</label>
             <select id="president_user_id" name="president_user_id" class="input">
