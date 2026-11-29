@@ -9,6 +9,7 @@ use App\Models\PassengerProfile;
 use App\Models\PassengerSavedPlace;
 use App\Models\RatingFeedback;
 use App\Models\SosIncident;
+use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
 use App\Models\UserTrustedDevice;
@@ -82,6 +83,33 @@ class PassengerAccountController extends Controller
             ...AuthController::userPayload($user),
             ...AuthController::passengerDetails($user),
         ]);
+    }
+
+    /** Languages the apps can show. */
+    public const LOCALES = ['en', 'fil'];
+
+    /** The passenger's app preferences, as /auth/me and PATCH /me/preferences return them. */
+    public static function preferences(User $user): array
+    {
+        return [
+            'locale' => in_array($user->locale, self::LOCALES, true) ? $user->locale : 'en',
+            // Ride updates (driver found, arriving, trip done) are always sent.
+            'notify_ride_updates' => true,
+            'notify_promos' => (bool) $user->notify_promos,
+        ];
+    }
+
+    /** PATCH /me/preferences {locale?, notify_promos?} */
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'locale' => ['sometimes', Rule::in(self::LOCALES)],
+            'notify_promos' => ['sometimes', 'boolean'],
+        ]);
+        $user = $request->user();
+        $user->update($data);
+
+        return response()->json(self::preferences($user->refresh()));
     }
 
     /** GET /me/consents: what the passenger agreed to, which version, and when (no IP or device). */

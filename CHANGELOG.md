@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **App language and promo choice**: users now have a `locale` (`en` or `fil`) and `notify_promos`
+  (off by default, as RA 10173 expects for marketing). `/auth/me` returns them under `preferences`,
+  and `PATCH /me/preferences` changes them. Ride updates are always on. Nothing sends promos yet;
+  whatever does later must check `notify_promos`. Run `php artisan migrate`.
 - **Data privacy rights for passengers (RA 10173)**: `GET /me/consents` shows what the passenger
   agreed to, which version and when (no IP address). `GET /me/data-export` gives a JSON copy of their
   account, contacts, saved places, rides, ratings, consents, ID-check results and SOS alerts (not ID

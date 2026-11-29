@@ -122,6 +122,22 @@ class PassengerAccountTest extends TestCase
             ->assertJsonPath('1.relationship', null);
     }
 
+    public function test_preferences_default_to_english_and_no_promos_and_can_change(): void
+    {
+        $this->actingAs($this->passenger(), 'sanctum');
+
+        $this->getJson('/api/v1/auth/me')->assertOk()
+            ->assertJsonPath('preferences.locale', 'en')
+            ->assertJsonPath('preferences.notify_ride_updates', true)
+            ->assertJsonPath('preferences.notify_promos', false);
+
+        $this->patchJson('/api/v1/me/preferences', ['locale' => 'fil', 'notify_promos' => true])->assertOk()
+            ->assertJsonPath('locale', 'fil')->assertJsonPath('notify_promos', true);
+        $this->patchJson('/api/v1/me/preferences', ['notify_promos' => false])->assertOk()
+            ->assertJsonPath('locale', 'fil')->assertJsonPath('notify_promos', false);
+        $this->patchJson('/api/v1/me/preferences', ['locale' => 'es'])->assertJsonValidationErrors('locale');
+    }
+
     private function booking(User $p, string $status): Booking
     {
         return Booking::create([

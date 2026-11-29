@@ -37,6 +37,8 @@ class User extends Authenticatable
         'toda_id',
         'device_fingerprint',
         'fcm_token',
+        'locale',
+        'notify_promos',
         'is_active',
     ];
 
@@ -55,6 +57,7 @@ class User extends Authenticatable
             'birth_date' => 'date:Y-m-d',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'notify_promos' => 'boolean',
         ];
     }
 

@@ -82,6 +82,7 @@ Route::prefix('v1')->group(function () {
     Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:5,1']);
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
+        Route::patch('/preferences', [PassengerAccountController::class, 'updatePreferences'])->middleware('throttle:30,1');
         Route::get('/consents', [PassengerAccountController::class, 'consents']);
         Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
     });

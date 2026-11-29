@@ -281,6 +281,7 @@ class AuthController extends Controller
             'email' => $user->email,
             'birth_date' => $user->birth_date?->format('Y-m-d'),
             'sex' => $user->sex,
+            'preferences' => PassengerAccountController::preferences($user),
             'passenger_profile' => $user->passengerProfile?->only([
                 'kyc_tier', 'discount_type', 'discount_id_verified', 'no_show_strike_count', 'is_suspended',
                 'address_street', 'address_barangay', 'address_city',
