@@ -107,6 +107,12 @@ class User extends Authenticatable
         return $this->hasOne(PassengerProfile::class, 'user_id');
     }
 
+    /** Rides this passenger booked. */
+    public function passengerBookings(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'passenger_id');
+    }
+
     public function todaMemberships(): HasMany
     {
         return $this->hasMany(DriverTodaMembership::class, 'driver_id');

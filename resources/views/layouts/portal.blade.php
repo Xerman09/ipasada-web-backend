@@ -13,6 +13,9 @@
                 ['TODA applications', 'admin.toda-applications.index', 'admin.toda-applications.*', 'ph-tray', \App\Models\TodaApplication::where('status', 'PENDING')->count()],
                 ['Terminals', 'admin.terminals.index', 'admin.terminals.*', 'ph-map-pin-area'],
             ]],
+            ['People', [
+                ['Passengers', 'admin.passengers.index', 'admin.passengers.*', 'ph-users'],
+            ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
                 ['Identity blacklist', 'admin.blacklist.index', 'admin.blacklist.*', 'ph-prohibit'],

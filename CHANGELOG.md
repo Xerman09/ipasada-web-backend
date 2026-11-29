@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Passengers page in the portal** (People → Passengers): admins can search passengers by name or
+  mobile number (0917… or +63917… both work) and filter to suspended, unpaid penalty or verified.
+  A passenger's page shows their account details, identity tier, discount, missed pickups, last 20
+  rides (driver, plate, fare, rating, status), support requests, SOS alerts and emergency contacts.
+  Admins can lift a suspension (which also resets the no-show strikes), suspend booking by hand, and
+  mark a penalty as paid or waived; each needs a reason. Opening the page and every action are
+  written to the audit trail. TODA presidents can't open it.
 - **Support inbox and default payment method**: passengers can send support requests from the
   app (`POST /me/support-tickets`: problem with a ride, lost item, fare, safety, account, other;
   optionally about one of their own rides; at most 5 open at a time) and read replies

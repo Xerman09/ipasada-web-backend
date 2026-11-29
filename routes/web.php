@@ -64,6 +64,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
+        Route::get('passengers', [Admin\PassengerManagementController::class, 'index'])->name('passengers.index');
+        Route::get('passengers/{passenger}', [Admin\PassengerManagementController::class, 'show'])->whereUuid('passenger')->name('passengers.show');
+        Route::post('passengers/{passenger}/suspend', [Admin\PassengerManagementController::class, 'suspend'])->whereUuid('passenger')->name('passengers.suspend');
+        Route::post('passengers/{passenger}/unsuspend', [Admin\PassengerManagementController::class, 'unsuspend'])->whereUuid('passenger')->name('passengers.unsuspend');
+        Route::post('passengers/{passenger}/settle-penalty', [Admin\PassengerManagementController::class, 'settlePenalty'])->whereUuid('passenger')->name('passengers.settle-penalty');
+
         Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
         Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
         Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
