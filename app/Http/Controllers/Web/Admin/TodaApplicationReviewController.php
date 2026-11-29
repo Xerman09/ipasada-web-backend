@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\TodaApplication;
 use App\Services\TodaApplicationService;
+use App\Services\TodaDocumentCheckService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -38,6 +39,26 @@ class TodaApplicationReviewController extends Controller
         abort_unless(array_key_exists($document, TodaApplication::DOCUMENTS), 404);
 
         return redirect()->away($this->applications->documentLink($application, $document));
+    }
+
+    /** Runs the AI document check now (also works when no queue worker is running). */
+    public function aiCheck(TodaApplication $application, TodaDocumentCheckService $checks): RedirectResponse
+    {
+        abort_unless($application->isPending(), 409, 'Only applications waiting for review are checked.');
+        if (! TodaDocumentCheckService::enabled()) {
+            return back()->withErrors(['ai' => 'The AI check is off. Set ANTHROPIC_API_KEY on the server to turn it on.']);
+        }
+        if ($application->ai_check_status === 'DONE') {
+            // The papers can't change after applying, so a second check would only cost money.
+            return back()->withErrors(['ai' => 'These papers were already checked.']);
+        }
+
+        $checks->run($application);
+        $application->refresh();
+
+        return $application->ai_check_status === 'DONE'
+            ? back()->with('status', 'AI check finished.')
+            : back()->withErrors(['ai' => $application->ai_error ?? 'The AI check did not finish.']);
     }
 
     public function approve(Request $request, TodaApplication $application): RedirectResponse

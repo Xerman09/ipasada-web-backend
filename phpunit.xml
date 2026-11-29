@@ -35,5 +35,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="DOCUMENT_CHECK_DRIVER" value="off"/>
+        <env name="ANTHROPIC_API_KEY" value=""/>
     </php>
 </phpunit>

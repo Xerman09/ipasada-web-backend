@@ -70,6 +70,8 @@
         </ul>
     </section>
 
+    @include('admin.toda-applications._ai-check')
+
     @if ($a->isPending())
         <div class="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" x-data="{ rejecting: {{ $errors->has('reason') ? 'true' : 'false' }} }">
             <form method="POST" action="{{ route('admin.toda-applications.approve', $a) }}" id="approve-form"

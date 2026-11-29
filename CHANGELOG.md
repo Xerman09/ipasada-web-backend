@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **AI check of TODA application papers**: after a TODA applies, Claude (`claude-opus-5-5`, via the
+  official `anthropic-ai/sdk`) looks over the accreditation, proof of presidency, ID and
+  registration for signs of editing, the wrong kind of paper, unreadable scans, and details that
+  don't match the form or each other. The admin sees a Low / Check these / High risk rating with
+  findings per paper, in the list and on the review page. It cannot prove a paper is real and never
+  approves or rejects; a failed check doesn't block review. Off until `ANTHROPIC_API_KEY` is set;
+  tests never call the real API. The consent text now says papers get an automated AI check.
+  **Kept cheap**: the automatic check goes through the Message Batches API at half price (collected
+  every 5 minutes; "Run now" answers at full price and cancels the waiting batch); photos are
+  shrunk to 1568 px; the member list and PDFs over 5 pages are not sent; effort defaults to
+  `medium`; output is capped at 8,000 tokens; a finished check is never repeated; at most 30
+  automatic checks a day (`DOCUMENT_CHECK_DAILY_LIMIT`); tokens used are saved per check. Prompt
+  caching is left off on purpose: checks are hours apart, so cache writes would expire unread.
 - **Stricter TODA application requirements**: applicants must now also upload proof they are the
   elected president (board resolution, list of officers or election minutes) and give the date
   their LGU accreditation expires (an expired one is refused). They can optionally add the

@@ -48,6 +48,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('toda-applications', [Admin\TodaApplicationReviewController::class, 'index'])->name('toda-applications.index');
         Route::get('toda-applications/{application}', [Admin\TodaApplicationReviewController::class, 'show'])->whereUuid('application')->name('toda-applications.show');
         Route::get('toda-applications/{application}/documents/{document}', [Admin\TodaApplicationReviewController::class, 'document'])->whereUuid('application')->name('toda-applications.document');
+        Route::post('toda-applications/{application}/ai-check', [Admin\TodaApplicationReviewController::class, 'aiCheck'])->whereUuid('application')->name('toda-applications.ai-check');
         Route::post('toda-applications/{application}/approve', [Admin\TodaApplicationReviewController::class, 'approve'])->whereUuid('application')->name('toda-applications.approve');
         Route::post('toda-applications/{application}/reject', [Admin\TodaApplicationReviewController::class, 'reject'])->whereUuid('application')->name('toda-applications.reject');
 

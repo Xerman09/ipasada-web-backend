@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\UserRole;
+use App\Jobs\CheckTodaApplicationDocumentsJob;
 use App\Models\Toda;
 use App\Models\TodaApplication;
 use App\Models\User;
@@ -23,7 +24,7 @@ class TodaApplicationService
 {
     public const LINK_TTL_SECONDS = 300;
 
-    public function __construct(private ActivityLoggerService $logger) {}
+    public function __construct(private ActivityLoggerService $logger, private TodaDocumentCheckService $checks) {}
 
     /**
      * @param  array<string, mixed>  $data  validated form fields
@@ -53,6 +54,11 @@ class TodaApplicationService
 
         $application->save();
         $this->logger->log('toda_application_submitted', $application, null, ['reference' => $application->reference, 'toda_name' => $application->toda_name]);
+
+        // AI look over the papers for the reviewer, off the web request.
+        if ($this->checks->queue($application)) {
+            CheckTodaApplicationDocumentsJob::dispatch($application);
+        }
 
         return $application;
     }

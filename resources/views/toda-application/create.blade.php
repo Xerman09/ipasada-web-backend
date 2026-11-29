@@ -118,7 +118,7 @@
             <section class="card space-y-4 p-6">
                 <label class="body-6 flex items-start gap-3 text-slate-700">
                     <input type="checkbox" name="consent" value="1" required @checked(old('consent')) class="mt-0.5 size-5 shrink-0 rounded border-slate-300 accent-brand-amber">
-                    <span>I confirm these details are true and that I may apply for this TODA. I agree to the iPasada Terms of Service, and I consent to iPasada processing the personal data and documents above to review this application, under RA 10173 (Data Privacy Act of 2012).</span>
+                    <span>I confirm these details are true and that I may apply for this TODA. I agree to the iPasada Terms of Service, and I consent to iPasada processing the personal data and documents above to review this application, including an automated check of the papers by our AI service provider, under RA 10173 (Data Privacy Act of 2012).</span>
                 </label>
                 @error('consent')<p class="field-error">{{ $message }}</p>@enderror
                 <button type="submit" class="btn-primary w-full"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Send application</button>

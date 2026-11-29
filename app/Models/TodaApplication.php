@@ -41,6 +41,8 @@ class TodaApplication extends Model
             'password' => 'hashed',
             'consented_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'ai_findings' => 'array',
+            'ai_checked_at' => 'datetime',
         ];
     }
 

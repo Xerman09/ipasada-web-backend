@@ -4,6 +4,7 @@ use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Services\DispatchService;
 use App\Services\DriverLocationService;
+use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -54,3 +55,10 @@ Schedule::command('itrike:check-expiries')
     ->timezone('Asia/Manila')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Saves AI document check results of TODA applications once their half-price batch requests end.
+Schedule::call(fn () => app(TodaDocumentCheckService::class)->collect())
+    ->name('collect-toda-ai-checks')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->when(fn () => TodaDocumentCheckService::enabled());

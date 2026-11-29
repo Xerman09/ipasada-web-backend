@@ -23,11 +23,11 @@
                            body="TODAs apply from the public form. New applications show up here for review." />
         @else
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[760px]">
+                <table class="w-full min-w-[860px]">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="table-head">TODA</th><th class="table-head">LGU</th><th class="table-head">President</th>
-                            <th class="table-head text-right">Members</th><th class="table-head">Sent</th><th class="table-head">Status</th><th class="table-head text-right"><span class="sr-only">Open</span></th>
+                            <th class="table-head text-right">Members</th><th class="table-head">Sent</th><th class="table-head">AI check</th><th class="table-head">Status</th><th class="table-head text-right"><span class="sr-only">Open</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -38,6 +38,13 @@
                                 <td class="table-cell"><p class="body-6">{{ $a->president_name }}</p><p class="caption-5 text-slate-500">{{ $a->phone_number }}</p></td>
                                 <td class="table-cell body-6 text-right">{{ $a->member_count }}</td>
                                 <td class="table-cell caption-5 text-slate-500">{{ $a->created_at->format('M j, Y g:i A') }}</td>
+                                <td class="table-cell caption-4">
+                                    @if ($a->ai_risk)
+                                        <span class="rounded-full px-2 py-0.5 {{ ['LOW' => 'bg-emerald-100 text-emerald-800', 'MEDIUM' => 'bg-amber-100 text-amber-800', 'HIGH' => 'bg-red-100 text-red-800'][$a->ai_risk] }}">{{ ucfirst(strtolower($a->ai_risk)) }} risk</span>
+                                    @else
+                                        <span class="text-slate-400">{{ ['PENDING' => 'Checking…', 'FAILED' => 'Failed', 'SKIPPED' => 'Off'][$a->ai_check_status] ?? '—' }}</span>
+                                    @endif
+                                </td>
                                 <td class="table-cell"><x-status-badge :status="$a->status" /></td>
                                 <td class="table-cell text-right"><a href="{{ route('admin.toda-applications.show', $a) }}" class="btn-ghost">{{ $a->isPending() ? 'Review' : 'View' }}</a></td>
                             </tr>

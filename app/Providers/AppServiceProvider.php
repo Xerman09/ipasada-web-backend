@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use Anthropic\Client;
+use App\Contracts\DocumentVerifier;
 use App\Contracts\KycProvider;
 use App\Contracts\ReverseGeocoder;
+use App\Services\DocumentCheck\ClaudeDocumentVerifier;
+use App\Services\DocumentCheck\FakeDocumentVerifier;
 use App\Services\Geocoding\NominatimGeocoder;
 use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
@@ -37,6 +41,19 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return new HttpKycProvider((string) config('services.kyc.url'), (string) config('services.kyc.key'), config('services.kyc.face_match_url'));
+        });
+
+        // AI check of TODA application papers: Claude (reads ANTHROPIC_API_KEY), or the fake in tests.
+        $this->app->bind(DocumentVerifier::class, function ($app) {
+            if (config('services.document_check.driver') === 'fake') {
+                if (! $app->environment('testing')) {
+                    throw new RuntimeException('The fake document verifier is only allowed in tests.');
+                }
+
+                return new FakeDocumentVerifier;
+            }
+
+            return new ClaudeDocumentVerifier(new Client, (string) config('services.document_check.model'), (string) config('services.document_check.effort'));
         });
     }
 

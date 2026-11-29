@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\DocumentVerifier;
 use App\Enums\UserRole;
+use App\Exceptions\DocumentVerifierException;
 use App\Models\Toda;
 use App\Models\TodaApplication;
 use App\Models\User;
+use App\Services\DocumentCheck\FakeDocumentVerifier;
+use App\Services\TodaDocumentCheckService;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,6 +32,8 @@ class TodaApplicationTest extends TestCase
         $this->withoutVite();
         $this->seed(SystemConfigurationSeeder::class);
         Storage::fake('private_vault');
+        FakeDocumentVerifier::$batches = [];
+        FakeDocumentVerifier::$canceled = [];
     }
 
     private function payload(array $overrides = []): array
@@ -237,5 +243,152 @@ class TodaApplicationTest extends TestCase
         $application = $this->apply();
         $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}/documents/registration")->assertNotFound();
         $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}/documents/nope")->assertNotFound();
+    }
+
+    // --- AI document check ----------------------------------------------------------------
+
+    public function test_ai_check_is_skipped_when_turned_off(): void
+    {
+        $application = $this->apply();
+
+        $this->assertSame('SKIPPED', $application->ai_check_status);
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}")->assertOk()->assertSee('The AI check is off');
+        $this->actingAs($this->admin())->post("/admin/toda-applications/{$application->id}/ai-check")->assertSessionHasErrors('ai');
+    }
+
+    public function test_the_automatic_check_goes_through_a_half_price_batch_and_shows_findings(): void
+    {
+        config(['services.document_check.driver' => 'fake']);
+
+        $application = $this->apply(['toda_name' => 'Fake Riverside TODA']);
+
+        // Submitted as a batch request; nothing is saved until the batch ends.
+        $this->assertSame('PENDING', $application->ai_check_status);
+        $this->assertSame("fakebatch_{$application->id}", $application->ai_batch_id);
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}")->assertSee('Queued at half price');
+
+        // The scheduled collector saves the result.
+        $this->assertSame(1, app(TodaDocumentCheckService::class)->collect());
+        $application->refresh();
+        $this->assertSame('DONE', $application->ai_check_status);
+        $this->assertSame('HIGH', $application->ai_risk);
+        $this->assertSame('fake', $application->ai_model);
+        $this->assertGreaterThan(0, $application->ai_input_tokens);
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'toda_application_ai_checked']);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/admin/toda-applications')->assertSee('High risk');
+        $this->actingAs($admin)->get("/admin/toda-applications/{$application->id}")->assertOk()
+            ->assertSee('the accreditation looks edited')
+            ->assertSee('different font from the rest of the page')
+            ->assertSee('tokens in')
+            ->assertSee('It can’t prove a paper is real', false)
+            ->assertDontSee('Run AI check');
+
+        // A finished check is never paid for twice.
+        $this->actingAs($admin)->post("/admin/toda-applications/{$application->id}/ai-check")->assertSessionHasErrors('ai');
+
+        // The check helps; it does not decide. The application is still waiting for a person.
+        $this->assertSame('PENDING', $application->status);
+    }
+
+    public function test_run_now_cancels_the_waiting_batch_so_it_is_not_paid_twice(): void
+    {
+        config(['services.document_check.driver' => 'fake']);
+        $application = $this->apply();
+        $batchId = $application->ai_batch_id;
+
+        $this->actingAs($this->admin())->post("/admin/toda-applications/{$application->id}/ai-check")->assertSessionHas('status', 'AI check finished.');
+
+        $application->refresh();
+        $this->assertSame([$batchId], FakeDocumentVerifier::$canceled);
+        $this->assertSame('DONE', $application->ai_check_status);
+        $this->assertNull($application->ai_batch_id);
+        $this->assertSame(0, app(TodaDocumentCheckService::class)->collect());
+    }
+
+    public function test_batching_can_be_turned_off(): void
+    {
+        config(['services.document_check.driver' => 'fake', 'services.document_check.batch' => false]);
+
+        $application = $this->apply();
+
+        $this->assertSame('DONE', $application->ai_check_status);
+        $this->assertNull($application->ai_batch_id);
+    }
+
+    public function test_a_daily_cap_limits_automatic_checks(): void
+    {
+        config(['services.document_check.driver' => 'fake', 'services.document_check.daily_limit' => 1]);
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $first = $this->apply();
+        $second = $this->apply(['phone_number' => '+639175550102']);
+
+        $this->assertSame('PENDING', $first->ai_check_status);
+        $this->assertSame('SKIPPED', $second->ai_check_status);
+        $this->assertNull($second->ai_batch_id);
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$second->id}")->assertSee('limit of 1 AI checks was reached');
+    }
+
+    public function test_the_member_list_is_never_sent_to_the_ai(): void
+    {
+        config(['services.document_check.driver' => 'fake', 'services.document_check.batch' => false]);
+
+        $application = $this->apply([
+            'member_list_file' => UploadedFile::fake()->image('members.jpg'),
+            'registration_agency' => 'DOLE',
+            'registration_number' => 'DOLE-1',
+            'registration_file' => UploadedFile::fake()->image('dole.jpg'),
+        ]);
+
+        $sent = array_column($application->ai_findings['documents'], 'key');
+        $this->assertContains('registration', $sent);
+        $this->assertContains('president_id', $sent);
+        $this->assertNotContains('member_list', $sent);
+    }
+
+    public function test_admin_can_run_the_check_when_it_was_skipped(): void
+    {
+        $application = $this->apply();
+        $this->assertSame('SKIPPED', $application->ai_check_status);
+
+        config(['services.document_check.driver' => 'fake']);
+        $this->actingAs($this->admin())->post("/admin/toda-applications/{$application->id}/ai-check")->assertSessionHas('status', 'AI check finished.');
+
+        $application->refresh();
+        $this->assertSame('DONE', $application->ai_check_status);
+        $this->assertSame('LOW', $application->ai_risk);
+    }
+
+    public function test_a_failed_check_is_recorded_and_shown_without_blocking_review(): void
+    {
+        config(['services.document_check.driver' => 'fake']);
+        $this->app->bind(DocumentVerifier::class, fn () => new class implements DocumentVerifier
+        {
+            public function verify(array $claims, array $documents): array
+            {
+                throw new DocumentVerifierException('Could not reach the AI service. Check the server’s internet connection.');
+            }
+
+            public function submitBatch(string $customId, array $claims, array $documents): string
+            {
+                return $this->verify($claims, $documents);
+            }
+
+            public function collectBatch(string $batchId): ?array
+            {
+                return null;
+            }
+
+            public function cancelBatch(string $batchId): void {}
+        });
+
+        $application = $this->apply();
+
+        $this->assertSame('FAILED', $application->ai_check_status);
+        $this->assertNull($application->ai_risk);
+        $this->actingAs($this->admin())->get("/admin/toda-applications/{$application->id}")->assertOk()
+            ->assertSee('Could not reach the AI service')->assertSee('Approve and create TODA');
     }
 }

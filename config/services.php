@@ -76,4 +76,21 @@ return [
         'face_match_url' => env('KYC_FACE_MATCH_URL'),
     ],
 
+    // AI check of TODA application papers (App\Services\DocumentCheck). Driver: claude | fake (tests) | off.
+    // Blank turns it on when ANTHROPIC_API_KEY is set, and off otherwise.
+    'document_check' => [
+        'driver' => match (env('DOCUMENT_CHECK_DRIVER')) {
+            'off' => null,
+            null, '' => env('ANTHROPIC_API_KEY') ? 'claude' : null,
+            default => env('DOCUMENT_CHECK_DRIVER'),
+        },
+        'model' => env('DOCUMENT_CHECK_MODEL', 'claude-opus-5-5'),
+        // low | medium | high. Thinking is billed as output, so higher effort costs more per check.
+        'effort' => env('DOCUMENT_CHECK_EFFORT', 'medium'),
+        // The automatic check goes through the Message Batches API at half price (results within the hour, usually).
+        'batch' => (bool) env('DOCUMENT_CHECK_BATCH', true),
+        // At most this many automatic checks per day (0 = no cap); the admin's button is not capped.
+        'daily_limit' => (int) env('DOCUMENT_CHECK_DAILY_LIMIT', 30),
+    ],
+
 ];
