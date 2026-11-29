@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\EarningsReportController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\Toda;
@@ -72,6 +73,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
+        Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
 
@@ -107,6 +109,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('terminals/{terminal}', [Toda\TodaQueueMonitorController::class, 'terminal'])->name('terminals.show');
 
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
+        Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

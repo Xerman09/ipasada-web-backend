@@ -18,6 +18,9 @@
                 ['Rides log', 'admin.rides.index', 'admin.rides.*', 'ph-path'],
                 ['Ratings and feedback', 'admin.ratings.index', 'admin.ratings.*', 'ph-star'],
             ]],
+            ['Money', [
+                ['Earnings', 'admin.earnings.index', 'admin.earnings.*', 'ph-chart-line-up'],
+            ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
                 ['Fare discount checks', 'admin.discounts.index', 'admin.discounts.*', 'ph-percent', \App\Models\DiscountApplication::where('status', 'PENDING')->count()],
@@ -41,6 +44,7 @@
                 ['Fare setup', 'toda.fares.index', 'toda.fares.*', 'ph-currency-circle-dollar'],
                 ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
                 ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
+                ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
             ]],
         ];
     $roleLabel = ucwords(strtolower(str_replace('_', ' ', $user->role->value)));

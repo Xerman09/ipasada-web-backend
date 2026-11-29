@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Earnings report in the portal**: admins get Money → Earnings (every TODA, with a per-TODA
+  table and a TODA filter) and TODA presidents get Operations → Earnings (their own TODA only). For
+  a date range (this month by default, up to a year) it shows completed rides, fares, discounts
+  given, iPasada's commission and wallet top-ups (by source), and a day-by-day table with what
+  drivers kept (fares minus commission). "Download CSV" exports the daily rows; each download is
+  written to the audit trail. Rides count on the day of drop-off; top-ups count under the driver's
+  current TODA.
 - **Ratings and feedback in the portal**: admins get People → Ratings and feedback, and TODA
   presidents get My TODA → Driver ratings (only rides of their own TODA, and no passenger names).
   It shows the average rating, number of ratings, share of low (1–2 star) ratings and comments for a
