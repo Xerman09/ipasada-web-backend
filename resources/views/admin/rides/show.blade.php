@@ -9,7 +9,7 @@
 @endphp
 @section('title', 'Ride')
 @section('heading', ($ride->dropoff_address ?? 'Pinned drop-off'))
-@section('breadcrumb')<a href="{{ route('admin.rides.index') }}" class="hover:underline">Rides log</a>@endsection
+@section('breadcrumb')<a href="{{ route($routes.'.index') }}" class="hover:underline">Rides log</a>@endsection
 @section('actions')
     <x-status-badge :status="$ride->trip_type" class="px-3 py-1" />
     <x-status-badge :status="$ride->status" class="px-3 py-1" />
@@ -30,8 +30,10 @@
                     'Discount' => ($discounts[$ride->discount_type] ?? $ride->discount_type).((float) $ride->discount_amount_applied > 0 ? ' (−₱'.number_format($ride->discount_amount_applied, 2).')' : ''),
                     'Payment' => $payment ? (['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya', 'WALLET_CREDIT' => 'Wallet credit'][$payment->payment_method] ?? $payment->payment_method).' · '.ucfirst(strtolower($payment->status)) : '—',
                     'Baggage' => $ride->has_baggage ? 'Yes' : 'No',
-                    'Booking risk score' => $ride->origin_risk_score.' / 100',
-                    'Booked from' => collect([$ride->origin_barangay, $ride->origin_municipality])->filter()->join(', ') ?: '—',
+                    ...($isAdmin ? [
+                        'Booking risk score' => $ride->origin_risk_score.' / 100',
+                        'Booked from' => collect([$ride->origin_barangay, $ride->origin_municipality])->filter()->join(', ') ?: '—',
+                    ] : []),
                 ] as $k => $v)
                     <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
                 @endforeach
@@ -43,7 +45,8 @@
             <dl class="mt-4 grid grid-cols-2 gap-4">
                 <div><dt class="caption-4 text-slate-500">Passenger</dt>
                     <dd class="body-5 mt-1 text-brand-navy">
-                        @if ($ride->passenger)<a class="underline" href="{{ route('admin.passengers.show', $ride->passenger) }}">{{ $ride->passenger->full_name }}</a><span class="caption-5 block text-slate-500">{{ $ride->passenger->phone_number }}</span>
+                        @if ($ride->passenger && $isAdmin)<a class="underline" href="{{ route('admin.passengers.show', $ride->passenger) }}">{{ $ride->passenger->full_name }}</a><span class="caption-5 block text-slate-500">{{ $ride->passenger->phone_number }}</span>
+                        @elseif ($ride->passenger){{ $ride->passenger->full_name }}
                         @else Deleted passenger @endif
                     </dd></div>
                 <div><dt class="caption-4 text-slate-500">Driver</dt>
@@ -59,7 +62,7 @@
                 @if ($others->isNotEmpty())
                     <div class="col-span-2"><dt class="caption-4 text-slate-500">Shared with</dt>
                         <dd class="body-5 mt-1 text-brand-navy">
-                            @foreach ($others as $o)<a class="underline" href="{{ route('admin.rides.show', $o) }}">{{ $o->passenger?->full_name ?? 'Passenger' }}</a>@if (! $loop->last), @endif @endforeach
+                            @foreach ($others as $o)<a class="underline" href="{{ route($routes.'.show', $o) }}">{{ $o->passenger?->full_name ?? 'Passenger' }}</a>@if (! $loop->last), @endif @endforeach
                         </dd></div>
                 @endif
             </dl>
@@ -117,7 +120,7 @@
         </section>
 
         <section class="card overflow-hidden">
-            <div class="p-6"><h2 class="heading-6 text-brand-navy">SOS alerts and support requests</h2></div>
+            <div class="p-6"><h2 class="heading-6 text-brand-navy">{{ $isAdmin ? 'SOS alerts and support requests' : 'SOS alerts' }}</h2></div>
             <ul class="divide-y divide-slate-100">
                 @forelse ($sos as $s)
                     <li class="flex items-center gap-3 px-6 py-3">

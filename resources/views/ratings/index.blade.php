@@ -101,7 +101,7 @@
                                 · {{ $r->created_at->format('M j, Y g:i A') }}
                             </p>
                         </div>
-                        @if ($isAdmin && $r->booking)<a href="{{ route('admin.rides.show', $r->booking) }}" class="btn-ghost">Open ride</a>@endif
+                        @if ($r->booking)<a href="{{ route($isAdmin ? 'admin.rides.show' : 'toda.rides.show', $r->booking) }}" class="btn-ghost">Open ride</a>@endif
                     </li>
                 @endforeach
             </ul>

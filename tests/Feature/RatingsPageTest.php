@@ -104,7 +104,7 @@ class RatingsPageTest extends TestCase
         $this->actingAs($president)->get('/toda/ratings?toda='.$other->toda_id)->assertOk()
             ->assertSee('Our Driver')->assertSee('Late pickup.')
             ->assertDontSee('Their Driver')->assertDontSee('Rude to me.')
-            ->assertDontSee('Pax ')->assertDontSee('Open ride');
+            ->assertDontSee('Pax ');
     }
 
     public function test_access(): void

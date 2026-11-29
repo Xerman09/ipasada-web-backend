@@ -6,12 +6,13 @@
 @endphp
 @section('title', 'Rides log')
 @section('heading', 'Rides log')
-@section('breadcrumb', 'People')
+@section('breadcrumb', $isAdmin ? 'People' : 'My TODA')
 
 @section('content')
-    <form method="GET" action="{{ route('admin.rides.index') }}" class="card mb-6 grid gap-4 p-6 md:grid-cols-3 xl:grid-cols-6" role="search">
+    <form method="GET" action="{{ route($routes.'.index') }}" class="card mb-6 grid gap-4 p-6 md:grid-cols-3 xl:grid-cols-6" role="search">
         <div><label for="from" class="label">From</label><input id="from" name="from" type="date" value="{{ $filters['from'] }}" class="input"></div>
         <div><label for="to" class="label">To</label><input id="to" name="to" type="date" value="{{ $filters['to'] }}" class="input"></div>
+        @if ($isAdmin)
         <div>
             <label for="toda" class="label">TODA</label>
             <select id="toda" name="toda" class="input">
@@ -19,6 +20,7 @@
                 @foreach ($todas as $t)<option value="{{ $t->id }}" @selected($filters['toda'] === $t->id)>{{ $t->code }} · {{ $t->name }}</option>@endforeach
             </select>
         </div>
+        @endif
         <div>
             <label for="status" class="label">Status</label>
             <select id="status" name="status" class="input">
@@ -36,7 +38,7 @@
         <div><label for="q" class="label">Search</label><input id="q" name="q" value="{{ $filters['q'] }}" class="input" placeholder="Passenger, driver, plate, place" autocomplete="off"></div>
         <div class="flex gap-2 md:col-span-3 xl:col-span-6">
             <button class="btn-primary"><i class="ph ph-funnel" aria-hidden="true"></i> Show rides</button>
-            <a href="{{ route('admin.rides.index') }}" class="btn-ghost">Reset</a>
+            <a href="{{ route($routes.'.index') }}" class="btn-ghost">Reset</a>
         </div>
     </form>
 
@@ -72,13 +74,13 @@
                             <tr class="hover:bg-slate-50">
                                 <td class="table-cell caption-5 text-slate-500">{{ $r->created_at->format('M j, Y') }}<span class="block">{{ $r->created_at->format('g:i A') }}</span></td>
                                 <td class="table-cell"><x-status-badge :status="$r->trip_type" /></td>
-                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $r->passenger?->full_name ?? 'Deleted passenger' }}</span><span class="caption-5 block text-slate-500">{{ $r->passenger?->phone_number }}</span></td>
+                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $r->passenger?->full_name ?? 'Deleted passenger' }}</span>@if ($isAdmin)<span class="caption-5 block text-slate-500">{{ $r->passenger?->phone_number }}</span>@endif</td>
                                 <td class="table-cell max-w-[220px] truncate">{{ $r->dropoff_address ?? 'Pinned drop-off' }}</td>
                                 <td class="table-cell">{{ $r->trip?->driver?->full_name ?? '—' }}<span class="caption-5 block text-slate-500">{{ $r->trip?->vehicle?->plate_number }}</span></td>
                                 <td class="table-cell">{{ $r->trip?->toda?->code ?? '—' }}</td>
                                 <td class="table-cell font-mono">₱{{ number_format($r->calculated_fare, 2) }}</td>
                                 <td class="table-cell"><x-status-badge :status="$r->status" /></td>
-                                <td class="table-cell text-right"><a href="{{ route('admin.rides.show', $r) }}" class="btn-ghost">Open</a></td>
+                                <td class="table-cell text-right"><a href="{{ route($routes.'.show', $r) }}" class="btn-ghost">Open</a></td>
                             </tr>
                         @endforeach
                     </tbody>

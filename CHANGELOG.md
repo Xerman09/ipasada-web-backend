@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Rides log for TODA presidents** (My TODA → Rides): the same rides log and ride pages admins have,
+  limited to rides their own TODA's drivers took. Presidents don't see passenger mobile numbers,
+  booking risk scores, where a booking was made from, or support requests. Opening another TODA's
+  ride is refused (the TODA scope check now treats a booking as belonging to its trip's TODA), and
+  Driver ratings links to each rated ride.
 - **Earnings report in the portal**: admins get Money → Earnings (every TODA, with a per-TODA
   table and a TODA filter) and TODA presidents get Operations → Earnings (their own TODA only). For
   a date range (this month by default, up to a year) it shows completed rides, fares, discounts

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Booking;
 use App\Models\Toda;
 use App\Models\User;
 use Closure;
@@ -43,6 +44,11 @@ class EnsureTodaScope
     {
         if ($model instanceof Toda) {
             return $model->id === $todaId;
+        }
+
+        // A booking belongs to the TODA of the trip that carried it; one never assigned to a trip belongs to none.
+        if ($model instanceof Booking) {
+            return $model->trip?->toda_id === $todaId;
         }
 
         // users.toda_id only scopes presidents; a bound driver is checked in the controller.

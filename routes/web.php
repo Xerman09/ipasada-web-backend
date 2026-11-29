@@ -110,6 +110,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
+        Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
+        Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

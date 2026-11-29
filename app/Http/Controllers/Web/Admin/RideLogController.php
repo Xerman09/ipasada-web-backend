@@ -17,6 +17,8 @@ use Illuminate\View\View;
 /**
  * Rides log: every booking with its trip, for support and SOS follow-up. Filter by date, TODA,
  * status and ride type, or search a passenger, driver, plate or drop-off; open one for its timeline.
+ * Admins see every TODA. A TODA president sees only rides their TODA's drivers took, without
+ * passenger mobile numbers, risk scores or support requests.
  */
 class RideLogController extends Controller
 {
@@ -26,7 +28,8 @@ class RideLogController extends Controller
 
     public function index(Request $request): View
     {
-        $f = $this->filters($request);
+        $isAdmin = $request->user()->isAdmin();
+        $f = $this->filters($request, $isAdmin ? null : $request->user()->toda_id);
         $query = $this->query($f);
 
         $summary = (clone $query)->toBase()
@@ -38,12 +41,17 @@ class RideLogController extends Controller
                 ->latest('bookings.created_at')->paginate(30)->withQueryString(),
             'summary' => $summary,
             'filters' => $f,
-            'todas' => Toda::orderBy('name')->get(['id', 'name', 'code']),
+            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'isAdmin' => $isAdmin,
+            'routes' => $isAdmin ? 'admin.rides' : 'toda.rides',
         ]);
     }
 
-    public function show(Booking $ride, ActivityLoggerService $logger): View
+    public function show(Request $request, Booking $ride, ActivityLoggerService $logger): View
     {
+        $isAdmin = $request->user()->isAdmin();
+        // EnsureTodaScope already refuses another TODA's ride; this keeps the rule if the route moves.
+        abort_unless($isAdmin || ($ride->trip?->toda_id && $ride->trip->toda_id === $request->user()->toda_id), 403, 'This ride belongs to another TODA.');
         $ride->load([
             'passenger:id,full_name,phone_number',
             'trip.driver:id,full_name,phone_number', 'trip.vehicle:id,plate_number,make_model', 'trip.toda:id,name,code', 'trip.terminal:id,name',
@@ -65,13 +73,15 @@ class RideLogController extends Controller
             'ride' => $ride,
             'timeline' => $timeline,
             'sos' => $ride->trip_id ? SosIncident::where('trip_id', $ride->trip_id)->with('reporter:id,full_name')->latest()->get() : collect(),
-            'tickets' => SupportTicket::where('booking_id', $ride->id)->latest()->get(),
+            'tickets' => $isAdmin ? SupportTicket::where('booking_id', $ride->id)->latest()->get() : collect(),
             'topics' => SupportTicketController::CATEGORY_LABELS,
+            'isAdmin' => $isAdmin,
+            'routes' => $isAdmin ? 'admin.rides' : 'toda.rides',
         ]);
     }
 
     /** @return array{from: string, to: string, toda: ?string, status: ?string, type: ?string, q: string} */
-    private function filters(Request $request): array
+    private function filters(Request $request, ?string $presidentToda = null): array
     {
         $date = function (?string $value, CarbonImmutable $default): CarbonImmutable {
             try {
@@ -89,7 +99,8 @@ class RideLogController extends Controller
         return [
             'from' => $from->format('Y-m-d'),
             'to' => $to->format('Y-m-d'),
-            'toda' => Toda::whereKey((string) $request->query('toda'))->value('id'),
+            // A president is always held to their own TODA, whatever the URL says.
+            'toda' => $presidentToda ?? Toda::whereKey((string) $request->query('toda'))->value('id'),
             'status' => in_array($request->query('status'), self::STATUSES, true) ? $request->query('status') : null,
             'type' => in_array($request->query('type'), self::TYPES, true) ? $request->query('type') : null,
             'q' => trim((string) $request->query('q')),

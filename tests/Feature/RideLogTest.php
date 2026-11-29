@@ -9,6 +9,7 @@ use App\Models\DriverProfile;
 use App\Models\RatingFeedback;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
+use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -16,7 +17,9 @@ use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use MatanYadaev\EloquentSpatial\Objects\LineString;
 use MatanYadaev\EloquentSpatial\Objects\Point;
+use MatanYadaev\EloquentSpatial\Objects\Polygon;
 use Tests\TestCase;
 
 /** Portal → People → Rides log. */
@@ -102,5 +105,30 @@ class RideLogTest extends TestCase
     {
         $this->get('/admin/rides')->assertRedirect('/login');
         $this->actingAs(User::factory()->role(UserRole::TODA_PRESIDENT)->create())->get('/admin/rides')->assertForbidden();
+    }
+
+    public function test_a_president_sees_only_their_todas_rides_without_passenger_numbers(): void
+    {
+        $ana = $this->user(UserRole::PASSENGER, 'Ana Reyes');
+        $mine = $this->ride($ana, 'COMPLETED', 'Public Market');
+        $unassigned = $this->ride($ana, 'CANCELLED', 'Nowhere Plaza', withTrip: false);
+
+        // Another TODA's ride.
+        $p = fn ($lat, $lng) => new Point($lat, $lng, 4326);
+        $otherToda = Toda::create(['name' => 'Other TODA', 'code' => 'OTHER-01', 'lgu_municipality' => 'Elsewhere',
+            'boundary_polygon' => new Polygon([new LineString([$p(14.1, 121.1), $p(14.1, 121.2), $p(14.2, 121.2), $p(14.1, 121.1)], 4326)], 4326)]);
+        $theirs = $this->ride($ana, 'COMPLETED', 'Their Market');
+        $theirs->trip->update(['toda_id' => $otherToda->id]);
+
+        $president = User::create(['full_name' => 'Pres', 'phone_number' => '+639180000099', 'password' => 'unused-password', 'role' => UserRole::TODA_PRESIDENT, 'toda_id' => $this->terminal->toda_id]);
+        $this->actingAs($president);
+
+        $this->get('/toda/rides?toda='.$otherToda->id)->assertOk()
+            ->assertSee('Public Market')->assertDontSee('Their Market')->assertDontSee('Nowhere Plaza')
+            ->assertDontSee($ana->phone_number);
+        $this->get("/toda/rides/{$mine->id}")->assertOk()->assertSee('Ramon Dizon')->assertSee('Ana Reyes')
+            ->assertDontSee($ana->phone_number)->assertDontSee('Booking risk score')->assertDontSee('4821');
+        $this->get("/toda/rides/{$theirs->id}")->assertForbidden();
+        $this->get("/toda/rides/{$unassigned->id}")->assertForbidden();
     }
 }

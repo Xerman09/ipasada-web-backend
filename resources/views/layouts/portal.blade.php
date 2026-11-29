@@ -38,6 +38,7 @@
                 ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
+                ['Rides', 'toda.rides.index', 'toda.rides.*', 'ph-path'],
                 ['Driver ratings', 'toda.ratings.index', 'toda.ratings.*', 'ph-star'],
             ]],
             ['Operations', [
