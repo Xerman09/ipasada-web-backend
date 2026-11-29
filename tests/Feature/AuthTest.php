@@ -147,6 +147,7 @@ class AuthTest extends TestCase
         $this->assertDatabaseHas('user_consents', [
             'user_id' => $user->id, 'consent_type' => 'PRIVACY_POLICY', 'ip_address' => '127.0.0.1', 'user_agent' => 'iTrike/1.0 test',
         ]);
+        $this->assertDatabaseHas('user_consents', ['user_id' => $user->id, 'consent_type' => 'TERMS_OF_SERVICE', 'policy_version' => '1.0']);
 
         $this->withToken($res->json('token'))->getJson('/api/v1/auth/me')
             ->assertOk()->assertJsonPath('phone_number', self::PHONES[0])->assertJsonPath('passenger_profile.kyc_tier', 'TIER_1_BASIC')
@@ -267,7 +268,7 @@ class AuthTest extends TestCase
         $profile = User::where('phone_number', self::PHONES[0])->first()->driverProfile;
         $this->assertSame('DRAFT', $profile->verification_status);
         $this->assertSame('N01-23-456789', $profile->license_number);
-        $this->assertDatabaseCount('user_consents', 1);
+        $this->assertDatabaseCount('user_consents', 2);
     }
 
     public function test_blacklisted_license_is_rejected(): void

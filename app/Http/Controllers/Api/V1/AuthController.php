@@ -36,6 +36,8 @@ class AuthController extends Controller
     /** 1.1: sign-up also collects birthday, sex, email, home address and an emergency contact. */
     public const PRIVACY_POLICY_VERSION = '1.1';
 
+    public const TERMS_OF_SERVICE_VERSION = '1.0';
+
     private const PHONE_RULE = ['required', 'string', 'regex:'.OtpService::PHONE_REGEX];
 
     private const PHONE_MESSAGE = ['phone_number.regex' => 'Use the +639XXXXXXXXX format, for example +639171234567.'];
@@ -337,17 +339,22 @@ class AuthController extends Controller
         return '+63 '.substr($phone, 3, 3).' ••• '.substr($phone, -4);
     }
 
-    /** RA 10173 (Data Privacy Act) consent record with IP and user agent. */
+    /**
+     * RA 10173 (Data Privacy Act) consent records with IP and user agent: one for the privacy
+     * notice and one for the Terms of Service, each with the version the user accepted.
+     */
     private function recordConsent(User $user, Request $request): void
     {
-        UserConsent::create([
-            'user_id' => $user->id,
-            'consent_type' => 'PRIVACY_POLICY',
-            'policy_version' => self::PRIVACY_POLICY_VERSION,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-            'consented_at' => now(),
-        ]);
+        foreach (['PRIVACY_POLICY' => self::PRIVACY_POLICY_VERSION, 'TERMS_OF_SERVICE' => self::TERMS_OF_SERVICE_VERSION] as $type => $version) {
+            UserConsent::create([
+                'user_id' => $user->id,
+                'consent_type' => $type,
+                'policy_version' => $version,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'consented_at' => now(),
+            ]);
+        }
     }
 
     private function tokenResponse(User $user, ?string $deviceName, int $status = 200): JsonResponse
