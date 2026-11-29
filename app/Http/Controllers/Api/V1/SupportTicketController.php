@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Help center → "Contact support" and "Report a problem with a ride" in the passenger app.
- * Staff answer in the portal (Admin\SupportTicketController).
+ * Help center → "Contact support" and "Report a problem with a ride" in the passenger and rider
+ * apps. Staff answer in the portal (Admin\SupportTicketController).
  */
 class SupportTicketController extends Controller
 {
@@ -34,7 +34,11 @@ class SupportTicketController extends Controller
         ], ['message.min' => 'Tell us a little more (at least 10 characters).']);
 
         if (filled($data['booking_id'] ?? null)) {
-            abort_unless(Booking::where('id', $data['booking_id'])->where('passenger_id', $user->id)->exists(), 422, 'That ride isn’t one of yours.');
+            // A passenger's own booking, or a booking on one of the driver's trips.
+            $mine = Booking::where('id', $data['booking_id'])
+                ->where(fn ($q) => $q->where('passenger_id', $user->id)->orWhereHas('trip', fn ($t) => $t->where('driver_id', $user->id)))
+                ->exists();
+            abort_unless($mine, 422, 'That ride isn’t one of yours.');
         }
         abort_if(
             SupportTicket::where('user_id', $user->id)->where('status', '!=', 'RESOLVED')->count() >= SupportTicket::MAX_OPEN,

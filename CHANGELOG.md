@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Driver ratings, earnings and support**: new `GET /driver/ratings` (average, 5-to-1 star
+  breakdown and the latest 30 comments; passengers stay anonymous) and `GET /driver/earnings?days=7|30`
+  (per Philippine day: passengers dropped off, fares, commission and what the driver kept). Both work
+  for suspended drivers too. Support requests (`/me/support-tickets`) are now open to drivers, who can
+  attach one of their own trips; the portal's Support inbox shows whether a request came from a
+  passenger or a driver and links to the right account page.
 - **Fixed a test that failed now and then**: the TODA application tests picked "the newest
   application", but two made in the same second tie, so the daily-cap test sometimes checked the
   wrong one. They now look it up by the mobile number just sent. The full suite passes again.

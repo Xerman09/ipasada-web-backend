@@ -13,15 +13,17 @@
     </section>
 
     <section class="card mt-6 p-6">
-        <h2 class="heading-6 text-brand-navy">Passenger</h2>
+        <h2 class="heading-6 text-brand-navy">{{ $ticket->user?->hasRole('DRIVER') ? 'Driver' : 'Passenger' }}</h2>
         <dl class="mt-4 grid grid-cols-2 gap-4">
             @foreach ([
-                'Name' => $ticket->user?->full_name ?? 'Deleted passenger',
+                'Name' => $ticket->user?->full_name ?? 'Deleted account',
                 'Mobile' => $ticket->user?->phone_number ?? '—',
                 'Ride' => $ticket->booking
                     ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.rides.show', $ticket->booking)).'">'.e($ticket->booking->created_at->format('M j, Y g:i A').' · '.($ticket->booking->dropoff_address ?? 'pinned drop-off')).'</a>')
                     : 'Not about a specific ride',
-                'Passenger page' => $ticket->user ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.passengers.show', $ticket->user)).'">Open</a>') : '—',
+                'Account page' => $ticket->user?->hasRole('PASSENGER')
+                    ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.passengers.show', $ticket->user)).'">Open</a>')
+                    : ($ticket->user?->driverProfile ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.drivers.show', $ticket->user->driverProfile)).'">Open</a>') : '—'),
                 'Ride status' => $ticket->booking?->status ? ucfirst(strtolower(str_replace('_', ' ', $ticket->booking->status))) : '—',
             ] as $k => $v)
                 <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
@@ -43,7 +45,7 @@
         @csrf
         <h2 class="heading-6 text-brand-navy">{{ $ticket->reply ? 'Send a new reply' : 'Reply' }}</h2>
         <div>
-            <label for="reply" class="label">Message to the passenger</label>
+            <label for="reply" class="label">Your reply</label>
             <textarea id="reply" name="reply" rows="6" required minlength="5" class="input" placeholder="Salamat sa pag-report. …">{{ old('reply') }}</textarea>
             @error('reply')<p class="field-error">{{ $message }}</p>@enderror
         </div>
@@ -55,6 +57,6 @@
             </select>
         </div>
         <button class="btn-primary w-full"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Send reply</button>
-        <p class="caption-5 text-slate-500">The passenger sees this under Help center → My requests and gets a notification.</p>
+        <p class="caption-5 text-slate-500">They see this under Help center → My requests and get a notification.</p>
     </form>
 @endsection

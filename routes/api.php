@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
+use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
@@ -88,9 +89,17 @@ Route::prefix('v1')->group(function () {
         Route::get('/consents', [PassengerAccountController::class, 'consents']);
         Route::get('/discount', [DiscountApplicationController::class, 'show']);
         Route::post('/discount', [DiscountApplicationController::class, 'store'])->middleware('throttle:5,60');
+        Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
+    });
+    // Help center in both apps: requests to iPasada support, answered in the portal.
+    Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
         Route::get('/support-tickets', [SupportTicketController::class, 'index']);
         Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,60');
-        Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
+    });
+    // The rider app's Account tab; not behind driver.approved, so a suspended driver still sees them.
+    Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
+        Route::get('/ratings', [DriverInsightsController::class, 'ratings']);
+        Route::get('/earnings', [DriverInsightsController::class, 'earnings']);
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
     Route::prefix('passenger/places')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {

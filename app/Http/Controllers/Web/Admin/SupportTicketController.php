@@ -28,7 +28,7 @@ class SupportTicketController extends Controller
         $status = in_array($request->query('status'), SupportTicket::STATUSES, true) ? $request->query('status') : null;
 
         return view('admin.support.index', [
-            'tickets' => SupportTicket::with('user:id,full_name,phone_number')
+            'tickets' => SupportTicket::with('user:id,full_name,phone_number,role')
                 ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->where('status', '!=', 'RESOLVED'))
                 ->orderByRaw("FIELD(category, 'SAFETY') DESC")->oldest()
                 ->paginate(25)->withQueryString(),
@@ -40,7 +40,7 @@ class SupportTicketController extends Controller
     public function show(SupportTicket $ticket): View
     {
         return view('admin.support.show', [
-            'ticket' => $ticket->load(['user:id,full_name,phone_number', 'booking', 'repliedBy:id,full_name']),
+            'ticket' => $ticket->load(['user:id,full_name,phone_number,role', 'user.driverProfile:id,user_id', 'booking', 'repliedBy:id,full_name']),
             'labels' => self::CATEGORY_LABELS,
         ]);
     }
