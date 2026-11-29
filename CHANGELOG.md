@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Fixed a test that failed now and then**: the TODA application tests picked "the newest
+  application", but two made in the same second tie, so the daily-cap test sometimes checked the
+  wrong one. They now look it up by the mobile number just sent. The full suite passes again.
 - **Rides log for TODA presidents** (My TODA → Rides): the same rides log and ride pages admins have,
   limited to rides their own TODA's drivers took. Presidents don't see passenger mobile numbers,
   booking risk scores, where a booking was made from, or support requests. Opening another TODA's

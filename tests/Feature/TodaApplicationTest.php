@@ -61,9 +61,12 @@ class TodaApplicationTest extends TestCase
 
     private function apply(array $overrides = []): TodaApplication
     {
-        $this->post('/toda-application', $this->payload($overrides))->assertRedirect('/toda-application/submitted');
+        $payload = $this->payload($overrides);
+        $this->post('/toda-application', $payload)->assertRedirect('/toda-application/submitted');
 
-        return TodaApplication::latest()->firstOrFail();
+        // By the number just sent: two applications made in the same second tie on created_at,
+        // so "the latest" could be the wrong one.
+        return TodaApplication::where('phone_number', $payload['phone_number'])->latest()->firstOrFail();
     }
 
     private function admin(): User
