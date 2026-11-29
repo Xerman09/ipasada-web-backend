@@ -15,6 +15,7 @@
             ]],
             ['People', [
                 ['Passengers', 'admin.passengers.index', 'admin.passengers.*', 'ph-users'],
+                ['Rides log', 'admin.rides.index', 'admin.rides.*', 'ph-path'],
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],

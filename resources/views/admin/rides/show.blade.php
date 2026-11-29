@@ -1,0 +1,144 @@
+@extends('layouts.portal')
+
+@php
+    $trip = $ride->trip;
+    $discounts = ['NONE' => 'None', 'SENIOR' => 'Senior citizen', 'PWD' => 'PWD', 'STUDENT' => 'Student'];
+    $map = fn ($point) => 'https://www.google.com/maps?q='.$point->latitude.','.$point->longitude;
+    $payment = $ride->payments->sortByDesc('created_at')->first();
+    $others = $trip ? $trip->bookings->where('id', '!=', $ride->id) : collect();
+@endphp
+@section('title', 'Ride')
+@section('heading', ($ride->dropoff_address ?? 'Pinned drop-off'))
+@section('breadcrumb')<a href="{{ route('admin.rides.index') }}" class="hover:underline">Rides log</a>@endsection
+@section('actions')
+    <x-status-badge :status="$ride->trip_type" class="px-3 py-1" />
+    <x-status-badge :status="$ride->status" class="px-3 py-1" />
+@endsection
+
+@section('content')
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card p-6">
+            <h2 class="heading-6 text-brand-navy">Route and fare</h2>
+            <dl class="mt-4 grid grid-cols-2 gap-4">
+                <div class="col-span-2"><dt class="caption-4 text-slate-500">Pickup</dt>
+                    <dd class="body-5 mt-1 text-brand-navy">{{ $ride->pickup_address ?? 'Pinned pickup' }} · <a class="underline" href="{{ $map($ride->pickup_location) }}" target="_blank" rel="noopener">map</a>
+                        @if ($ride->pickup_note)<span class="caption-5 block text-slate-500">Note for driver: “{{ $ride->pickup_note }}”</span>@endif</dd></div>
+                <div class="col-span-2"><dt class="caption-4 text-slate-500">Drop-off</dt>
+                    <dd class="body-5 mt-1 text-brand-navy">{{ $ride->dropoff_address ?? 'Pinned drop-off' }} · <a class="underline" href="{{ $map($ride->dropoff_location) }}" target="_blank" rel="noopener">map</a></dd></div>
+                @foreach ([
+                    'Fare' => '₱'.number_format($ride->calculated_fare, 2),
+                    'Discount' => ($discounts[$ride->discount_type] ?? $ride->discount_type).((float) $ride->discount_amount_applied > 0 ? ' (−₱'.number_format($ride->discount_amount_applied, 2).')' : ''),
+                    'Payment' => $payment ? (['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya', 'WALLET_CREDIT' => 'Wallet credit'][$payment->payment_method] ?? $payment->payment_method).' · '.ucfirst(strtolower($payment->status)) : '—',
+                    'Baggage' => $ride->has_baggage ? 'Yes' : 'No',
+                    'Booking risk score' => $ride->origin_risk_score.' / 100',
+                    'Booked from' => collect([$ride->origin_barangay, $ride->origin_municipality])->filter()->join(', ') ?: '—',
+                ] as $k => $v)
+                    <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
+                @endforeach
+            </dl>
+        </section>
+
+        <section class="card p-6">
+            <h2 class="heading-6 text-brand-navy">People</h2>
+            <dl class="mt-4 grid grid-cols-2 gap-4">
+                <div><dt class="caption-4 text-slate-500">Passenger</dt>
+                    <dd class="body-5 mt-1 text-brand-navy">
+                        @if ($ride->passenger)<a class="underline" href="{{ route('admin.passengers.show', $ride->passenger) }}">{{ $ride->passenger->full_name }}</a><span class="caption-5 block text-slate-500">{{ $ride->passenger->phone_number }}</span>
+                        @else Deleted passenger @endif
+                    </dd></div>
+                <div><dt class="caption-4 text-slate-500">Driver</dt>
+                    <dd class="body-5 mt-1 text-brand-navy">{{ $trip?->driver?->full_name ?? 'Not assigned' }}<span class="caption-5 block text-slate-500">{{ $trip?->driver?->phone_number }}</span></dd></div>
+                @foreach ([
+                    'Tricycle' => $trip?->vehicle ? $trip->vehicle->plate_number.($trip->vehicle->make_model ? ' · '.$trip->vehicle->make_model : '') : '—',
+                    'TODA' => $trip?->toda ? $trip->toda->code.' · '.$trip->toda->name : '—',
+                    'Terminal' => $trip?->terminal?->name ?? '—',
+                    'Commission' => $trip?->commissionRecord ? '₱'.number_format($trip->commissionRecord->commission_amount, 2).' of ₱'.number_format($trip->commissionRecord->gross_fare, 2) : '—',
+                ] as $k => $v)
+                    <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
+                @endforeach
+                @if ($others->isNotEmpty())
+                    <div class="col-span-2"><dt class="caption-4 text-slate-500">Shared with</dt>
+                        <dd class="body-5 mt-1 text-brand-navy">
+                            @foreach ($others as $o)<a class="underline" href="{{ route('admin.rides.show', $o) }}">{{ $o->passenger?->full_name ?? 'Passenger' }}</a>@if (! $loop->last), @endif @endforeach
+                        </dd></div>
+                @endif
+            </dl>
+        </section>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="card p-6">
+            <h2 class="heading-6 text-brand-navy">Timeline</h2>
+            <ol class="mt-4 space-y-3">
+                @foreach ($timeline as [$label, $at])
+                    <li class="flex items-start gap-3">
+                        <span class="mt-1.5 size-2.5 shrink-0 rounded-full bg-brand-amber" aria-hidden="true"></span>
+                        <div><p class="body-5 text-brand-navy">{{ $label }}</p><p class="caption-5 text-slate-500">{{ $at->format('M j, Y g:i:s A') }}</p></div>
+                    </li>
+                @endforeach
+                @if (in_array($ride->status, ['CANCELLED', 'NO_SHOW'], true))
+                    <li class="flex items-start gap-3">
+                        <span class="mt-1.5 size-2.5 shrink-0 rounded-full bg-brand-crimson" aria-hidden="true"></span>
+                        <div><p class="body-5 text-brand-navy">{{ $ride->status === 'NO_SHOW' ? 'Marked as a missed pickup' : 'Cancelled' }}</p><p class="caption-5 text-slate-500">Last update {{ $ride->updated_at->format('M j, Y g:i:s A') }}</p></div>
+                    </li>
+                @endif
+            </ol>
+        </section>
+
+        <section class="card overflow-hidden">
+            <div class="p-6">
+                <h2 class="heading-6 text-brand-navy">Driver offers</h2>
+                <p class="caption-5 text-slate-500">Each driver this ride was offered to, in order.</p>
+            </div>
+            @if ($ride->dispatchLogs->isEmpty())
+                <p class="body-6 px-6 pb-6 text-slate-500">No offers were sent.</p>
+            @else
+                <ul class="divide-y divide-slate-100">
+                    @foreach ($ride->dispatchLogs->sortBy('offered_at') as $log)
+                        <li class="flex items-center gap-3 px-6 py-3">
+                            <p class="body-5 flex-1 text-brand-navy">{{ $log->driver?->full_name ?? 'Driver' }}<span class="caption-5 block text-slate-500">Offered {{ $log->offered_at?->format('g:i:s A') }}{{ $log->responded_at ? ' · answered '.$log->responded_at->format('g:i:s A') : '' }}</span></p>
+                            <span class="caption-3 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{{ $log->outcome ? ucfirst(strtolower(str_replace('_', ' ', $log->outcome))) : 'No answer yet' }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="card p-6">
+            <h2 class="heading-6 text-brand-navy">Rating</h2>
+            @if ($ride->rating)
+                <p class="heading-6 mt-3 text-brand-navy">{{ str_repeat('★', $ride->rating->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $ride->rating->rating) }}</span></p>
+                @if ($ride->rating->feedback_text)<p class="body-5 mt-2 whitespace-pre-line text-brand-navy">“{{ $ride->rating->feedback_text }}”</p>@endif
+            @else
+                <p class="body-6 mt-2 text-slate-500">Not rated.</p>
+            @endif
+        </section>
+
+        <section class="card overflow-hidden">
+            <div class="p-6"><h2 class="heading-6 text-brand-navy">SOS alerts and support requests</h2></div>
+            <ul class="divide-y divide-slate-100">
+                @forelse ($sos as $s)
+                    <li class="flex items-center gap-3 px-6 py-3">
+                        <i class="ph ph-siren text-xl text-brand-crimson" aria-hidden="true"></i>
+                        <p class="body-5 flex-1 text-brand-navy">SOS by {{ $s->reporter?->full_name ?? 'someone on the trip' }}<span class="caption-5 block text-slate-500">{{ $s->created_at->format('M j, Y g:i A') }}</span></p>
+                        <x-status-badge :status="$s->status" />
+                    </li>
+                @empty
+                    <li class="body-6 px-6 py-3 text-slate-500">No SOS alerts on this trip.</li>
+                @endforelse
+                @foreach ($tickets as $t)
+                    <li class="flex items-center gap-3 px-6 py-3">
+                        <i class="ph ph-chats-circle text-xl text-slate-500" aria-hidden="true"></i>
+                        <p class="body-5 flex-1 text-brand-navy">{{ $topics[$t->category] ?? $t->category }}<span class="caption-5 block text-slate-500">{{ Str::limit($t->message, 60) }}</span></p>
+                        <x-status-badge :status="$t->status" />
+                        <a href="{{ route('admin.support.show', $t) }}" class="btn-ghost">Open</a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    </div>
+
+    <p class="caption-5 mt-6 text-slate-500">Booking {{ $ride->id }}{{ $trip ? ' · trip '.$trip->id : '' }}. Opening this page is written to the audit trail. The boarding PIN is never shown here.</p>
+@endsection

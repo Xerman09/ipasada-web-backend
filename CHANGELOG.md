@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Rides log in the portal** (People → Rides log): every booking, filterable by date (last 7 days by
+  default), TODA, status and ride type, with a search for passenger name or number, driver, plate or
+  place. Totals at the top: rides, completed, missed pickups, cancelled and completed fares. Each
+  ride opens to its route (with map links and the pickup note), fare, discount, payment, passenger
+  and driver, tricycle, TODA, commission, who shared the ride, a timeline (booked, accepted,
+  arrived, boarded, dropped off, completed), driver offers, the rating and comment, and any SOS
+  alerts or support requests. The boarding PIN is never shown; opening a ride is written to the
+  audit trail. Passenger pages and support requests now link to their rides.
 - **Passengers page in the portal** (People → Passengers): admins can search passengers by name or
   mobile number (0917… or +63917… both work) and filter to suspended, unpaid penalty or verified.
   A passenger's page shows their account details, identity tier, discount, missed pickups, last 20

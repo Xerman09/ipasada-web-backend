@@ -66,8 +66,8 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($bookings as $b)
                             <tr>
-                                <td class="table-cell caption-5 text-slate-500">{{ $b->created_at->format('M j, Y g:i A') }}</td>
-                                <td class="table-cell"><x-status-badge :status="$b->trip_type === 'IRIDE' ? 'IRIDE' : 'WERIDE'" /></td>
+                                <td class="table-cell caption-5"><a href="{{ route('admin.rides.show', $b) }}" class="text-brand-navy underline">{{ $b->created_at->format('M j, Y g:i A') }}</a></td>
+                                <td class="table-cell"><x-status-badge :status="$b->trip_type" /></td>
                                 <td class="table-cell max-w-xs">{{ $b->dropoff_address ?? 'Pinned drop-off' }}</td>
                                 <td class="table-cell">{{ $b->trip?->driver?->full_name ?? '—' }}@if ($b->trip?->vehicle)<span class="caption-5 block text-slate-500">{{ $b->trip->vehicle->plate_number }}{{ $b->trip->toda ? ' · '.$b->trip->toda->code : '' }}</span>@endif</td>
                                 <td class="table-cell font-mono">₱{{ number_format($b->calculated_fare, 2) }}</td>

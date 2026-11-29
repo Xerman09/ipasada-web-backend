@@ -18,7 +18,10 @@
             @foreach ([
                 'Name' => $ticket->user?->full_name ?? 'Deleted passenger',
                 'Mobile' => $ticket->user?->phone_number ?? '—',
-                'Ride' => $ticket->booking ? ($ticket->booking->created_at->format('M j, Y g:i A').' · '.($ticket->booking->dropoff_address ?? 'pinned drop-off')) : 'Not about a specific ride',
+                'Ride' => $ticket->booking
+                    ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.rides.show', $ticket->booking)).'">'.e($ticket->booking->created_at->format('M j, Y g:i A').' · '.($ticket->booking->dropoff_address ?? 'pinned drop-off')).'</a>')
+                    : 'Not about a specific ride',
+                'Passenger page' => $ticket->user ? new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(route('admin.passengers.show', $ticket->user)).'">Open</a>') : '—',
                 'Ride status' => $ticket->booking?->status ? ucfirst(strtolower(str_replace('_', ' ', $ticket->booking->status))) : '—',
             ] as $k => $v)
                 <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>

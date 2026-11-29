@@ -64,6 +64,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
+        Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
+        Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
+
         Route::get('passengers', [Admin\PassengerManagementController::class, 'index'])->name('passengers.index');
         Route::get('passengers/{passenger}', [Admin\PassengerManagementController::class, 'show'])->whereUuid('passenger')->name('passengers.show');
         Route::post('passengers/{passenger}/suspend', [Admin\PassengerManagementController::class, 'suspend'])->whereUuid('passenger')->name('passengers.suspend');
