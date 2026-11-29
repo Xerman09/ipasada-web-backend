@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\SosController;
+use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +85,8 @@ Route::prefix('v1')->group(function () {
         Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
         Route::patch('/preferences', [PassengerAccountController::class, 'updatePreferences'])->middleware('throttle:30,1');
         Route::get('/consents', [PassengerAccountController::class, 'consents']);
+        Route::get('/support-tickets', [SupportTicketController::class, 'index']);
+        Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,60');
         Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.

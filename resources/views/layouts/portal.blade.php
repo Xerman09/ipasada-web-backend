@@ -6,6 +6,7 @@
             ['Overview', [
                 ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['SOS command center', 'admin.sos.index', 'admin.sos.*', 'ph-siren'],
+                ['Support inbox', 'admin.support.index', 'admin.support.*', 'ph-chats-circle', \App\Models\SupportTicket::where('status', 'OPEN')->count()],
             ]],
             ['Network', [
                 ['TODAs', 'admin.todas.index', 'admin.todas.*', 'ph-users-three'],

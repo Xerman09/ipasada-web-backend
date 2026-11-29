@@ -9,6 +9,7 @@ use App\Models\PassengerProfile;
 use App\Models\PassengerSavedPlace;
 use App\Models\RatingFeedback;
 use App\Models\SosIncident;
+use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
@@ -96,15 +97,18 @@ class PassengerAccountController extends Controller
             // Ride updates (driver found, arriving, trip done) are always sent.
             'notify_ride_updates' => true,
             'notify_promos' => (bool) $user->notify_promos,
+            // Picked first on the fare screen; can still be changed per ride.
+            'default_payment_method' => $user->default_payment_method ?? 'CASH',
         ];
     }
 
-    /** PATCH /me/preferences {locale?, notify_promos?} */
+    /** PATCH /me/preferences {locale?, notify_promos?, default_payment_method?} */
     public function updatePreferences(Request $request): JsonResponse
     {
         $data = $request->validate([
             'locale' => ['sometimes', Rule::in(self::LOCALES)],
             'notify_promos' => ['sometimes', 'boolean'],
+            'default_payment_method' => ['sometimes', Rule::in(['CASH', 'GCASH', 'MAYA'])],
         ]);
         $user = $request->user();
         $user->update($data);
@@ -149,6 +153,7 @@ class PassengerAccountController extends Controller
             'identity_checks' => KycVerification::where('user_id', $user->id)->oldest()->get(['status', 'id_type', 'created_at']),
             'rides' => $bookings->map(fn (Booking $b) => PassengerBookingController::historyRow($b, $ratings->firstWhere('booking_id', $b->id)?->rating))->values(),
             'ratings_given' => $ratings->map(fn ($r) => ['booking_id' => $r->booking_id, 'rating' => $r->rating, 'feedback' => $r->feedback_text, 'created_at' => $r->created_at?->toIso8601String()])->values(),
+            'support_requests' => SupportTicket::where('user_id', $user->id)->oldest()->get()->map->toApi()->values(),
             'sos_alerts' => SosIncident::where('reported_by_user_id', $user->id)->oldest()->get(['trip_id', 'status', 'created_at', 'resolved_at']),
             'not_included' => 'ID photos, selfies and GPS tracks are not in this file. Ask iPasada support for them.',
         ]);

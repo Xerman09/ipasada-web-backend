@@ -39,6 +39,7 @@ class User extends Authenticatable
         'fcm_token',
         'locale',
         'notify_promos',
+        'default_payment_method',
         'is_active',
     ];
 

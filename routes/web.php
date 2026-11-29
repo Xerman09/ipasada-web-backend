@@ -64,6 +64,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
+        Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
+        Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
+        Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
+
         Route::get('sos', [Admin\LiveSosCommandCenterController::class, 'index'])->name('sos.index');
         Route::get('sos/feed', [Admin\LiveSosCommandCenterController::class, 'feed'])->name('sos.feed');
         Route::post('sos/{incident}/status', [Admin\LiveSosCommandCenterController::class, 'updateStatus'])->name('sos.status');

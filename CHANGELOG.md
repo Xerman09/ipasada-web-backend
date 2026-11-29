@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Support inbox and default payment method**: passengers can send support requests from the
+  app (`POST /me/support-tickets`: problem with a ride, lost item, fare, safety, account, other;
+  optionally about one of their own rides; at most 5 open at a time) and read replies
+  (`GET /me/support-tickets`). Admins answer in the new portal page **Support inbox** (safety
+  requests first, open count in the menu); a reply sends the passenger a push notification. Users
+  also have a `default_payment_method` (Cash, GCash or Maya) in `preferences`. Support requests are
+  included in the data export. Linking a GCash or Maya account still needs a payment gateway, so it
+  isn't built. Run `php artisan migrate`.
 - **App language and promo choice**: users now have a `locale` (`en` or `fil`) and `notify_promos`
   (off by default, as RA 10173 expects for marketing). `/auth/me` returns them under `preferences`,
   and `PATCH /me/preferences` changes them. Ride updates are always on. Nothing sends promos yet;

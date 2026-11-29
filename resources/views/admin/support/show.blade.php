@@ -1,0 +1,57 @@
+@extends('layouts.portal')
+
+@section('title', 'Support request')
+@section('heading', $labels[$ticket->category] ?? 'Support request')
+@section('breadcrumb')<a href="{{ route('admin.support.index') }}" class="hover:underline">Support inbox</a>@endsection
+@section('actions')<x-status-badge :status="$ticket->status" class="px-3 py-1" />@endsection
+
+@section('content')
+    <section class="card p-6">
+        <h2 class="heading-6 text-brand-navy">Message</h2>
+        <p class="caption-5 text-slate-500">Sent {{ $ticket->created_at->format('M j, Y g:i A') }}</p>
+        <p class="body-5 mt-4 whitespace-pre-line text-brand-navy">{{ $ticket->message }}</p>
+    </section>
+
+    <section class="card mt-6 p-6">
+        <h2 class="heading-6 text-brand-navy">Passenger</h2>
+        <dl class="mt-4 grid grid-cols-2 gap-4">
+            @foreach ([
+                'Name' => $ticket->user?->full_name ?? 'Deleted passenger',
+                'Mobile' => $ticket->user?->phone_number ?? '—',
+                'Ride' => $ticket->booking ? ($ticket->booking->created_at->format('M j, Y g:i A').' · '.($ticket->booking->dropoff_address ?? 'pinned drop-off')) : 'Not about a specific ride',
+                'Ride status' => $ticket->booking?->status ? ucfirst(strtolower(str_replace('_', ' ', $ticket->booking->status))) : '—',
+            ] as $k => $v)
+                <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
+            @endforeach
+        </dl>
+    </section>
+
+    @if ($ticket->reply)
+        <section class="card mt-6 p-6">
+            <h2 class="heading-6 text-brand-navy">Last reply</h2>
+            <p class="caption-5 text-slate-500">By {{ $ticket->repliedBy?->full_name ?? 'staff' }}, {{ $ticket->replied_at?->format('M j, Y g:i A') }}</p>
+            <p class="body-5 mt-4 whitespace-pre-line text-brand-navy">{{ $ticket->reply }}</p>
+        </section>
+    @endif
+@endsection
+
+@section('inspector')
+    <form method="POST" action="{{ route('admin.support.reply', $ticket) }}" class="card space-y-4 p-6">
+        @csrf
+        <h2 class="heading-6 text-brand-navy">{{ $ticket->reply ? 'Send a new reply' : 'Reply' }}</h2>
+        <div>
+            <label for="reply" class="label">Message to the passenger</label>
+            <textarea id="reply" name="reply" rows="6" required minlength="5" class="input" placeholder="Salamat sa pag-report. …">{{ old('reply') }}</textarea>
+            @error('reply')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="status" class="label">Then mark as</label>
+            <select id="status" name="status" class="input">
+                <option value="RESOLVED" @selected(old('status') === 'RESOLVED')>Resolved</option>
+                <option value="IN_PROGRESS" @selected(old('status') === 'IN_PROGRESS')>In progress (we're still on it)</option>
+            </select>
+        </div>
+        <button class="btn-primary w-full"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Send reply</button>
+        <p class="caption-5 text-slate-500">The passenger sees this under Help center → My requests and gets a notification.</p>
+    </form>
+@endsection
