@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Passengers can see and edit their own details**: `GET /auth/me` now also returns a passenger's
+  email, birthday, sex and home address, which were saved at sign-up but never sent back. New
+  `PATCH /me/profile` updates name, birthday, sex, email and address; once a passenger is identity
+  verified (Tier 2), name and birthday match the checked ID and are locked. Emergency contacts now
+  return and accept a `relationship` (Mother, friend…), which was stored but hidden.
 - **AI check of TODA application papers**: after a TODA applies, Claude (`claude-opus-5-5`, via the
   official `anthropic-ai/sdk`) looks over the accreditation, proof of presidency, ID and
   registration for signs of editing, the wrong kind of paper, unreadable scans, and details that

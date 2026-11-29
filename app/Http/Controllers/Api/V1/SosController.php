@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\UserEmergencyContact;
 use App\Services\OtpService;
 use App\Services\SosService;
+use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -62,14 +63,15 @@ class SosController extends Controller
     /** GET /me/emergency-contacts */
     public function contacts(Request $request): JsonResponse
     {
-        return response()->json(UserEmergencyContact::where('user_id', $request->user()->id)->oldest()->get(['id', 'contact_name', 'contact_phone']));
+        return response()->json(UserEmergencyContact::where('user_id', $request->user()->id)->oldest()->get(['id', 'contact_name', 'relationship', 'contact_phone']));
     }
 
-    /** POST /me/emergency-contacts {contact_name, contact_phone} (up to 3) */
+    /** POST /me/emergency-contacts {contact_name, relationship?, contact_phone} (up to 3) */
     public function addContact(Request $request): JsonResponse
     {
         $data = $request->validate([
             'contact_name' => ['required', 'string', 'max:100'],
+            'relationship' => ['nullable', 'string', 'max:50'],
             'contact_phone' => ['required', 'string', 'regex:'.OtpService::PHONE_REGEX],
         ], ['contact_phone.regex' => 'Use the +639XXXXXXXXX format, for example +639171234567.']);
 
@@ -77,9 +79,14 @@ class SosController extends Controller
         abort_if($data['contact_phone'] === $user->phone_number, 422, 'Add someone else\'s number, not your own.');
         abort_if(UserEmergencyContact::where('user_id', $user->id)->count() >= self::MAX_CONTACTS, 422, 'You can save up to '.self::MAX_CONTACTS.' emergency contacts.');
 
-        $contact = UserEmergencyContact::create(['user_id' => $user->id, ...$data]);
+        $contact = UserEmergencyContact::create([
+            'user_id' => $user->id,
+            'contact_name' => PersonName::clean($data['contact_name']),
+            'relationship' => PersonName::clean($data['relationship'] ?? null),
+            'contact_phone' => $data['contact_phone'],
+        ]);
 
-        return response()->json($contact->only(['id', 'contact_name', 'contact_phone']), 201);
+        return response()->json($contact->only(['id', 'contact_name', 'relationship', 'contact_phone']), 201);
     }
 
     /** DELETE /me/emergency-contacts/{contact} */

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\FareEstimateController;
 use App\Http\Controllers\Api\V1\KycController;
+use App\Http\Controllers\Api\V1\PassengerAccountController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
@@ -75,6 +76,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
+    });
+    // The passenger's own account (Account tab).
+    Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
     Route::prefix('passenger/places')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {

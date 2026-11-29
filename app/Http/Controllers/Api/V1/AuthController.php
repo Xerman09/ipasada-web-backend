@@ -243,7 +243,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
-        $payload = $this->userPayload($user);
+        $payload = self::userPayload($user);
 
         if ($user->hasRole(UserRole::DRIVER)) {
             $profile = $user->driverProfile;
@@ -265,10 +265,27 @@ class AuthController extends Controller
         }
 
         if ($user->hasRole(UserRole::PASSENGER)) {
-            $payload['passenger_profile'] = $user->passengerProfile?->only(['kyc_tier', 'discount_type', 'discount_id_verified', 'no_show_strike_count', 'is_suspended']);
+            $payload += self::passengerDetails($user);
         }
 
         return response()->json($payload);
+    }
+
+    /**
+     * The passenger's own sign-up details and profile, for the app's Account screens.
+     * Also returned by PATCH /me/profile.
+     */
+    public static function passengerDetails(User $user): array
+    {
+        return [
+            'email' => $user->email,
+            'birth_date' => $user->birth_date?->format('Y-m-d'),
+            'sex' => $user->sex,
+            'passenger_profile' => $user->passengerProfile?->only([
+                'kyc_tier', 'discount_type', 'discount_id_verified', 'no_show_strike_count', 'is_suspended',
+                'address_street', 'address_barangay', 'address_city',
+            ]),
+        ];
     }
 
     /** POST /auth/logout */
@@ -361,10 +378,10 @@ class AuthController extends Controller
     {
         $token = $user->createToken(Str::limit($deviceName ?: 'itrike-app', 100, ''))->plainTextToken;
 
-        return response()->json(['token' => $token, 'user' => $this->userPayload($user)], $status);
+        return response()->json(['token' => $token, 'user' => self::userPayload($user)], $status);
     }
 
-    private function userPayload(User $user): array
+    public static function userPayload(User $user): array
     {
         return [
             'id' => $user->id,
