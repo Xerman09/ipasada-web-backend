@@ -3,16 +3,27 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\KycVerification;
 use App\Models\PassengerProfile;
+use App\Models\PassengerSavedPlace;
+use App\Models\RatingFeedback;
+use App\Models\SosIncident;
+use App\Models\UserConsent;
+use App\Models\UserEmergencyContact;
+use App\Models\UserTrustedDevice;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The passenger's own account, from the app's Account tab.
+ * The passenger's own account, from the app's Account tab: details, consents, and the
+ * RA 10173 (Data Privacy Act) rights to a copy of their data and to erasure.
  */
 class PassengerAccountController extends Controller
 {
@@ -71,5 +82,109 @@ class PassengerAccountController extends Controller
             ...AuthController::userPayload($user),
             ...AuthController::passengerDetails($user),
         ]);
+    }
+
+    /** GET /me/consents: what the passenger agreed to, which version, and when (no IP or device). */
+    public function consents(Request $request): JsonResponse
+    {
+        return response()->json(
+            UserConsent::where('user_id', $request->user()->id)->latest('consented_at')
+                ->get(['consent_type', 'policy_version', 'consented_at'])
+                ->map(fn (UserConsent $c) => [
+                    'consent_type' => $c->consent_type,
+                    'policy_version' => $c->policy_version,
+                    'consented_at' => $c->consented_at?->toIso8601String(),
+                ]),
+        );
+    }
+
+    /**
+     * GET /me/data-export: a copy of the passenger's personal data as JSON (RA 10173 right of
+     * access). ID photos and selfies are not included; the export says how to ask for them.
+     */
+    public function export(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $bookings = Booking::where('passenger_id', $user->id)->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number'])->latest()->get();
+        $ratings = RatingFeedback::where('passenger_id', $user->id)->get(['booking_id', 'rating', 'feedback_text', 'created_at']);
+
+        return response()->json([
+            'exported_at' => now()->toIso8601String(),
+            'account' => [
+                ...AuthController::userPayload($user),
+                ...AuthController::passengerDetails($user),
+                'created_at' => $user->created_at?->toIso8601String(),
+            ],
+            'emergency_contacts' => UserEmergencyContact::where('user_id', $user->id)->oldest()->get(['contact_name', 'relationship', 'contact_phone', 'created_at']),
+            'saved_places' => PassengerSavedPlace::where('user_id', $user->id)->get()->map->toApi(),
+            'consents' => UserConsent::where('user_id', $user->id)->oldest('consented_at')->get(['consent_type', 'policy_version', 'consented_at', 'ip_address']),
+            'identity_checks' => KycVerification::where('user_id', $user->id)->oldest()->get(['status', 'id_type', 'created_at']),
+            'rides' => $bookings->map(fn (Booking $b) => PassengerBookingController::historyRow($b, $ratings->firstWhere('booking_id', $b->id)?->rating))->values(),
+            'ratings_given' => $ratings->map(fn ($r) => ['booking_id' => $r->booking_id, 'rating' => $r->rating, 'feedback' => $r->feedback_text, 'created_at' => $r->created_at?->toIso8601String()])->values(),
+            'sos_alerts' => SosIncident::where('reported_by_user_id', $user->id)->oldest()->get(['trip_id', 'status', 'created_at', 'resolved_at']),
+            'not_included' => 'ID photos, selfies and GPS tracks are not in this file. Ask iPasada support for them.',
+        ]);
+    }
+
+    /**
+     * DELETE /me {password}: erases the passenger's account (RA 10173 right to erasure).
+     *
+     * Signs out every device; removes saved places, trusted phones and emergency contacts;
+     * blanks the name, birthday, sex, email and address; frees the mobile number for a new
+     * sign-up; then soft-deletes the account. Rides, ratings, payments, SOS alerts and ID checks
+     * stay (linked to the blanked account) for safety reports and the law.
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string']]);
+        $user = $request->user();
+
+        if (! Hash::check($data['password'], (string) $user->password)) {
+            throw ValidationException::withMessages(['password' => 'That password is wrong.']);
+        }
+        $profile = $user->passengerProfile;
+        abort_if(
+            Booking::where('passenger_id', $user->id)->whereIn('status', ['PENDING', 'ACCEPTED', 'BOARDED'])->exists(),
+            409,
+            'Finish or cancel your current ride before deleting your account.',
+        );
+        abort_if(
+            $profile && ($profile->is_suspended || (float) $profile->unpaid_penalty_balance > 0),
+            409,
+            'Your account has an unpaid penalty or is suspended. Contact iPasada support to close it.',
+        );
+
+        DB::transaction(function () use ($user, $profile) {
+            $user->tokens()->delete();
+            PassengerSavedPlace::where('user_id', $user->id)->delete();
+            UserTrustedDevice::where('user_id', $user->id)->delete();
+            UserEmergencyContact::where('user_id', $user->id)->get()->each(function (UserEmergencyContact $c) {
+                $c->forceFill(['contact_name' => 'Deleted contact', 'relationship' => null, 'contact_phone' => 'DELETED'])->save();
+                $c->delete();
+            });
+            $profile?->forceFill(['address_street' => null, 'address_barangay' => null, 'address_city' => null])->save();
+            $profile?->delete();
+
+            // Quietly: the audit log would otherwise copy the old name, number and email into a new row.
+            // The delete() below still logs that the account was deleted, without personal data.
+            $user->forceFill([
+                'full_name' => 'Deleted passenger',
+                'first_name' => null,
+                'middle_name' => null,
+                'last_name' => null,
+                'birth_date' => null,
+                'sex' => null,
+                'email' => null,
+                // Unique, so a placeholder frees the real number for a new sign-up.
+                'phone_number' => 'DEL'.substr(str_replace('-', '', (string) Str::uuid()), 0, 17),
+                'password' => Hash::make(Str::random(64)),
+                'device_fingerprint' => null,
+                'fcm_token' => null,
+                'is_active' => false,
+            ])->saveQuietly();
+            $user->delete();
+        });
+
+        return response()->json(['message' => 'Your iPasada account is deleted.']);
     }
 }

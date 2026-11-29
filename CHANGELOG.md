@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Data privacy rights for passengers (RA 10173)**: `GET /me/consents` shows what the passenger
+  agreed to, which version and when (no IP address). `GET /me/data-export` gives a JSON copy of their
+  account, contacts, saved places, rides, ratings, consents, ID-check results and SOS alerts (not ID
+  photos or GPS tracks). `DELETE /me` with the password erases the account: signs out everywhere,
+  removes saved places, trusted phones and emergency contacts, blanks name, birthday, sex, email and
+  address, frees the mobile number for a new sign-up, and soft-deletes the account. Rides, payments,
+  SOS alerts and ID checks stay, without the person's details. Refused during an open ride or with an
+  unpaid penalty or suspension. The erase is saved without copying the old details into the audit log.
 - **Passenger ride history**: new `GET /passenger/bookings` lists the passenger's own rides, newest
   first, 20 a page: status, iRide/weRide, pickup and drop-off, fare, discount, their rating, and the
   driver's first name and plate. It never includes the boarding PIN or other passengers.

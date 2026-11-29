@@ -79,8 +79,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
     });
     // The passenger's own account (Account tab).
+    Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:5,1']);
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
+        Route::get('/consents', [PassengerAccountController::class, 'consents']);
+        Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
     Route::prefix('passenger/places')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {

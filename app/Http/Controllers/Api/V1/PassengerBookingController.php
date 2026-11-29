@@ -34,24 +34,30 @@ class PassengerBookingController extends Controller
         $ratings = RatingFeedback::whereIn('booking_id', $bookings->getCollection()->pluck('id'))->pluck('rating', 'booking_id');
 
         return response()->json([
-            'data' => $bookings->getCollection()->map(fn (Booking $b) => [
-                'id' => $b->id,
-                'status' => $b->status,
-                'trip_type' => $b->trip_type,
-                'pickup' => ['latitude' => $b->pickup_location->latitude, 'longitude' => $b->pickup_location->longitude, 'address' => $b->pickup_address],
-                'dropoff' => ['latitude' => $b->dropoff_location->latitude, 'longitude' => $b->dropoff_location->longitude, 'address' => $b->dropoff_address],
-                'fare' => (float) $b->calculated_fare,
-                'discount_amount_applied' => (float) $b->discount_amount_applied,
-                'rating' => $ratings[$b->id] ?? null,
-                'driver' => $b->trip ? [
-                    'first_name' => $b->trip->driver ? Str::before($b->trip->driver->full_name, ' ') : null,
-                    'plate_number' => $b->trip->vehicle?->plate_number,
-                ] : null,
-                'created_at' => $b->created_at?->toIso8601String(),
-                'dropped_off_at' => $b->dropped_off_at?->toIso8601String(),
-            ])->values(),
+            'data' => $bookings->getCollection()->map(fn (Booking $b) => self::historyRow($b, $ratings[$b->id] ?? null))->values(),
             'meta' => ['current_page' => $bookings->currentPage(), 'last_page' => $bookings->lastPage(), 'total' => $bookings->total()],
         ]);
+    }
+
+    /** One ride as the passenger's history and data export show it; never the boarding PIN. */
+    public static function historyRow(Booking $b, ?int $rating): array
+    {
+        return [
+            'id' => $b->id,
+            'status' => $b->status,
+            'trip_type' => $b->trip_type,
+            'pickup' => ['latitude' => $b->pickup_location->latitude, 'longitude' => $b->pickup_location->longitude, 'address' => $b->pickup_address],
+            'dropoff' => ['latitude' => $b->dropoff_location->latitude, 'longitude' => $b->dropoff_location->longitude, 'address' => $b->dropoff_address],
+            'fare' => (float) $b->calculated_fare,
+            'discount_amount_applied' => (float) $b->discount_amount_applied,
+            'rating' => $rating,
+            'driver' => $b->trip ? [
+                'first_name' => $b->trip->driver ? Str::before($b->trip->driver->full_name, ' ') : null,
+                'plate_number' => $b->trip->vehicle?->plate_number,
+            ] : null,
+            'created_at' => $b->created_at?->toIso8601String(),
+            'dropped_off_at' => $b->dropped_off_at?->toIso8601String(),
+        ];
     }
 
     /** POST /passenger/bookings; requires an Idempotency-Key header (one per booking attempt). */
