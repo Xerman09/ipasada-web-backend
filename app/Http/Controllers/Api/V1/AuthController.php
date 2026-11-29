@@ -283,7 +283,7 @@ class AuthController extends Controller
             'sex' => $user->sex,
             'preferences' => PassengerAccountController::preferences($user),
             'passenger_profile' => $user->passengerProfile?->only([
-                'kyc_tier', 'discount_type', 'discount_id_verified', 'no_show_strike_count', 'is_suspended',
+                'kyc_tier', 'discount_type', 'discount_id_verified', 'discount_expires_on', 'no_show_strike_count', 'is_suspended',
                 'address_street', 'address_barangay', 'address_city',
             ]),
         ];

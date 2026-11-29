@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Senior, PWD and student fare discounts can now be checked**: the 20% discount only applied
+  once a passenger's ID was marked checked, but there was no way to send or check an ID. Passengers
+  now send a photo of their ID with `POST /me/discount` (stored encrypted in the private vault; only
+  the last 4 characters of the ID number are kept; a senior must be 60 or older; a student ID needs
+  a valid-until date) and see the result with `GET /me/discount`. Admins check them on the new
+  portal page **Fare discount checks** (Compliance, with a waiting count): the ID photo opens through
+  a 5-minute link written to the audit trail; Approve turns the discount on from the next booking,
+  Reject sends the reason to the app; either sends a push notification. A discount now stops when
+  the ID's valid-until date passes (`passenger_profiles.discount_expires_on`). Run `php artisan migrate`.
 - **Rides log in the portal** (People → Rides log): every booking, filterable by date (last 7 days by
   default), TODA, status and ride type, with a search for passenger name or number, driver, plate or
   place. Totals at the top: rides, completed, missed pickups, cancelled and completed fares. Each

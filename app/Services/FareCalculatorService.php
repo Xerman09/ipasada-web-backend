@@ -158,12 +158,13 @@ class FareCalculatorService
         return $clock >= self::NIGHT_STARTS || $clock < self::NIGHT_ENDS;
     }
 
-    /** SENIOR, PWD or STUDENT when the passenger's discount ID is verified, otherwise NONE. */
+    /** SENIOR, PWD or STUDENT when the passenger's discount ID is verified and not expired, otherwise NONE. */
     private function discountTypeFor(?User $passenger): string
     {
         $profile = $passenger?->passengerProfile;
 
         return $profile && $profile->discount_id_verified && in_array($profile->discount_type, ['SENIOR', 'PWD', 'STUDENT'], true)
+            && (! $profile->discount_expires_on || $profile->discount_expires_on->copy()->endOfDay()->isFuture())
             ? $profile->discount_type
             : 'NONE';
     }

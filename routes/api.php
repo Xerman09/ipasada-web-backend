@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
+use App\Http\Controllers\Api\V1\DiscountApplicationController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
@@ -85,6 +86,8 @@ Route::prefix('v1')->group(function () {
         Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
         Route::patch('/preferences', [PassengerAccountController::class, 'updatePreferences'])->middleware('throttle:30,1');
         Route::get('/consents', [PassengerAccountController::class, 'consents']);
+        Route::get('/discount', [DiscountApplicationController::class, 'show']);
+        Route::post('/discount', [DiscountApplicationController::class, 'store'])->middleware('throttle:5,60');
         Route::get('/support-tickets', [SupportTicketController::class, 'index']);
         Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,60');
         Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');

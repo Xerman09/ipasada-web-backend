@@ -17,6 +17,7 @@ class PassengerProfile extends Model
     {
         return [
             'discount_id_verified' => 'boolean',
+            'discount_expires_on' => 'date:Y-m-d',
             'unpaid_penalty_balance' => 'decimal:2',
             'no_show_strike_count' => 'integer',
             'is_suspended' => 'boolean',

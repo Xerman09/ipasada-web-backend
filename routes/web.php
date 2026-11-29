@@ -61,6 +61,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::resource('users', Admin\UserManagementController::class)->only(['index', 'create', 'store', 'edit', 'update']);
 
+        Route::get('discounts', [Admin\DiscountReviewController::class, 'index'])->name('discounts.index');
+        Route::get('discounts/{application}', [Admin\DiscountReviewController::class, 'show'])->whereUuid('application')->name('discounts.show');
+        Route::get('discounts/{application}/image', [Admin\DiscountReviewController::class, 'image'])->whereUuid('application')->name('discounts.image');
+        Route::post('discounts/{application}/approve', [Admin\DiscountReviewController::class, 'approve'])->whereUuid('application')->name('discounts.approve');
+        Route::post('discounts/{application}/reject', [Admin\DiscountReviewController::class, 'reject'])->whereUuid('application')->name('discounts.reject');
+
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 

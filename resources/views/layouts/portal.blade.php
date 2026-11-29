@@ -19,6 +19,7 @@
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
+                ['Fare discount checks', 'admin.discounts.index', 'admin.discounts.*', 'ph-percent', \App\Models\DiscountApplication::where('status', 'PENDING')->count()],
                 ['Identity blacklist', 'admin.blacklist.index', 'admin.blacklist.*', 'ph-prohibit'],
                 ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],
             ]],
