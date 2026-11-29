@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-11-29
 
+- **Ratings and feedback in the portal**: admins get People → Ratings and feedback, and TODA
+  presidents get My TODA → Driver ratings (only rides of their own TODA, and no passenger names).
+  It shows the average rating, number of ratings, share of low (1–2 star) ratings and comments for a
+  date range (last 30 days by default), a driver table with the lowest average first, and every
+  comment, newest first. A driver is flagged "Needs attention" when their average is below 3.5 with
+  3 or more ratings, or after any 1-star rating. Filters: dates, TODA (admins), stars (or only low,
+  or only with a comment) and driver name. Admins can open the ride behind each rating.
 - **Senior, PWD and student fare discounts can now be checked**: the 20% discount only applied
   once a passenger's ID was marked checked, but there was no way to send or check an ID. Passengers
   now send a photo of their ID with `POST /me/discount` (stored encrypted in the private vault; only

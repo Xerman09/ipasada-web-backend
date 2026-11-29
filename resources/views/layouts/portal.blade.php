@@ -16,6 +16,7 @@
             ['People', [
                 ['Passengers', 'admin.passengers.index', 'admin.passengers.*', 'ph-users'],
                 ['Rides log', 'admin.rides.index', 'admin.rides.*', 'ph-path'],
+                ['Ratings and feedback', 'admin.ratings.index', 'admin.ratings.*', 'ph-star'],
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
@@ -34,6 +35,7 @@
                 ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
+                ['Driver ratings', 'toda.ratings.index', 'toda.ratings.*', 'ph-star'],
             ]],
             ['Operations', [
                 ['Fare setup', 'toda.fares.index', 'toda.fares.*', 'ph-currency-circle-dollar'],

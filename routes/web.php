@@ -4,6 +4,7 @@ use App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\PublicTrackingController;
+use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\Toda;
 use App\Http\Controllers\Web\TodaApplicationController;
 use Illuminate\Broadcasting\BroadcastController;
@@ -70,6 +71,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
+        Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
 
@@ -103,6 +105,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('queue/{entry}/move', [Toda\TodaQueueMonitorController::class, 'move'])->name('queue.move');
         Route::post('queue/{entry}/remove', [Toda\TodaQueueMonitorController::class, 'remove'])->name('queue.remove');
         Route::get('terminals/{terminal}', [Toda\TodaQueueMonitorController::class, 'terminal'])->name('terminals.show');
+
+        Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');
