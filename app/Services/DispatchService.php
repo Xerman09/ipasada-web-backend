@@ -215,11 +215,11 @@ class DispatchService
             return false;
         }
 
+        // The outcome is committed, so nothing below may throw: a job retry or the sweep would
+        // skip this offer and leave the booking PENDING with no driver.
         $slot = TerminalQueue::where('driver_id', $offer->driver_id)->where('status', 'OFFERED')->first();
         if ($slot) {
-            $this->queue->demoteToBack($slot, $outcome === 'DECLINED' ? 'OFFER_DECLINED' : 'OFFER_TIMEOUT',
-                $outcome === 'DECLINED' ? 'Declined a ride offer.' : 'Did not answer a ride offer within '.DispatchOfferSent::OFFER_SECONDS.' seconds.');
-            TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_expired');
+            $this->demoteAfterOffer($slot, $outcome);
         }
 
         $booking = $offer->booking()->first();
@@ -230,12 +230,42 @@ class DispatchService
         return true;
     }
 
-    /** Sweep for offers whose delayed job never ran (no queue worker, or it ran early). */
+    /**
+     * Sends a driver whose offer closed to the back of the line. When the terminal queue is
+     * too busy to lock, the slot stays OFFERED and expireStaleOffers() demotes it later.
+     */
+    private function demoteAfterOffer(TerminalQueue $slot, string $outcome): void
+    {
+        $declined = $outcome === 'DECLINED';
+
+        try {
+            $this->queue->demoteToBack($slot, $declined ? 'OFFER_DECLINED' : 'OFFER_TIMEOUT',
+                $declined ? 'Declined a ride offer.' : 'Did not answer a ride offer within '.DispatchOfferSent::OFFER_SECONDS.' seconds.');
+        } catch (LockTimeoutException) {
+            return;
+        }
+        TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_expired');
+    }
+
+    /**
+     * Sweep for offers whose delayed job never ran (no queue worker, or it ran early), and
+     * for drivers left OFFERED after their offer closed because the queue was busy.
+     */
     public function expireStaleOffers(): int
     {
         $stale = DispatchLog::whereNull('outcome')->where('offered_at', '<=', now()->subSeconds(DispatchOfferSent::OFFER_SECONDS))->get();
+        $expired = $stale->filter(fn (DispatchLog $o) => $this->expireOffer($o, 'TIMEOUT'))->count();
 
-        return $stale->filter(fn (DispatchLog $o) => $this->expireOffer($o, 'TIMEOUT'))->count();
+        TerminalQueue::where('status', 'OFFERED')->get()->each(function (TerminalQueue $slot) {
+            // Only a TIMEOUT or DECLINED latest offer means the driver was never demoted; an ACCEPTED
+            // one is moments from ON_TRIP, and an open one is still waiting for its answer.
+            $latest = DispatchLog::where('driver_id', $slot->driver_id)->latest('offered_at')->first();
+            if (in_array($latest?->outcome, ['TIMEOUT', 'DECLINED'], true)) {
+                $this->demoteAfterOffer($slot, $latest->outcome);
+            }
+        });
+
+        return $expired;
     }
 
     /** Offers a still-PENDING booking to the next driver who has not already passed on it. */
@@ -255,16 +285,20 @@ class DispatchService
         ])));
 
         foreach ($terminals as $id) {
-            $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried) {
-                $slot = TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried)
-                    ->orderBy('queue_position')->lockForUpdate()->first();
-                if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING') {
-                    return null;
-                }
-                $slot->update(['status' => 'OFFERED']);
+            try {
+                $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried) {
+                    $slot = TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried)
+                        ->orderBy('queue_position')->lockForUpdate()->first();
+                    if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING') {
+                        return null;
+                    }
+                    $slot->update(['status' => 'OFFERED']);
 
-                return DispatchLog::create(['booking_id' => $booking->id, 'driver_id' => $slot->driver_id, 'offered_at' => now()]);
-            }));
+                    return DispatchLog::create(['booking_id' => $booking->id, 'driver_id' => $slot->driver_id, 'offered_at' => now()]);
+                }));
+            } catch (LockTimeoutException) {
+                continue;   // this terminal's queue is busy; try the next one, then cancel
+            }
 
             if ($offer) {
                 $this->announceOffer($offer->setRelation('booking', $booking), $id);

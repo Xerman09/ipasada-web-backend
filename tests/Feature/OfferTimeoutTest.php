@@ -24,9 +24,11 @@ use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -220,6 +222,49 @@ class OfferTimeoutTest extends TestCase
         $event = collect(app(Schedule::class)->events())->first(fn ($e) => $e->description === 'expire-stale-ride-offers');
         $this->assertNotNull($event);
         $this->assertSame(10, $event->repeatSeconds);
+    }
+
+    public function test_a_busy_queue_on_timeout_cancels_the_booking_instead_of_stranding_it(): void
+    {
+        Sleep::fake(syncWithCarbon: true);   // the lock waits advance the frozen clock instead of sleeping
+        $this->queue(2);
+        [$a, $b] = $this->drivers;
+        $booking = $this->book();
+        $offer = DispatchLog::firstOrFail();
+
+        // Someone else holds the terminal queue lock past the 5-second wait.
+        $held = Cache::lock("lock:terminal_queue:{$this->terminal->id}", 120);
+        $this->assertTrue($held->get());
+
+        $this->travel(21)->seconds();
+        $this->runTimeoutJob($offer);   // must not throw
+
+        $this->assertSame('TIMEOUT', $offer->fresh()->outcome);
+        $this->assertSame('CANCELLED', $booking->fresh()->status, 'no driver could be offered, so the booking is closed');
+        $this->assertSame('FAILED', $booking->payments()->value('status'));
+        $this->assertSame('OFFERED', $this->slot($a)->status, 'A could not be demoted while the queue was locked');
+        $this->assertSame('WAITING', $this->slot($b)->status);
+        Event::assertDispatched(BookingDispatchUpdated::class, fn ($e) => $e->state === 'CANCELLED' && $e->booking->id === $booking->id);
+
+        // Once the queue is free, the sweep sends A to the back of the line.
+        $held->release();
+        app(DispatchService::class)->expireStaleOffers();
+        $this->assertSame(['WAITING', 2], [$this->slot($a)->status, $this->slot($a)->queue_position]);
+        $this->assertSame(1, $this->slot($b)->queue_position);
+        $this->assertSame(1, QueueLog::where('event', 'OFFER_TIMEOUT')->where('driver_id', $a->id)->count());
+    }
+
+    public function test_the_sweep_leaves_a_driver_who_just_accepted_alone(): void
+    {
+        $this->queue(2);
+        $this->book();
+        $offer = DispatchLog::firstOrFail();
+
+        // The moment between the accept transaction and the move to ON_TRIP.
+        $offer->update(['outcome' => 'ACCEPTED', 'responded_at' => now()]);
+        app(DispatchService::class)->expireStaleOffers();
+
+        $this->assertSame(['OFFERED', 1], [$this->slot($this->drivers[0])->status, $this->slot($this->drivers[0])->queue_position]);
     }
 
     public function test_drivers_behind_keep_their_order_when_someone_is_demoted(): void
