@@ -3,6 +3,15 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-01
+
+- **Navigation bar on the public website pages**: sign in, Register your TODA and the
+  application status pages now share one top bar with the iPasada logo, "Register your TODA",
+  "Check application status" and a Sign in button ("Go to portal" when already signed in). The
+  current page is highlighted, and on phones the links fold into a menu button. It replaces the
+  TODA pages' own small header, and the sign-in page no longer shows the logo twice. The live
+  trip page keeps its full-screen map without the bar.
+
 ## 2026-11-30
 
 - **Web portal portfolio and LinkedIn showcase kit**: added 36 desktop screenshots covering every

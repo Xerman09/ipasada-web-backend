@@ -4,7 +4,6 @@
 @push('meta')<meta name="robots" content="noindex, nofollow">@endpush
 
 @section('content')
-@include('toda-application._shell')
 
 <div class="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
     <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-brand-emerald"><i class="ph-fill ph-check-circle text-3xl" aria-hidden="true"></i></span>

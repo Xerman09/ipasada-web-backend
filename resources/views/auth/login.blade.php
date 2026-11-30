@@ -4,14 +4,9 @@
 @push('meta')<meta name="robots" content="noindex, nofollow">@endpush
 
 @section('content')
-<div class="grid min-h-screen lg:grid-cols-2">
+<div class="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
     <section class="hidden flex-col justify-between bg-brand-navy p-12 text-white lg:flex" aria-label="About the portal">
-        <div class="flex items-center gap-3">
-            <span class="flex size-10 items-center justify-center rounded-xl bg-brand-amber text-brand-navy">
-                <i class="ph-bold ph-moped text-2xl" aria-hidden="true"></i>
-            </span>
-            <span class="title-2">iTrike</span>
-        </div>
+        <p class="caption-3 uppercase tracking-wider text-brand-amber">iPasada portal</p>
         <div class="max-w-[680px]">
             <h2 class="heading-3 text-white">Every tricycle, terminal<br>and SOS alert in one place</h2>
             <p class="body-3 mt-4 max-w-md text-slate-300">The command center for TODA presidents and LGU administrators. Vet drivers, watch terminal queues live and respond to emergencies.</p>
@@ -29,13 +24,6 @@
 
     <section class="flex items-center justify-center px-4 py-12 sm:px-8">
         <div class="w-full max-w-sm">
-            <div class="mb-8 flex items-center gap-3 lg:hidden">
-                <span class="flex size-10 items-center justify-center rounded-xl bg-brand-navy text-brand-amber">
-                    <i class="ph-bold ph-moped text-2xl" aria-hidden="true"></i>
-                </span>
-                <span class="title-2 text-brand-navy">iTrike</span>
-            </div>
-
             <h1 class="heading-5 text-brand-navy">Sign in to the portal</h1>
             <p class="body-6 mt-1 text-slate-500">For administrators and TODA presidents. Drivers and passengers use the mobile app.</p>
 

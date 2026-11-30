@@ -18,6 +18,10 @@
 </head>
 <body class="h-full bg-brand-canvas font-sans text-slate-900 antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 btn-primary">Skip to content</a>
+    @hasSection('no_site_nav')
+    @else
+        @include('partials.site-nav')
+    @endif
     <main id="main" class="min-h-full">
         @yield('content')
     </main>

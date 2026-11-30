@@ -4,7 +4,6 @@
 @section('description', 'Apply to bring your TODA onto iPasada. An iPasada administrator reviews every application.')
 
 @section('content')
-@include('toda-application._shell')
 
 <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
     <div class="max-w-2xl">

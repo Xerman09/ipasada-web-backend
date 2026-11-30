@@ -4,7 +4,6 @@
 @push('meta')<meta name="robots" content="noindex, nofollow">@endpush
 
 @section('content')
-@include('toda-application._shell')
 
 <div class="mx-auto max-w-xl px-4 py-12 sm:px-6">
     <h1 class="heading-4 text-brand-navy">Check your TODA application</h1>

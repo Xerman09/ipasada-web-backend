@@ -6,6 +6,8 @@
 @section('title', 'Live trip · iTrike')
 @section('description', 'Follow a shared iTrike tricycle trip in real time.')
 @push('meta')<meta name="robots" content="noindex, nofollow">@endpush
+{{-- A full-screen map for the people following the ride; no site navigation. --}}
+@section('no_site_nav', true)
 
 @section('content')
 <div x-data="trackingMap({ url: @js(route('track.status', $token)), initial: @js($data) })" class="flex min-h-screen flex-col lg:flex-row">
