@@ -3,6 +3,13 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-11-30
+
+- **Web portal portfolio and LinkedIn showcase kit**: added 36 desktop screenshots covering every
+  public, Super Admin, and TODA President portal screen under `portfolio_assets/web/` along with
+  `PORTFOLIO_AND_LINKEDIN_SUMMARY_web.md` (screenshot gallery, two LinkedIn post variants,
+  architecture diagram, and engineering case study).
+
 ## 2026-11-29
 
 - **Driver ratings, earnings and support**: new `GET /driver/ratings` (average, 5-to-1 star
