@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **TODA president tools (Phase 17)**:
+  - **Monthly summary** (My TODA → Monthly summary; admins: Money → TODA monthly summary, any TODA):
+    a print-ready page you can print or save as PDF for TODA meetings and the LGU. It covers:
+    - passengers carried, fares, discounts and iPasada's commission;
+    - missed pickups and cancellations, and the busiest day and hour;
+    - service quality: average rating, low ratings, complaints, lost items (and how many were
+      returned), SOS alerts, and warnings and suspensions issued;
+    - every member driver's passengers, fares, days and hours online, and rating.
+    - Passengers are never named. Viewing it is logged.
+  - **On duty now** (My TODA → On duty now): drivers in a terminal line, with a ride offer, or on
+    a trip, with body number, terminal and phone. It updates every 30 seconds and flags drivers
+    whose app has had no signal for 5 minutes or more. A "Message all drivers" button opens
+    Announcements, which already sends a banner and a push to every driver in the TODA.
 - **Rider app catch-up, backend (Phase 16)**:
   - `GET /api/v1/driver/lost-items` lists items left in the driver's tricycle, with status, note
     and whether the driver reported it. The passenger is never named.

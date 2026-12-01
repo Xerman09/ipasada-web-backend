@@ -23,7 +23,8 @@
             ]],
             ['Money', [
                 ['Earnings', 'admin.earnings.index', 'admin.earnings.*', 'ph-chart-line-up'],
-                ['Demand and service', 'admin.reports.service', 'admin.reports.*', 'ph-chart-bar'],
+                ['Demand and service', 'admin.reports.service', 'admin.reports.service', 'ph-chart-bar'],
+                ['TODA monthly summary', 'admin.reports.monthly', 'admin.reports.monthly', 'ph-file-text'],
                 ['Fare changes', 'admin.fare-changes.index', 'admin.fare-changes.*', 'ph-currency-circle-dollar', \App\Models\FareChangeRequest::where('status', 'PENDING')->count()],
                 ['Adjustments and refunds', 'admin.adjustments.index', 'admin.adjustments.*', 'ph-arrows-left-right', \App\Models\MoneyAdjustment::where('status', 'PENDING')->where('requested_by', '!=', $user->id)->count()],
             ]],
@@ -55,6 +56,7 @@
                 ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
                 ['Live map', 'toda.live-map.index', 'toda.live-map.*', 'ph-map-trifold'],
+                ['On duty now', 'toda.on-duty.index', 'toda.on-duty.*', 'ph-users-four'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
                 ['Rides', 'toda.rides.index', 'toda.rides.*', 'ph-path'],
                 ['Announcements', 'toda.announcements.index', 'toda.announcements.*', 'ph-megaphone'],
@@ -66,7 +68,8 @@
                 ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
                 ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
                 ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
-                ['Demand and service', 'toda.reports.service', 'toda.reports.*', 'ph-chart-bar'],
+                ['Demand and service', 'toda.reports.service', 'toda.reports.service', 'ph-chart-bar'],
+                ['Monthly summary', 'toda.reports.monthly', 'toda.reports.monthly', 'ph-file-text'],
             ]],
         ];
     if ($isAdmin) {

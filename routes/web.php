@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\ServiceReportController;
 use App\Http\Controllers\Web\Toda;
 use App\Http\Controllers\Web\TodaApplicationController;
+use App\Http\Controllers\Web\TodaToolsController;
 use App\Services\SystemHealthService;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
@@ -121,6 +122,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
         Route::get('reports/service', [ServiceReportController::class, 'index'])->name('reports.service');
+        Route::get('reports/monthly', [TodaToolsController::class, 'monthly'])->name('reports.monthly');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
         Route::post('rides/{ride}/refund', [Admin\MoneyAdjustmentController::class, 'refund'])->whereUuid('ride')->name('rides.refund');
@@ -206,6 +208,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
         Route::get('reports/service', [ServiceReportController::class, 'index'])->name('reports.service');
+        Route::get('reports/monthly', [TodaToolsController::class, 'monthly'])->name('reports.monthly');
+        Route::get('on-duty', [TodaToolsController::class, 'onDuty'])->name('on-duty.index');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
         Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
