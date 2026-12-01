@@ -23,6 +23,7 @@
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
+                ['Renewals to check', 'admin.renewals.index', 'admin.renewals.*', 'ph-file-arrow-up', \App\Models\DriverDocument::where('is_renewal', true)->where('is_verified', false)->whereNull('reviewed_at')->count()],
                 ['Fare discount checks', 'admin.discounts.index', 'admin.discounts.*', 'ph-percent', \App\Models\DiscountApplication::where('status', 'PENDING')->count()],
                 ['Identity blacklist', 'admin.blacklist.index', 'admin.blacklist.*', 'ph-prohibit'],
                 ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],

@@ -105,6 +105,9 @@ class DriverOnboardingController extends Controller
         if (in_array($profile->verification_status, self::UNDER_REVIEW, true)) {
             abort(403, 'Your application is being reviewed. You can upload documents again after the review.');
         }
+        if (in_array($profile->verification_status, DriverRenewalController::WORKING, true)) {
+            abort(409, 'Your application is already approved. Send a renewed paper from Account → Documents instead.');
+        }
 
         $data = $request->validate([
             'document_type' => ['required', Rule::in(self::DOCUMENT_TYPES)],

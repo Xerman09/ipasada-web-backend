@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
+use App\Http\Controllers\Api\V1\DriverRenewalController;
 use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\FareEstimateController;
@@ -100,6 +101,8 @@ Route::prefix('v1')->group(function () {
     Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
         Route::get('/ratings', [DriverInsightsController::class, 'ratings']);
         Route::get('/earnings', [DriverInsightsController::class, 'earnings']);
+        Route::get('/renewals', [DriverRenewalController::class, 'index']);
+        Route::post('/renewals', [DriverRenewalController::class, 'store'])->middleware('throttle:20,60');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.
     Route::prefix('passenger/places')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {

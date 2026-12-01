@@ -2,15 +2,13 @@
 
 namespace App\Console\Commands;
 
-use App\Models\DriverDocument;
 use App\Models\DriverProfile;
 use App\Models\QueueLog;
 use App\Models\TerminalQueue;
-use App\Models\Vehicle;
+use App\Services\DriverComplianceService;
 use App\Services\PushNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,22 +25,13 @@ class CheckDocumentExpiries extends Command
 
     protected $description = 'Suspend approved drivers whose license, MTOP or compliance documents have expired';
 
-    /** Document types a driver must keep current. Selfies and discount IDs are not compliance items. */
-    public const COMPLIANCE_DOCUMENTS = ['LTO_LICENSE', 'NBI_CLEARANCE', 'MTOP_FRANCHISE', 'VEHICLE_OR', 'VEHICLE_CR', 'TODA_ENDORSEMENT'];
-
-    private const LABELS = [
-        'LTO_LICENSE' => 'driver\'s license',
-        'NBI_CLEARANCE' => 'NBI clearance',
-        'MTOP_FRANCHISE' => 'MTOP franchise',
-        'VEHICLE_OR' => 'vehicle OR',
-        'VEHICLE_CR' => 'vehicle CR',
-        'TODA_ENDORSEMENT' => 'TODA endorsement',
-    ];
+    /** Document types a driver must keep current (kept here for callers of this constant). */
+    public const COMPLIANCE_DOCUMENTS = DriverComplianceService::COMPLIANCE_DOCUMENTS;
 
     /** Queue slots a suspended driver must give up. A trip in progress (ON_TRIP) is left to finish. */
     private const LIVE_QUEUE_STATUSES = ['WAITING', 'OFFERED', 'OFFLINE'];
 
-    public function handle(PushNotificationService $push): int
+    public function handle(PushNotificationService $push, DriverComplianceService $compliance): int
     {
         $today = Carbon::today();
         $dryRun = (bool) $this->option('dry-run');
@@ -50,12 +39,12 @@ class CheckDocumentExpiries extends Command
 
         DriverProfile::where('verification_status', 'APPROVED')->with('user')
             ->lazyById(200)
-            ->each(function (DriverProfile $profile) use ($today, $dryRun, $push, &$affected) {
+            ->each(function (DriverProfile $profile) use ($today, $dryRun, $push, $compliance, &$affected) {
                 if (! $profile->user) {
                     return;
                 }
 
-                [$licenseExpired, $reasons] = $this->findExpiredItems($profile, $today);
+                [$licenseExpired, $reasons] = $compliance->expiredItems($profile, $today);
                 if ($reasons === []) {
                     return;
                 }
@@ -74,42 +63,6 @@ class CheckDocumentExpiries extends Command
         return self::SUCCESS;
     }
 
-    /** @return array{0: bool, 1: list<string>} whether the license itself expired, and every expired item */
-    private function findExpiredItems(DriverProfile $profile, Carbon $today): array
-    {
-        $reasons = [];
-        $licenseExpired = false;
-
-        if ($profile->license_expiration_date && $profile->license_expiration_date->lt($today)) {
-            $licenseExpired = true;
-            $reasons[] = 'driver\'s license expired on '.$profile->license_expiration_date->toDateString();
-        }
-
-        // A type counts as expired only when the newest copy has expired, so an uploaded renewal clears it.
-        /** @var Collection<string, Carbon> $latestByType */
-        $latestByType = DriverDocument::where('driver_id', $profile->user_id)
-            ->whereIn('document_type', self::COMPLIANCE_DOCUMENTS)->whereNotNull('expiration_date')
-            ->get(['document_type', 'expiration_date'])
-            ->groupBy('document_type')->map(fn ($docs) => $docs->max('expiration_date'));
-
-        foreach ($latestByType as $type => $expiresOn) {
-            if ($expiresOn->gte($today) || ($type === 'LTO_LICENSE' && $licenseExpired)) {
-                continue; // still valid, or the license is already reported from the profile
-            }
-            $licenseExpired = $licenseExpired || $type === 'LTO_LICENSE';
-            $reasons[] = self::LABELS[$type].' expired on '.$expiresOn->toDateString();
-        }
-
-        Vehicle::where('driver_id', $profile->user_id)->where('is_active', true)
-            ->whereDate('mtop_expiration_date', '<', $today)
-            ->get(['plate_number', 'mtop_expiration_date'])
-            ->each(function (Vehicle $v) use (&$reasons) {
-                $reasons[] = "MTOP for {$v->plate_number} expired on ".$v->mtop_expiration_date->toDateString();
-            });
-
-        return [$licenseExpired, $reasons];
-    }
-
     /** @param list<string> $reasons */
     private function suspend(DriverProfile $profile, string $status, array $reasons, PushNotificationService $push): void
     {
@@ -117,7 +70,8 @@ class CheckDocumentExpiries extends Command
 
         DB::transaction(function () use ($profile, $status, $summary) {
             // The AuditObserver records this change in system_activity_logs.
-            $profile->update(['verification_status' => $status]);
+            // compliance_hold lets an approved renewal lift this hold later (DriverComplianceService).
+            $profile->update(['verification_status' => $status, 'compliance_hold' => true]);
 
             TerminalQueue::where('driver_id', $profile->user_id)->whereIn('status', self::LIVE_QUEUE_STATUSES)
                 ->get()
@@ -135,7 +89,7 @@ class CheckDocumentExpiries extends Command
         $push->send(
             $profile->user,
             $status === 'EXPIRED' ? 'Your license has expired' : 'Your account is on hold',
-            'You can\'t take rides until you renew: '.implode('; ', $reasons).'. Upload the renewed documents in the app.',
+            'You can\'t take rides until you renew: '.implode('; ', $reasons).'. Send the renewed paper from Account → Documents in the app.',
             ['type' => 'COMPLIANCE_SUSPENDED', 'verification_status' => $status],
         );
     }

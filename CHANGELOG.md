@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Renewed papers (Phase 1)**: working drivers (approved, or on hold because a paper expired) send
+  a renewed license, MTOP franchise or NBI clearance with `POST /driver/renewals` (photo or PDF in the
+  private vault, plus the new expiry date) and see its status with `GET /driver/renewals`. Admins
+  check them on the new portal page **Renewals to check** (Compliance, with a waiting count): the
+  file opens through a 5-minute link; Approve sets the new expiry (on the driver profile for a
+  license, on the tricycle for an MTOP) and, if the nightly check had put the driver on hold and
+  nothing else has expired, makes them active again; Reject keeps the reason for the driver. Either
+  way the driver gets a push notification. A new daily job (08:00) reminds drivers 30 and 7 days
+  before a paper expires. Fixed a loophole: the nightly expiry check counted any newly uploaded copy,
+  checked or not, so an unchecked upload could clear an expiry; now an unchecked renewal doesn't
+  count, and working drivers can no longer upload through the onboarding endpoint. Holds the
+  expiry check sets are marked (`driver_profiles.compliance_hold`) so a renewal never lifts a hold
+  an admin set for another reason. Run `php artisan migrate`.
 - **Navigation bar on the public website pages**: sign in, Register your TODA and the
   application status pages now share one top bar with the iPasada logo, "Register your TODA",
   "Check application status" and a Sign in button ("Go to portal" when already signed in). The

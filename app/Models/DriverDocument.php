@@ -21,6 +21,8 @@ class DriverDocument extends Model
         return [
             'expiration_date' => 'date:Y-m-d', // calendar date: serialise as Y-m-d, never a shifted UTC timestamp
             'is_verified' => 'boolean',
+            'is_renewal' => 'boolean',
+            'reviewed_at' => 'datetime',
         ];
     }
 

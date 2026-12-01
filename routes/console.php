@@ -56,6 +56,13 @@ Schedule::command('itrike:check-expiries')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Push reminders 30 and 7 days before a driver's license, MTOP or NBI clearance expires.
+Schedule::command('itrike:remind-expiries')
+    ->dailyAt('08:00')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Saves AI document check results of TODA applications once their half-price batch requests end.
 Schedule::call(fn () => app(TodaDocumentCheckService::class)->collect())
     ->name('collect-toda-ai-checks')

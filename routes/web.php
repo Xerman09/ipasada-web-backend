@@ -63,6 +63,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::resource('users', Admin\UserManagementController::class)->only(['index', 'create', 'store', 'edit', 'update']);
 
+        Route::get('renewals', [Admin\RenewalReviewController::class, 'index'])->name('renewals.index');
+        Route::get('renewals/{renewal}', [Admin\RenewalReviewController::class, 'show'])->whereUuid('renewal')->name('renewals.show');
+        Route::get('renewals/{renewal}/file', [Admin\RenewalReviewController::class, 'file'])->whereUuid('renewal')->name('renewals.file');
+        Route::post('renewals/{renewal}/approve', [Admin\RenewalReviewController::class, 'approve'])->whereUuid('renewal')->name('renewals.approve');
+        Route::post('renewals/{renewal}/reject', [Admin\RenewalReviewController::class, 'reject'])->whereUuid('renewal')->name('renewals.reject');
+
         Route::get('discounts', [Admin\DiscountReviewController::class, 'index'])->name('discounts.index');
         Route::get('discounts/{application}', [Admin\DiscountReviewController::class, 'show'])->whereUuid('application')->name('discounts.show');
         Route::get('discounts/{application}/image', [Admin\DiscountReviewController::class, 'image'])->whereUuid('application')->name('discounts.image');
