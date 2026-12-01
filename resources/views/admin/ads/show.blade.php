@@ -8,6 +8,7 @@
         'ad_campaign_created' => 'Created', 'ad_campaign_updated' => 'Changed', 'ad_campaign_submitted' => 'Sent for approval',
         'ad_campaign_withdrawn' => 'Taken back', 'ad_campaign_approved' => 'Approved', 'ad_campaign_rejected' => 'Rejected',
         'ad_campaign_paused' => 'Paused', 'ad_campaign_resumed' => 'Resumed', 'ad_campaign_ended' => 'Ended',
+        'ad_report_downloaded' => 'Report downloaded',
     ];
 @endphp
 @section('title', $c->name)
@@ -106,7 +107,19 @@
                     <div><dt class="caption-4 text-slate-500">Per passenger</dt><dd class="body-6 text-brand-navy">Up to {{ $c->daily_cap }} {{ $c->daily_cap === 1 ? 'time' : 'times' }} a day</dd></div>
                     <div><dt class="caption-4 text-slate-500">Priority</dt><dd class="body-6 text-brand-navy">{{ \App\Models\AdCampaign::PRIORITIES[$c->priority] ?? $c->priority }}</dd></div>
                 </dl>
-                <p class="caption-5 mt-4 text-slate-500">Views, taps and reach are added in the ad analytics step.</p>
+            </section>
+
+            <section class="card p-6">
+                <div class="mb-4 flex flex-wrap items-center gap-2">
+                    <div class="flex-1">
+                        <h2 class="heading-6 text-brand-navy">Results</h2>
+                        <p class="caption-5 text-slate-500">Updated every hour{{ $lastRollup ? ', last '.$lastRollup->diffForHumans() : '' }}. Counts only: no passenger is named.</p>
+                    </div>
+                    <form method="POST" action="{{ route('admin.ads.refresh') }}">@csrf<button class="btn-ghost"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Update now</button></form>
+                    <a href="{{ route('admin.ads.report', $c) }}" target="_blank" class="btn-ghost"><i class="ph ph-printer" aria-hidden="true"></i> Report</a>
+                    <a href="{{ route('admin.ads.csv', $c) }}" class="btn-ghost"><i class="ph ph-download-simple" aria-hidden="true"></i> CSV</a>
+                </div>
+                @include('admin.ads._stats', ['stats' => $stats, 'campaign' => $c])
             </section>
 
             <section class="card overflow-hidden">

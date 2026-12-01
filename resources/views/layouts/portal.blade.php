@@ -37,7 +37,8 @@
                 ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],
             ]],
             ['Advertising', [
-                ['Ad campaigns', 'admin.ads.index', 'admin.ads.*', 'ph-image-square', \App\Models\AdCampaign::where('status', 'PENDING')->where('submitted_by', '!=', $user->id)->count(), 'admin.ads.advertisers.*'],
+                ['Ad campaigns', 'admin.ads.index', 'admin.ads.*', 'ph-image-square', \App\Models\AdCampaign::where('status', 'PENDING')->where('submitted_by', '!=', $user->id)->count(), ['admin.ads.advertisers.*', 'admin.ads.overview']],
+                ['Ad results', 'admin.ads.overview', 'admin.ads.overview', 'ph-chart-pie-slice'],
                 ['Advertisers', 'admin.ads.advertisers.index', 'admin.ads.advertisers.*', 'ph-storefront'],
             ]],
             ['System', [

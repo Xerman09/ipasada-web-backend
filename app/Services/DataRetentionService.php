@@ -18,6 +18,7 @@ class DataRetentionService
     public const SETTINGS = [
         'RETENTION_GPS_TRACK_DAYS' => ['Trip GPS tracks', 'GPS points recorded during trips. Ride records themselves stay.', 180, 30],
         'RETENTION_HELP_REQUEST_DAYS' => ['Closed help requests', 'Resolved support requests (the message text is blanked) and closed lost-and-found items.', 730, 90],
+        'RETENTION_AD_EVENT_DAYS' => ['Ad views and taps', 'Each passenger’s ad views, taps and hides. The daily totals in ad reports stay.', 90, 30],
         'RETENTION_AUDIT_LOG_DAYS' => ['Audit trail', 'Audit-log entries, including personal details copied into them.', 1825, 365],
     ];
 
@@ -77,6 +78,7 @@ class DataRetentionService
                 'support_tickets' => DB::table('support_tickets')->where('status', 'RESOLVED')->where('is_delete', false)->where('updated_at', '<', $before),
                 'lost_items' => DB::table('lost_items')->whereNotNull('closed_at')->where('closed_at', '<', $before),
             ],
+            'RETENTION_AD_EVENT_DAYS' => ['ad_events' => DB::table('ad_events')->where('occurred_at', '<', $before)],
             'RETENTION_AUDIT_LOG_DAYS' => ['system_activity_logs' => DB::table('system_activity_logs')->where('created_at', '<', $before)],
         };
     }

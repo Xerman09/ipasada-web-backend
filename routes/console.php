@@ -3,6 +3,8 @@
 use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Models\DataBreach;
+use App\Models\LegalDocument;
+use App\Services\AdAnalyticsService;
 use App\Services\AlertService;
 use App\Services\AnnouncementService;
 use App\Services\BackupService;
@@ -12,10 +14,12 @@ use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
 use App\Services\FraudScanService;
 use App\Services\GoLiveChecklist;
+use App\Services\LegalContentService;
 use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -168,3 +172,60 @@ Artisan::command('itrike:health-alerts', function (SystemHealthService $health, 
 })->purpose('Email the operator about health problems');
 
 Schedule::command('itrike:health-alerts')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
+/* ---------- Ad analytics (Phase 14) ---------- */
+
+Artisan::command('itrike:ads:rollup {--days=3 : How many days back to rebuild}', function (AdAnalyticsService $analytics) {
+    $days = max(1, (int) $this->option('days'));
+    for ($back = $days - 1; $back >= 0; $back--) {
+        $analytics->rollupDay(today()->subDays($back));
+    }
+    Cache::forever(AdAnalyticsService::LAST_ROLLUP_KEY, now()->toIso8601String());
+    $this->info("Ad counts rebuilt for the last {$days} day(s).");
+})->purpose('Roll up ad views, taps and hides into daily counts');
+
+// Hourly: phones send events up to 48 hours late, so the last three days are rebuilt each time.
+Schedule::command('itrike:ads:rollup')->hourlyAt(5)->withoutOverlapping()->onOneServer();
+
+Artisan::command('itrike:ads:privacy-draft', function (LegalContentService $legal) {
+    $current = $legal->current('PRIVACY_POLICY');
+    if (! $current) {
+        $this->error('There is no published Privacy Policy to start from.');
+
+        return 1;
+    }
+    if (LegalDocument::where('doc', 'PRIVACY_POLICY')->where('status', 'DRAFT')->exists()) {
+        $this->warn('A Privacy Policy draft already exists. Open Terms and privacy in the portal to edit it.');
+
+        return 1;
+    }
+    if (collect($current->sections)->contains(fn ($s) => str_contains($s['heading'], 'Ads in the app'))) {
+        $this->info('The published Privacy Policy already has the ads section.');
+
+        return 0;
+    }
+
+    $ads = ['heading' => 'Ads in the app', 'body' => [
+        '• iPasada shows a few ads from local businesses, labelled “Sponsored”. They never show during a trip, on the SOS screen, at sign-up, when you pay, or on this policy.',
+        '• To pick an ad we use the spot in the app, your area (the TODA or town of your location, rounded to about 100 m) and how often you saw that ad today. We do not use your name, rides, contacts or ID, and we never sell your data to advertisers.',
+        '• We record when an ad is shown, tapped or hidden on your phone. Advertisers only get totals, for example 1,200 views and 40 taps. They never learn who you are, your number or where you were.',
+        '• These records are kept for 90 days. After that only daily totals remain.',
+        '• Turn off “Promos and news” in Settings to see just one small ad, on the Ride tab. Tapping an ad opens the advertiser’s own website or phone number, which follow their own privacy rules.',
+    ]];
+    // Insert before "How long we keep it" and renumber the headings.
+    $sections = collect($current->sections)->map(fn ($s) => ['heading' => preg_replace('/^\d+\.\s*/', '', $s['heading']), 'body' => $s['body']])->values();
+    $at = $sections->search(fn ($s) => str_starts_with(strtolower($s['heading']), 'how long')) ?: 3;
+    $sections->splice($at, 0, [$ads]);
+    $sections = $sections->values()->map(fn ($s, $i) => ['heading' => ($i + 1).'. '.$s['heading'], 'body' => $s['body']])->all();
+
+    $parts = explode('.', $current->version);
+    $parts[count($parts) - 1] = (string) ((int) end($parts) + 1);
+    $draft = LegalDocument::create([
+        'doc' => 'PRIVACY_POLICY', 'version' => implode('.', $parts), 'title' => $current->title,
+        'effective_on' => today()->toDateString(), 'intro' => $current->intro, 'sections' => $sections, 'status' => 'DRAFT',
+        'change_summary' => 'Adds a section on ads: what is used to pick them, what advertisers see, and how long ad records are kept.',
+    ]);
+    $this->info("Draft Privacy Policy {$draft->version} saved with an \"Ads in the app\" section. Review it under System → Terms and privacy, then publish it (asking passengers to accept again is your call).");
+
+    return 0;
+})->purpose('Draft a Privacy Policy version with a section on ads');

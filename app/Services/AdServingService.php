@@ -105,7 +105,14 @@ class AdServingService
             ];
         })->filter()->values();
 
-        return $rows->isEmpty() ? 0 : DB::table('ad_events')->insertOrIgnore($rows->all());
+        if ($rows->isEmpty()) {
+            return 0;
+        }
+        $saved = DB::table('ad_events')->insertOrIgnore($rows->all());
+        // Fraud guard: repeated taps, redraws and views past the daily cap are kept but not counted.
+        app(AdAnalyticsService::class)->markUncounted([$user->id], $oldest);
+
+        return $saved;
     }
 
     /** What the app shows. The image and link come from the portal; the ids go back with events. */

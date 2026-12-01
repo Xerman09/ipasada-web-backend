@@ -7,6 +7,7 @@ use App\Models\AdCampaign;
 use App\Models\Advertiser;
 use App\Models\SystemActivityLog;
 use App\Models\Toda;
+use App\Services\AdAnalyticsService;
 use App\Services\AdCampaignService;
 use Closure;
 use DomainException;
@@ -76,6 +77,8 @@ class AdCampaignController extends Controller
         return view('admin.ads.show', [
             'campaign' => $campaign,
             'me' => $request->user()->id,
+            'stats' => app(AdAnalyticsService::class)->campaign($campaign),
+            'lastRollup' => AdAnalyticsService::lastRollup(),
             'history' => SystemActivityLog::with('user:id,full_name')
                 ->where('model_type', $campaign->getMorphClass())->where('model_id', $campaign->id)
                 ->latest()->limit(30)->get(),

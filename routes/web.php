@@ -176,6 +176,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('ads', [Admin\AdCampaignController::class, 'index'])->name('ads.index');
         Route::get('ads/create', [Admin\AdCampaignController::class, 'create'])->name('ads.create');
         Route::post('ads', [Admin\AdCampaignController::class, 'store'])->name('ads.store');
+        Route::get('ads/overview', [Admin\AdAnalyticsController::class, 'overview'])->name('ads.overview');
+        Route::post('ads/stats/refresh', [Admin\AdAnalyticsController::class, 'refresh'])->middleware('throttle:10,1')->name('ads.refresh');
+        Route::get('ads/{campaign}/report', [Admin\AdAnalyticsController::class, 'report'])->whereUuid('campaign')->name('ads.report');
+        Route::get('ads/{campaign}/report.csv', [Admin\AdAnalyticsController::class, 'csv'])->whereUuid('campaign')->name('ads.csv');
         Route::get('ads/advertisers', [Admin\AdvertiserController::class, 'index'])->name('ads.advertisers.index');
         Route::post('ads/advertisers', [Admin\AdvertiserController::class, 'store'])->name('ads.advertisers.store');
         Route::put('ads/advertisers/{advertiser}', [Admin\AdvertiserController::class, 'update'])->whereUuid('advertiser')->name('ads.advertisers.update');

@@ -5,6 +5,28 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Ad analytics (Phase 14)**: how each ad is doing, from what passengers' phones report.
+  - **Campaign page, new Results section:**
+    - views, passengers reached, taps, tap rate and hides;
+    - views per day, and splits by spot in the app and by TODA/town;
+    - today's numbers, including how many passengers hit the daily limit.
+  - **New Advertising → Ad results page:** all live campaigns for the last 7 days, the best and
+    lowest tap rates (100+ views), and campaigns ending within a week.
+  - **Advertiser report:** a print-ready page (print it, or save it as PDF from the browser) and a
+    CSV download. Both hold totals only, never passenger names, numbers or locations. Downloads
+    are logged.
+  - **Fraud guard:**
+    - repeated taps from one phone within 10 minutes, redraws within 20 seconds, and views past
+      the daily limit are kept but not counted;
+    - days with far more taps than usual are flagged on the campaign page.
+  - **How the numbers are kept:**
+    - counts are rolled up every hour into daily totals (`itrike:ads:rollup`, also an "Update
+      now" button). The last three days are rebuilt because phones may send late.
+    - raw events are deleted after 90 days by the retention cleanup (new Privacy setting "Ad
+      views and taps"); the daily totals stay.
+  - **Privacy Policy:** `php artisan itrike:ads:privacy-draft` drafts version 1.2 with a new
+    "Ads in the app" section, for an admin to review and publish in Terms and privacy. Nothing is
+    published automatically.
 - **Ad serving for the passenger app (Phase 13)**:
   - `GET /api/v1/ads?placement=...` returns the one ad for that spot, or none. The ad must be:
     - approved and inside its dates and hours,
