@@ -54,7 +54,7 @@
                                         @if ($c->imageUrl())
                                             <img src="{{ $c->imageUrl() }}" alt="" class="h-10 w-20 shrink-0 rounded-md bg-slate-100 object-cover">
                                         @else
-                                            <span class="flex h-10 w-20 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400"><i class="ph ph-image" aria-hidden="true"></i></span>
+                                            <span class="flex h-10 w-20 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500"><i class="ph ph-image" aria-hidden="true"></i></span>
                                         @endif
                                         <span><span class="body-5 block text-brand-navy underline-offset-2 hover:underline">{{ $c->name }}</span><span class="caption-5 text-slate-500">{{ $c->title }}</span></span>
                                     </a>

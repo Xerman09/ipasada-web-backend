@@ -80,7 +80,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @foreach ($days as $d)
                         @php $empty = ! $d['rides'] && ! $d['commission'] && ! $d['topups']; @endphp
-                        <tr class="{{ $empty ? 'text-slate-400' : '' }}">
+                        <tr class="{{ $empty ? 'text-slate-500' : '' }}">
                             <td class="table-cell">{{ \Carbon\Carbon::parse($d['day'])->format('D, M j, Y') }}</td>
                             <td class="table-cell font-mono">{{ $d['rides'] }}</td>
                             <td class="table-cell font-mono">{{ $peso($d['fares']) }}</td>

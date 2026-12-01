@@ -34,7 +34,7 @@
         <ul class="mt-3 grid gap-x-8 gap-y-2 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
             @foreach ($needs as [$label, $required])
                 <li class="body-6 flex items-start gap-2 {{ $required ? 'text-slate-700' : 'text-slate-500' }}">
-                    <i class="ph {{ $required ? 'ph-check-circle text-brand-emerald' : 'ph-circle-dashed text-slate-400' }} mt-0.5 text-lg" aria-hidden="true"></i>
+                    <i class="ph {{ $required ? 'ph-check-circle text-brand-emerald' : 'ph-circle-dashed text-slate-500' }} mt-0.5 text-lg" aria-hidden="true"></i>
                     {{ $label }}
                 </li>
             @endforeach

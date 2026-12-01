@@ -40,8 +40,8 @@
                                         @php $old = $r->previous[$type][$field] ?? null; $changed = $old === null || $old != $new[$field]; @endphp
                                         <div class="flex items-center gap-2">
                                             <dt class="caption-4 w-28 text-slate-500">{{ $label }}</dt>
-                                            <dd class="body-6 font-mono {{ $changed ? 'text-brand-navy' : 'text-slate-400' }}">
-                                                @if ($changed && $old !== null)<span class="text-slate-400 line-through">{{ $fmt($field, $old) }}</span> → @endif{{ $fmt($field, $new[$field]) }}
+                                            <dd class="body-6 font-mono {{ $changed ? 'text-brand-navy' : 'text-slate-500' }}">
+                                                @if ($changed && $old !== null)<span class="text-slate-500 line-through">{{ $fmt($field, $old) }}</span> → @endif{{ $fmt($field, $new[$field]) }}
                                             </dd>
                                         </div>
                                     @endforeach

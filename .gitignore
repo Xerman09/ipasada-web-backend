@@ -32,3 +32,5 @@ Thumbs.db
 /dist
 /build
 database/database.sqlite
+
+/loadtest/tokens.txt

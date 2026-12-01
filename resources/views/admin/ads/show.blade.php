@@ -149,7 +149,7 @@
                 <p class="caption-5 mb-4 text-slate-500">About how it looks in the passenger app.</p>
                 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="relative aspect-[2/1] bg-slate-100">
-                        @if ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="" class="h-full w-full object-cover">@else<span class="flex h-full items-center justify-center caption-5 text-slate-400">No image yet</span>@endif
+                        @if ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="" class="h-full w-full object-cover">@else<span class="flex h-full items-center justify-center caption-5 text-slate-500">No image yet</span>@endif
                         <span class="caption-3 absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-slate-700">Sponsored</span>
                     </div>
                     <div class="p-3">

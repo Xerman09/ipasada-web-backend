@@ -25,7 +25,7 @@
         @if ($qr->fixed_fare)
             <p class="heading-5 mt-8 text-brand-navy">Fixed fare ₱{{ number_format($qr->fixed_fare, 2) }}</p>
         @endif
-        <p class="caption-5 mt-8 font-mono text-slate-400">{{ substr($qr->qr_hash, 0, 12) }}</p>
+        <p class="caption-5 mt-8 font-mono text-slate-500">{{ substr($qr->qr_hash, 0, 12) }}</p>
         <p class="caption-5 mt-2 text-slate-500">iTrike · Seniors, PWDs and students get 20% off</p>
     </main>
 </body>

@@ -65,7 +65,7 @@
                 <div x-data="spotsMap({ spots: @js($spots) })"><div x-ref="map" class="h-[320px] w-full rounded-lg" role="img" aria-label="Map of the busiest pickup spots"></div></div>
                 <ol class="space-y-2">
                     @foreach ($spots as $i => $s)
-                        <li class="flex items-start gap-3"><span class="caption-3 mt-0.5 w-6 text-slate-400">#{{ $i + 1 }}</span><span class="body-6 min-w-0 flex-1 truncate text-brand-navy" title="{{ $s['label'] }}">{{ $s['label'] }}</span><span class="caption-4 font-mono text-slate-500">{{ $s['total'] }}</span></li>
+                        <li class="flex items-start gap-3"><span class="caption-3 mt-0.5 w-6 text-slate-500">#{{ $i + 1 }}</span><span class="body-6 min-w-0 flex-1 truncate text-brand-navy" title="{{ $s['label'] }}">{{ $s['label'] }}</span><span class="caption-4 font-mono text-slate-500">{{ $s['total'] }}</span></li>
                     @endforeach
                 </ol>
             </div>

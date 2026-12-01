@@ -59,7 +59,7 @@
                 @if (! empty($f['skipped']))
                     <p class="caption-5 mt-3 text-slate-500">Not sent to the AI: {{ implode('; ', $f['skipped']) }}.</p>
                 @endif
-                <p class="caption-5 mt-3 text-slate-400">
+                <p class="caption-5 mt-3 text-slate-500">
                     Checked {{ $a->ai_checked_at?->format('M j, Y g:i A') }} · {{ $a->ai_model }}
                     @if ($a->ai_input_tokens) · {{ number_format($a->ai_input_tokens) }} tokens in, {{ number_format($a->ai_output_tokens) }} out @endif
                     · The member list is never sent.

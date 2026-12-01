@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Models\DataBreach;
 use App\Models\LegalDocument;
+use App\Models\PassengerProfile;
+use App\Models\User;
 use App\Services\AdAnalyticsService;
 use App\Services\AlertService;
 use App\Services\AnnouncementService;
@@ -21,6 +24,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -229,3 +233,31 @@ Artisan::command('itrike:ads:privacy-draft', function (LegalContentService $lega
 
     return 0;
 })->purpose('Draft a Privacy Policy version with a section on ads');
+
+/* ---------- Load testing (Phase 18) ---------- */
+
+Artisan::command('itrike:loadtest:tokens {count=200 : How many test passengers} {--file=loadtest/tokens.txt}', function () {
+    if (app()->isProduction()) {
+        $this->error('Refused: this makes test accounts. Run it on a staging copy, never in production.');
+
+        return 1;
+    }
+    $count = max(1, min(2000, (int) $this->argument('count')));
+    $tokens = [];
+    for ($i = 1; $i <= $count; $i++) {
+        $phone = '+63999'.str_pad((string) $i, 7, '0', STR_PAD_LEFT);
+        $user = User::firstOrCreate(['phone_number' => $phone], [
+            'full_name' => "Load Test {$i}", 'first_name' => 'Load', 'last_name' => "Test {$i}",
+            'password' => Str::random(32), 'role' => UserRole::PASSENGER, 'phone_verified_at' => now(),
+        ]);
+        PassengerProfile::firstOrCreate(['user_id' => $user->id], ['kyc_tier' => 'TIER_2_VERIFIED']);
+        $tokens[] = $user->createToken('loadtest')->plainTextToken;
+    }
+    file_put_contents(base_path($this->option('file')), implode("\n", $tokens)."\n");
+    $this->info("{$count} test passengers (+63999…) and tokens written to {$this->option('file')}. Delete them after the test.");
+
+    return 0;
+})->purpose('Make test passengers and API tokens for the k6 load test (not in production)');
+
+// Signed-in app tokens expire (SANCTUM_EXPIRATION); expired ones are removed nightly.
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezone('Asia/Manila')->onOneServer();

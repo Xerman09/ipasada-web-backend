@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // App sign-ins last 90 days (in minutes); the app then asks the person to sign in again.
+    'expiration' => env('SANCTUM_EXPIRATION', 60 * 24 * 90) ?: null,
 
     /*
     |--------------------------------------------------------------------------

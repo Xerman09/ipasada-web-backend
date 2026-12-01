@@ -42,7 +42,7 @@
                                     @if ($a->ai_risk)
                                         <span class="rounded-full px-2 py-0.5 {{ ['LOW' => 'bg-emerald-100 text-emerald-800', 'MEDIUM' => 'bg-amber-100 text-amber-800', 'HIGH' => 'bg-red-100 text-red-800'][$a->ai_risk] }}">{{ ucfirst(strtolower($a->ai_risk)) }} risk</span>
                                     @else
-                                        <span class="text-slate-400">{{ ['PENDING' => 'Checking…', 'FAILED' => 'Failed', 'SKIPPED' => 'Off'][$a->ai_check_status] ?? '—' }}</span>
+                                        <span class="text-slate-500">{{ ['PENDING' => 'Checking…', 'FAILED' => 'Failed', 'SKIPPED' => 'Off'][$a->ai_check_status] ?? '—' }}</span>
                                     @endif
                                 </td>
                                 <td class="table-cell"><x-status-badge :status="$a->status" /></td>

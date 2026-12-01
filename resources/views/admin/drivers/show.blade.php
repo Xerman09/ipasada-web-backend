@@ -72,7 +72,7 @@
             @foreach (array_unique([...$required, ...$documents->pluck('document_type')->all()]) as $type)
                 @php $doc = $byType->get($type); @endphp
                 <li class="flex flex-wrap items-center gap-3 px-6 py-3">
-                    <i class="ph {{ $doc ? 'ph-file-image text-brand-navy' : 'ph-file-dashed text-slate-400' }} text-2xl" aria-hidden="true"></i>
+                    <i class="ph {{ $doc ? 'ph-file-image text-brand-navy' : 'ph-file-dashed text-slate-500' }} text-2xl" aria-hidden="true"></i>
                     <div class="min-w-0 flex-1">
                         <p class="title-4 text-brand-navy">{{ $docLabels[$type] ?? ucfirst(strtolower(str_replace('_', ' ', $type))) }}</p>
                         <p class="caption-5 text-slate-500">

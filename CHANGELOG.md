@@ -5,6 +5,18 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Quality and safety pass (Phase 18)**:
+  - **Security review:** `docs/SECURITY_REVIEW.md` lists what was checked and what is still
+    recommended (a Content Security Policy, a daily per-phone login limit, a passenger "cancel
+    booking" action, and an outside test before launch).
+  - **App sign-ins now expire after 90 days** (`SANCTUM_EXPIRATION`). Before this, a token on a
+    lost phone worked forever. Expired tokens are deleted nightly.
+  - **End-to-end test** (`MainJourneyTest`): sign up, book, driver accepts, PIN pickup, SOS,
+    drop-off, complete and rate, all through the API in one run.
+  - **Load test:** `loadtest/peak-hour.js` (k6) simulates a morning rush of 150 passengers on a
+    staging copy. `php artisan itrike:loadtest:tokens` makes the test passengers and refuses to
+    run in production.
+  - **Contrast:** grey hint text in the portal is darker, to meet the 4.5:1 minimum.
 - **TODA president tools (Phase 17)**:
   - **Monthly summary** (My TODA → Monthly summary; admins: Money → TODA monthly summary, any TODA):
     a print-ready page you can print or save as PDF for TODA meetings and the LGU. It covers:

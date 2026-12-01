@@ -57,7 +57,7 @@
             @foreach (\App\Models\TodaApplication::DOCUMENTS as $key => [$column, $label, $required])
                 @php $sent = (bool) $a->{$column}; @endphp
                 <li class="flex flex-wrap items-center gap-3 px-6 py-3">
-                    <i class="ph {{ $sent ? 'ph-file-text text-brand-navy' : 'ph-file-dashed text-slate-400' }} text-2xl" aria-hidden="true"></i>
+                    <i class="ph {{ $sent ? 'ph-file-text text-brand-navy' : 'ph-file-dashed text-slate-500' }} text-2xl" aria-hidden="true"></i>
                     <div class="min-w-0 flex-1">
                         <p class="title-4 text-brand-navy">{{ $label }}</p>
                         <p class="caption-5 {{ ! $sent && $required ? 'text-brand-crimson' : 'text-slate-500' }}">{{ $sent ? ($required ? 'Required' : 'Optional') : ($required ? 'Missing (sent before this was required)' : 'Not sent') }}</p>

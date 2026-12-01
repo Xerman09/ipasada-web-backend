@@ -46,7 +46,7 @@
         @else
             <ul class="divide-y divide-slate-100">
                 @foreach ($timeline as $item)
-                    @php [$icon, $color] = $kinds[$item['kind']] ?? ['ph-dot', 'text-slate-400']; $a = $item['action']; @endphp
+                    @php [$icon, $color] = $kinds[$item['kind']] ?? ['ph-dot', 'text-slate-500']; $a = $item['action']; @endphp
                     <li class="flex flex-wrap items-start gap-4 px-6 py-4">
                         <i class="ph {{ $icon }} {{ $color }} mt-0.5 text-xl" aria-hidden="true"></i>
                         <div class="min-w-0 flex-1">
