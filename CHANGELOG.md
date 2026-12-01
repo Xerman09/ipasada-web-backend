@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Live operations map (Phase 4)**: a new portal page, Live map (Overview for admins, My TODA for
+  presidents), shows on one map the drivers whose app sent GPS in the last 10 minutes (blue on a
+  trip, amber in a queue, green online), active trips with their pickups and drop-offs and a dashed
+  line from the driver to the next stop, every terminal with its geofence and queue count, and open
+  SOS alerts. It refreshes every 10 seconds; admins filter by TODA and presidents see only theirs.
+  Totals sit on top (drivers online, on a trip, in a queue, active trips, open SOS), with a side list
+  of open SOS alerts and terminal queues that flies the map to each. Popups link to the ride and to
+  the driver's conduct record. Names and addresses in map popups and tooltips are now escaped
+  (including the existing terminal and SOS tooltips), so user-typed text can't inject HTML.
 - **Announcements (Phase 3)**: a new portal page, Announcements (Overview for admins, My TODA for
   presidents), publishes banners to the apps. Admins write to everyone, all drivers, one TODA's
   drivers or all passengers, and can send promos, which only reach passengers who turned promos on

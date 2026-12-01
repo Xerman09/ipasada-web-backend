@@ -5,6 +5,7 @@
         ? [
             ['Overview', [
                 ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
+                ['Live map', 'admin.live-map.index', 'admin.live-map.*', 'ph-map-trifold'],
                 ['SOS command center', 'admin.sos.index', 'admin.sos.*', 'ph-siren'],
                 ['Announcements', 'admin.announcements.index', 'admin.announcements.*', 'ph-megaphone'],
                 ['Support inbox', 'admin.support.index', 'admin.support.*', 'ph-chats-circle', \App\Models\SupportTicket::where('status', 'OPEN')->count()],
@@ -39,6 +40,7 @@
             ['My TODA', [
                 ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
+                ['Live map', 'toda.live-map.index', 'toda.live-map.*', 'ph-map-trifold'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
                 ['Rides', 'toda.rides.index', 'toda.rides.*', 'ph-path'],
                 ['Announcements', 'toda.announcements.index', 'toda.announcements.*', 'ph-megaphone'],

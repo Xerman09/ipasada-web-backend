@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DriverConductController;
 use App\Http\Controllers\Web\EarningsReportController;
+use App\Http\Controllers\Web\LiveMapController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\Toda;
@@ -98,6 +99,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('announcements', [AnnouncementManagerController::class, 'store'])->name('announcements.store');
         Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');
 
+        Route::get('live-map', [LiveMapController::class, 'index'])->name('live-map.index');
+        Route::get('live-map/feed', [LiveMapController::class, 'feed'])->name('live-map.feed');
+
         Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
         Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
         Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
@@ -132,6 +136,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('announcements', [AnnouncementManagerController::class, 'index'])->name('announcements.index');
         Route::post('announcements', [AnnouncementManagerController::class, 'store'])->name('announcements.store');
         Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');
+        Route::get('live-map', [LiveMapController::class, 'index'])->name('live-map.index');
+        Route::get('live-map/feed', [LiveMapController::class, 'feed'])->name('live-map.feed');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

@@ -10,6 +10,9 @@ const BRAND = {
 
 const DEFAULT_CENTER = [14.0697, 121.3253];
 
+/** Escapes user-typed text (names, addresses) before it goes into popup HTML. */
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 export function baseMap(el, center = DEFAULT_CENTER, zoom = 16) {
     const map = L.map(el, { zoomControl: true, attributionControl: true }).setView(center, zoom);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -31,7 +34,7 @@ function terminalLayer(t) {
         fillOpacity: 0.12,
     }).addTo(group);
     L.circleMarker([t.lat, t.lng], { radius: 6, color: BRAND.navy, fillColor: BRAND.amber, fillOpacity: 1, weight: 2 })
-        .bindTooltip(`${t.name}${t.toda_code ? ' · ' + t.toda_code : ''}`)
+        .bindTooltip(`${esc(t.name)}${t.toda_code ? ' · ' + esc(t.toda_code) : ''}`)
         .addTo(group);
     return group;
 }
@@ -43,7 +46,7 @@ function sosMarker(s) {
         weight: 2,
         fillColor: BRAND.crimson,
         fillOpacity: 1,
-    }).bindTooltip(`SOS · ${s.status}${s.reporter ? ' · ' + s.reporter : ''}`);
+    }).bindTooltip(`SOS · ${esc(s.status)}${s.reporter ? ' · ' + esc(s.reporter) : ''}`);
 }
 
 export function registerMapComponents(Alpine) {
@@ -61,7 +64,7 @@ export function registerMapComponents(Alpine) {
             });
             drivers.forEach((d) =>
                 L.circleMarker([d.lat, d.lng], { radius: 5, color: '#FFFFFF', weight: 1, fillColor: BRAND.emerald, fillOpacity: 1 })
-                    .bindTooltip(d.name)
+                    .bindTooltip(esc(d.name))
                     .addTo(this.map),
             );
             this.sosLayer = L.layerGroup().addTo(this.map);
@@ -75,6 +78,106 @@ export function registerMapComponents(Alpine) {
         setSos(list) {
             this.sosLayer.clearLayers();
             list.forEach((s) => sosMarker(s).addTo(this.sosLayer));
+        },
+    }));
+
+    /**
+     * Live operations map: on-duty drivers (coloured by on trip / in queue / online), active trip
+     * stops, terminal queues and open SOS alerts. Polls the feed every 10 seconds; links in the
+     * popups use URL templates with __ID__ in place of the id.
+     */
+    Alpine.data('liveOpsMap', ({ feedUrl, initial, links = {} }) => ({
+        data: initial,
+        toda: '',
+        updatedAt: new Date(),
+        error: null,
+        map: null,
+        layers: {},
+        fitted: false,
+        show: { drivers: true, trips: true, terminals: true, sos: true },
+        init() {
+            this.map = baseMap(this.$refs.map, DEFAULT_CENTER, 14);
+            ['terminals', 'trips', 'drivers', 'sos'].forEach((k) => (this.layers[k] = L.layerGroup().addTo(this.map)));
+            this.draw();
+            this.$watch('toda', () => {
+                this.fitted = false;
+                this.refresh();
+            });
+            this.$watch('show', () => this.applyVisibility(), { deep: true });
+            setInterval(() => this.refresh(), 10000);
+        },
+        link(kind, id) {
+            return links[kind] && id ? links[kind].replace('__ID__', id) : null;
+        },
+        async refresh() {
+            try {
+                const url = new URL(feedUrl, window.location.origin);
+                if (this.toda) url.searchParams.set('toda', this.toda);
+                const res = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) throw new Error(String(res.status));
+                this.data = await res.json();
+                this.updatedAt = new Date();
+                this.error = null;
+                this.draw();
+            } catch (e) {
+                this.error = 'Could not refresh. Retrying in 10 seconds.';
+            }
+        },
+        applyVisibility() {
+            Object.entries(this.show).forEach(([k, on]) => (on ? this.layers[k].addTo(this.map) : this.layers[k].remove()));
+        },
+        draw() {
+            const d = this.data;
+            const bounds = [];
+            Object.values(this.layers).forEach((l) => l.clearLayers());
+
+            d.terminals.forEach((t) => {
+                terminalLayer(t).addTo(this.layers.terminals);
+                L.marker([t.lat, t.lng], {
+                    icon: L.divIcon({ className: '', html: `<span style="background:${BRAND.navy};color:#fff;border-radius:9999px;padding:1px 7px;font:600 11px sans-serif;white-space:nowrap">${Number(t.queue)} in queue</span>`, iconAnchor: [-8, 22] }),
+                    interactive: false,
+                }).addTo(this.layers.terminals);
+                bounds.push([t.lat, t.lng]);
+            });
+
+            d.trips.forEach((trip) =>
+                trip.stops.forEach((s) => {
+                    const ride = this.link('ride', s.booking_id);
+                    const html = `<b>${esc(trip.driver ?? 'Driver')}</b>${trip.plate ? ' · ' + esc(trip.plate) : ''}<br>${s.boarded ? 'On board, going to ' : 'Pickup, then '}${esc(s.dropoff.address ?? 'a pinned drop-off')}${ride ? `<br><a href="${ride}">Open ride</a>` : ''}`;
+                    if (!s.boarded) {
+                        L.circleMarker([s.pickup.lat, s.pickup.lng], { radius: 6, color: BRAND.navy, weight: 2, fillColor: '#FFFFFF', fillOpacity: 1 }).bindPopup(html).addTo(this.layers.trips);
+                    }
+                    L.circleMarker([s.dropoff.lat, s.dropoff.lng], { radius: 6, color: BRAND.navy, weight: 2, fillColor: BRAND.sky, fillOpacity: 1 }).bindPopup(html).addTo(this.layers.trips);
+                    const driver = d.drivers.find((x) => x.id === trip.driver_id);
+                    if (driver) {
+                        L.polyline([[driver.lat, driver.lng], s.boarded ? [s.dropoff.lat, s.dropoff.lng] : [s.pickup.lat, s.pickup.lng]], { color: BRAND.sky, weight: 2, dashArray: '6 6' }).addTo(this.layers.trips);
+                    }
+                }),
+            );
+
+            const colour = { ON_TRIP: BRAND.sky, IN_QUEUE: BRAND.amber, ONLINE: BRAND.emerald };
+            const label = { ON_TRIP: 'On a trip', IN_QUEUE: 'In queue', ONLINE: 'Online' };
+            d.drivers.forEach((x) => {
+                const conduct = this.link('conduct', x.profile_id);
+                L.circleMarker([x.lat, x.lng], { radius: 8, color: '#FFFFFF', weight: 2, fillColor: colour[x.state], fillOpacity: 1 })
+                    .bindPopup(`<b>${esc(x.name)}</b>${x.toda ? ' · ' + esc(x.toda) + (x.body_number ? ' ' + esc(x.body_number) : '') : ''}<br>${label[x.state]} · seen ${x.seen_seconds_ago}s ago${conduct ? `<br><a href="${conduct}">Conduct record</a>` : ''}`)
+                    .addTo(this.layers.drivers);
+                bounds.push([x.lat, x.lng]);
+            });
+
+            d.sos.forEach((s) => {
+                const html = `<b>SOS · ${esc(s.status.toLowerCase())}</b><br>${esc(s.reporter ?? 'Someone')} · ${s.minutes_ago} min ago${links.sos ? `<br><a href="${links.sos}">Open SOS command center</a>` : ''}`;
+                sosMarker(s).bindPopup(html).addTo(this.layers.sos);
+                bounds.push([s.lat, s.lng]);
+            });
+
+            if (!this.fitted && bounds.length > 1) {
+                this.map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16 });
+                this.fitted = true;
+            }
+        },
+        focus(lat, lng) {
+            this.map.flyTo([lat, lng], 17);
         },
     }));
 
