@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Web\Toda;
 
 use App\Http\Controllers\Controller;
+use App\Models\FareChangeRequest;
 use App\Models\FareRule;
 use App\Models\PeakHourSchedule;
 use App\Services\ActivityLoggerService;
+use App\Services\FareChangeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,7 +16,7 @@ class FareScheduleController extends Controller
 {
     public const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-    public function __construct(private ActivityLoggerService $logger) {}
+    public function __construct(private ActivityLoggerService $logger, private FareChangeService $fares) {}
 
     public function index(Request $request): View
     {
@@ -27,36 +29,41 @@ class FareScheduleController extends Controller
         ]);
 
         $peaks = PeakHourSchedule::where('toda_id', $todaId)->orderBy('day_of_week')->orderBy('start_time')->get();
+        $requests = FareChangeRequest::with('reviewer:id,full_name')->where('toda_id', $todaId)->latest()->limit(15)->get();
 
-        return view('toda.fares.index', ['rules' => $rules, 'peaks' => $peaks, 'days' => self::DAYS]);
+        return view('toda.fares.index', [
+            'rules' => $rules, 'peaks' => $peaks, 'days' => self::DAYS,
+            'pending' => $requests->where('status', 'PENDING')->values(),
+            'history' => $requests->where('status', '!=', 'PENDING')->values(),
+        ]);
     }
 
     public function updateFares(Request $request): RedirectResponse
     {
-        $todaId = $request->user()->toda_id;
-
         $data = $request->validate([
             'fares' => ['required', 'array'],
             'fares.*.base_fare' => ['required', 'numeric', 'between:0,500'],
             'fares.*.base_distance_meters' => ['required', 'integer', 'between:0,20000'],
             'fares.*.per_km_rate' => ['required', 'numeric', 'between:0,200'],
             'fares.*.night_differential_fee' => ['required', 'numeric', 'between:0,200'],
+            'note' => ['nullable', 'string', 'max:500'],
         ], [], [
             'fares.*.base_fare' => 'base fare', 'fares.*.base_distance_meters' => 'base distance',
             'fares.*.per_km_rate' => 'per km rate', 'fares.*.night_differential_fee' => 'night differential',
         ]);
 
+        $rules = [];
         foreach (['IRIDE', 'WERIDE'] as $type) {
-            if (! isset($data['fares'][$type])) {
-                continue;
+            if (isset($data['fares'][$type])) {
+                $rules[$type] = [...$data['fares'][$type], 'is_active' => $request->boolean("fares.$type.is_active", true)];
             }
-            $rule = FareRule::firstOrNew(['toda_id' => $todaId, 'trip_type' => $type]);
-            $old = $rule->exists ? $rule->only(['base_fare', 'base_distance_meters', 'per_km_rate', 'night_differential_fee']) : null;
-            $rule->fill([...$data['fares'][$type], 'is_active' => $request->boolean("fares.$type.is_active", true)])->save();
-            $this->logger->log('fare_rule_updated', $rule, $old, $rule->only(['base_fare', 'base_distance_meters', 'per_km_rate', 'night_differential_fee']));
         }
 
-        return back()->with('status', 'Fare rules saved. New bookings use them right away.');
+        $sent = $this->fares->proposeRules($request->user(), $rules, $data['note'] ?? null);
+
+        return back()->with('status', $sent
+            ? 'Fare change sent to the admin. Current fares stay until it is approved.'
+            : 'No changes to send: these are already your fares.');
     }
 
     public function storePeak(Request $request): RedirectResponse
@@ -68,10 +75,21 @@ class FareScheduleController extends Controller
             'multiplier' => ['required', 'numeric', 'between:1,3'],
         ], ['end_time.after' => 'The window must end after it starts.']);
 
-        $peak = PeakHourSchedule::create([...$data, 'toda_id' => $request->user()->toda_id, 'is_active' => true]);
-        $this->logger->log('peak_hour_created', $peak, null, $data);
+        $this->fares->proposePeak($request->user(), [...$data, 'day_of_week' => (int) $data['day_of_week'], 'multiplier' => round((float) $data['multiplier'], 2)], null);
 
-        return back()->with('status', 'Peak hour window added for '.self::DAYS[$data['day_of_week']].'.');
+        return back()->with('status', 'Peak hour window for '.self::DAYS[$data['day_of_week']].' sent to the admin for approval.');
+    }
+
+    public function withdraw(Request $request, FareChangeRequest $fareRequest): RedirectResponse
+    {
+        abort_unless($fareRequest->toda_id === $request->user()->toda_id, 403);
+        try {
+            $this->fares->withdraw($fareRequest);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['fare' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Request withdrawn.');
     }
 
     public function destroyPeak(PeakHourSchedule $peak): RedirectResponse

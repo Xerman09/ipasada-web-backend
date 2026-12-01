@@ -5,6 +5,18 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Money controls (Phase 6)**: fare changes now need an admin. When a TODA president saves new
+  fare rules or adds a peak-hour window, it goes to a new admin page, Fare changes (Money), and
+  passengers keep paying the old fares until an admin approves; a rejection carries a reason. The
+  president sees what is waiting (and can withdraw it) and a fare history on the Fare setup page.
+  Removing a peak window stays immediate because it only lowers fares. A second new page,
+  Adjustments and refunds, lets admins add or take money from a driver's wallet with a reason
+  (the driver gets a notification, and the wallet locks or unlocks by its balance). A ride's page
+  now has a Refund box that marks a paid fare refunded and tells the passenger; the money itself
+  is sent back outside the system until a payment gateway is added, so a reference is kept.
+  Adjustments and refunds of ₱500 or more wait for a second admin, never the one who asked. The
+  limit is the new MONEY_APPROVAL_THRESHOLD setting (run SystemConfigurationSeeder to list it in
+  Configuration; ₱500 is used when it is missing).
 - **Demand and service reports (Phase 5)**: a new portal page, Demand and service (Money for admins,
   My TODA for presidents), shows when people book (a day-by-hour grid), the 12 busiest pickup spots
   on a map, each TODA's completion rate, cancellations, missed pickups and average waits for the

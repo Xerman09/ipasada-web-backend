@@ -17,6 +17,7 @@ class SystemConfigController extends Controller
         'DEFAULT_COMMISSION_RATE' => ['required', 'numeric', 'between:0,0.5'],
         'MOCK_GPS_THRESHOLD_METERS' => ['required', 'integer', 'between:5,500'],
         'GEONAME_RADIUS_DEFAULT_METERS' => ['required', 'integer', 'between:10,500'],
+        'MONEY_APPROVAL_THRESHOLD' => ['required', 'numeric', 'between:0,100000'],
     ];
 
     public function index(): View

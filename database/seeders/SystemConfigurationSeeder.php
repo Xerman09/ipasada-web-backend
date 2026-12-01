@@ -14,6 +14,7 @@ class SystemConfigurationSeeder extends Seeder
             'DEFAULT_COMMISSION_RATE' => ['0.10', 'Platform commission deducted from driver wallet per trip.'],
             'MOCK_GPS_THRESHOLD_METERS' => ['50', 'GPS accuracy threshold before a location fix is rejected.'],
             'GEONAME_RADIUS_DEFAULT_METERS' => ['50', 'Default terminal geofence radius in meters.'],
+            'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 
         foreach ($configs as $key => [$value, $description]) {

@@ -90,6 +90,16 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('reports/service', [ServiceReportController::class, 'index'])->name('reports.service');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
+        Route::post('rides/{ride}/refund', [Admin\MoneyAdjustmentController::class, 'refund'])->whereUuid('ride')->name('rides.refund');
+
+        Route::get('fare-changes', [Admin\FareChangeController::class, 'index'])->name('fare-changes.index');
+        Route::post('fare-changes/{fareRequest}/approve', [Admin\FareChangeController::class, 'approve'])->whereUuid('fareRequest')->name('fare-changes.approve');
+        Route::post('fare-changes/{fareRequest}/reject', [Admin\FareChangeController::class, 'reject'])->whereUuid('fareRequest')->name('fare-changes.reject');
+
+        Route::get('adjustments', [Admin\MoneyAdjustmentController::class, 'index'])->name('adjustments.index');
+        Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
+        Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');
+        Route::post('adjustments/{adjustment}/reject', [Admin\MoneyAdjustmentController::class, 'reject'])->whereUuid('adjustment')->name('adjustments.reject');
 
         Route::get('passengers', [Admin\PassengerManagementController::class, 'index'])->name('passengers.index');
         Route::get('passengers/{passenger}', [Admin\PassengerManagementController::class, 'show'])->whereUuid('passenger')->name('passengers.show');
@@ -150,6 +160,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::put('fares', [Toda\FareScheduleController::class, 'updateFares'])->name('fares.update');
         Route::post('fares/peak-hours', [Toda\FareScheduleController::class, 'storePeak'])->name('fares.peak.store');
         Route::delete('fares/peak-hours/{peak}', [Toda\FareScheduleController::class, 'destroyPeak'])->name('fares.peak.destroy');
+        Route::post('fares/requests/{fareRequest}/withdraw', [Toda\FareScheduleController::class, 'withdraw'])->whereUuid('fareRequest')->name('fares.withdraw');
 
         Route::get('qr', [Toda\DestinationQrGeneratorController::class, 'index'])->name('qr.index');
         Route::post('qr', [Toda\DestinationQrGeneratorController::class, 'store'])->name('qr.store');

@@ -69,6 +69,26 @@
         </section>
     </div>
 
+    @if ($isAdmin && $payment && in_array($payment->status, ['PAID', 'REFUNDED'], true))
+        @php $refund = \App\Models\MoneyAdjustment::where('payment_id', $payment->id)->whereIn('status', ['PENDING', 'APPLIED'])->latest()->first(); @endphp
+        <section class="card mt-6 p-6">
+            <h2 class="heading-6 text-brand-navy">Refund</h2>
+            @if ($refund?->status === 'APPLIED' || $payment->status === 'REFUNDED')
+                <p class="body-6 mt-2 text-slate-600">The ₱{{ number_format($payment->amount, 2) }} fare was refunded{{ $refund?->decided_at ? ' on '.$refund->decided_at->format('M j, Y') : '' }}.{{ $refund?->reason ? ' Reason: '.$refund->reason : '' }}</p>
+            @elseif ($refund)
+                <p class="body-6 mt-2 text-slate-600">A ₱{{ number_format($refund->amount, 2) }} refund is waiting for a second admin. <a class="underline" href="{{ route('admin.adjustments.index') }}">Open adjustments</a></p>
+            @else
+                <p class="caption-5 text-slate-500">Marks the ₱{{ number_format($payment->amount, 2) }} fare as refunded and tells the passenger. Send the money back yourself (GCash, Maya or cash) and put its reference here.</p>
+                <form method="POST" action="{{ route('admin.rides.refund', $ride) }}" class="mt-4 grid gap-3 md:grid-cols-[1fr_220px_auto] md:items-end">
+                    @csrf
+                    <div><label for="refund_reason" class="label">Reason</label><input id="refund_reason" name="reason" required minlength="10" maxlength="500" class="input" value="{{ old('reason') }}" placeholder="Driver never arrived but the fare was charged."></div>
+                    <div><label for="refund_reference" class="label">Reference (optional)</label><input id="refund_reference" name="reference" maxlength="120" class="input" value="{{ old('reference') }}"></div>
+                    <button class="btn-danger"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Refund</button>
+                </form>
+            @endif
+        </section>
+    @endif
+
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <section class="card p-6">
             <h2 class="heading-6 text-brand-navy">Timeline</h2>

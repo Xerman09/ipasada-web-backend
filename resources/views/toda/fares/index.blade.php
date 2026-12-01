@@ -4,7 +4,27 @@
 @section('heading', 'Fare setup')
 @section('breadcrumb', $currentToda->name)
 
+@php
+    $tripTypes = ['IRIDE' => 'Solo express', 'WERIDE' => 'Shared ride'];
+    $describe = fn ($r) => $r->kind === 'FARE_RULES'
+        ? collect($r->proposed)->map(fn ($n, $t) => ($tripTypes[$t] ?? $t).': ₱'.number_format((float) $n['base_fare'], 2).' first '.number_format($n['base_distance_meters']).' m, then ₱'.number_format((float) $n['per_km_rate'], 2).'/km, night fee ₱'.number_format((float) $n['night_differential_fee'], 2).($n['is_active'] ? '' : ' (off)'))->implode(' · ')
+        : 'Peak window '.($days[$r->proposed['day_of_week']] ?? '').' '.\Carbon\Carbon::parse($r->proposed['start_time'])->format('g:i A').' to '.\Carbon\Carbon::parse($r->proposed['end_time'])->format('g:i A').' × '.number_format((float) $r->proposed['multiplier'], 2);
+@endphp
 @section('content')
+@if ($pending->isNotEmpty())
+    <section class="card mb-6 border-l-4 border-brand-amber p-6">
+        <h2 class="heading-6 text-brand-navy">Waiting for the admin</h2>
+        <p class="caption-5 text-slate-500">Passengers keep paying the current fares until the admin approves.</p>
+        <ul class="mt-3 space-y-3">
+            @foreach ($pending as $r)
+                <li class="flex flex-wrap items-center gap-3">
+                    <p class="body-6 min-w-0 flex-1 text-brand-navy">{{ $describe($r) }}<span class="caption-5 block text-slate-500">Sent {{ $r->created_at->diffForHumans() }}</span></p>
+                    <form method="POST" action="{{ route('toda.fares.withdraw', $r) }}">@csrf<button class="btn-ghost">Withdraw</button></form>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+@endif
 <form method="POST" action="{{ route('toda.fares.update') }}">
     @csrf @method('PUT')
     <div class="grid gap-6 xl:grid-cols-2">
@@ -37,15 +57,16 @@
         @endforeach
     </div>
     <div class="mt-6 flex flex-wrap items-center gap-3">
-        <button class="btn-primary">Save fare rules</button>
-        <p class="caption-5 text-slate-500">Verified seniors, PWDs and students automatically get the 20% statutory discount.</p>
+        <input name="note" maxlength="500" class="input max-w-md flex-1" placeholder="Why the change (optional), e.g. LGU ordinance no. 12" aria-label="Note for the admin">
+        <button class="btn-primary">Send for approval</button>
     </div>
+    <p class="caption-5 mt-2 text-slate-500">An admin checks every fare change before passengers see it. Verified seniors, PWDs and students automatically get the 20% statutory discount.</p>
 </form>
 
 <section class="card mt-6 overflow-hidden">
     <div class="p-6">
         <h2 class="heading-6 text-brand-navy">Peak hour windows</h2>
-        <p class="caption-5 text-slate-500">Fares inside a window are multiplied by its rate.</p>
+        <p class="caption-5 text-slate-500">Fares inside a window are multiplied by its rate. New windows need admin approval; removing one is immediate.</p>
     </div>
     @if ($peaks->isEmpty())
         <x-empty-state icon="ph-clock" title="No peak hours set" body="Add morning and evening rush windows below." class="py-8" />
@@ -81,7 +102,27 @@
         <x-field name="start_time" label="Starts" type="time" value="06:00" required />
         <x-field name="end_time" label="Ends" type="time" value="09:00" required />
         <x-field name="multiplier" label="Multiplier" type="number" step="0.05" min="1" max="3" value="1.20" required />
-        <button class="btn-navy"><i class="ph ph-plus" aria-hidden="true"></i> Add window</button>
+        <button class="btn-navy"><i class="ph ph-plus" aria-hidden="true"></i> Send for approval</button>
     </form>
+</section>
+
+<section class="card mt-6 overflow-hidden">
+    <div class="p-6">
+        <h2 class="heading-6 text-brand-navy">Fare history</h2>
+        <p class="caption-5 text-slate-500">Your last decided requests.</p>
+    </div>
+    @if ($history->isEmpty())
+        <x-empty-state icon="ph-clock-counter-clockwise" title="No fare changes yet" class="py-8" />
+    @else
+        <ul class="divide-y divide-slate-100">
+            @foreach ($history as $r)
+                <li class="flex flex-wrap items-start gap-3 px-6 py-3">
+                    <p class="body-6 min-w-0 flex-1 text-brand-navy">{{ $describe($r) }}
+                        <span class="caption-5 block text-slate-500">{{ $r->reviewed_at?->format('M j, Y') }}{{ $r->review_note ? ' · '.$r->review_note : '' }}</span></p>
+                    <span class="caption-3 rounded-full px-2 py-0.5 {{ $r->status === 'APPROVED' ? 'bg-emerald-50 text-emerald-800' : ($r->status === 'REJECTED' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700') }}">{{ ucfirst(strtolower($r->status)) }}</span>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 </section>
 @endsection

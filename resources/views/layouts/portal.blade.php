@@ -23,6 +23,8 @@
             ['Money', [
                 ['Earnings', 'admin.earnings.index', 'admin.earnings.*', 'ph-chart-line-up'],
                 ['Demand and service', 'admin.reports.service', 'admin.reports.*', 'ph-chart-bar'],
+                ['Fare changes', 'admin.fare-changes.index', 'admin.fare-changes.*', 'ph-currency-circle-dollar', \App\Models\FareChangeRequest::where('status', 'PENDING')->count()],
+                ['Adjustments and refunds', 'admin.adjustments.index', 'admin.adjustments.*', 'ph-arrows-left-right', \App\Models\MoneyAdjustment::where('status', 'PENDING')->where('requested_by', '!=', $user->id)->count()],
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
