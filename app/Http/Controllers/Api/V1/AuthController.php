@@ -13,6 +13,7 @@ use App\Models\UserEmergencyContact;
 use App\Models\UserTrustedDevice;
 use App\Services\LegalContentService;
 use App\Services\OtpService;
+use App\Support\PasswordAttemptLimit;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -176,6 +177,9 @@ class AuthController extends Controller
         }
 
         $usesOtp = filled($data['otp'] ?? null);
+        if (! $usesOtp) {
+            PasswordAttemptLimit::check($data['phone_number']);
+        }
         $user = User::where('phone_number', $data['phone_number'])->where('is_active', true)->first();
         $valid = $user && ($usesOtp
             ? $this->otp->verifyOtp($data['phone_number'], $data['otp'])
@@ -183,6 +187,9 @@ class AuthController extends Controller
 
         if (! $valid) {
             RateLimiter::hit($throttleKey, 300);
+            if (! $usesOtp) {
+                PasswordAttemptLimit::failed($data['phone_number']);
+            }
             throw ValidationException::withMessages([
                 'phone_number' => $usesOtp
                     ? 'That code is wrong or has expired. Request a new one.'

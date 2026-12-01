@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ActivityLoggerService;
 use App\Services\OtpService;
+use App\Support\PasswordAttemptLimit;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,9 +52,12 @@ class LoginController extends Controller
             ]);
         }
 
+        PasswordAttemptLimit::check($data['phone_number'], hint: 'Ask a super admin to check your account, or try again tomorrow.');
+
         // Step 1: the password. Nobody is signed in until the texted code is right.
         if (! Auth::validate([...$data, 'is_active' => true])) {
             RateLimiter::hit($throttleKey, 300);
+            PasswordAttemptLimit::failed($data['phone_number']);
 
             throw ValidationException::withMessages([
                 'phone_number' => 'That phone number and password do not match an active account.',

@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Daily limit on wrong passwords per phone number:** 30 a day, from any IP, for both the portal
+  and the apps. The existing limit was 5 per 5 minutes per phone and IP, so someone with many IPs
+  could keep guessing. In the apps, signing in with a texted code still works, so the owner is not
+  locked out by someone else's guessing. In the portal, the message says to ask a super admin.
 - **Passengers can cancel a booking still looking for a driver**
   (`POST /api/v1/passenger/bookings/{id}/cancel`).
   - It is free: nothing is charged and pending payments are voided.

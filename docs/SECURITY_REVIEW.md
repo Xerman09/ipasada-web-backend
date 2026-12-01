@@ -54,9 +54,8 @@ Before launch, have someone outside the team try to break a staging copy.
 1. **Content Security Policy for the portal.** It is not set yet because the portal loads icons
    from unpkg and fonts from Google. Host those on the server, then add a strict CSP
    (`default-src 'self'`).
-2. **Per-account login limit.** The 5-try limit is per phone and IP, so someone with many IPs can
-   try more. A daily per-phone limit (for example 30) would close that. The texted code on new
-   phones already blocks most of the risk.
+2. ~~Per-account login limit.~~ Done: at most 30 wrong passwords per phone number a day, from
+   any IP (`PasswordAttemptLimit`). App sign-in with a texted code still works.
 3. ~~Passengers cannot cancel a booking that is still looking for a driver.~~ Done: a free
    `POST /passenger/bookings/{id}/cancel`, and a Cancel button in the app (tested in
    `PassengerCancelTest`).
