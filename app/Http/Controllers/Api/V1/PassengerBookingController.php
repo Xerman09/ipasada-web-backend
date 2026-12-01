@@ -133,6 +133,18 @@ class PassengerBookingController extends Controller
         ]);
     }
 
+    /**
+     * POST /passenger/bookings/{id}/cancel: cancel while still looking for a driver. Free; once a
+     * driver has accepted, the passenger talks to the driver instead (a no-show rule applies).
+     */
+    public function cancel(Booking $booking): JsonResponse
+    {
+        abort_unless(Gate::allows('view', $booking), 404, 'Booking not found.');
+        $this->dispatch->cancelByPassenger($booking);
+
+        return response()->json(['message' => 'Booking cancelled. You were not charged.', 'booking' => $this->bookingPayload($booking->fresh())]);
+    }
+
     /** POST /passenger/bookings/{booking}/rating {rating: 1-5, feedback?}: once, after the drop-off (Task 9.4). */
     public function rate(Request $request, Booking $booking): JsonResponse
     {

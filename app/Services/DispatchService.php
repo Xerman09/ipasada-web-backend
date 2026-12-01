@@ -262,6 +262,8 @@ class DispatchService
             $latest = DispatchLog::where('driver_id', $slot->driver_id)->latest('offered_at')->first();
             if (in_array($latest?->outcome, ['TIMEOUT', 'DECLINED'], true)) {
                 $this->demoteAfterOffer($slot, $latest->outcome);
+            } elseif ($latest?->outcome === 'PASSENGER_CANCELLED') {
+                $this->restoreAfterCancel($slot);
             }
         });
 
@@ -318,6 +320,47 @@ class DispatchService
             $booking->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
         });
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', $message);
+    }
+
+    /**
+     * The passenger cancels a booking that no driver has accepted yet. Free: nothing is charged and
+     * no penalty applies. An offer still open is closed, and the driver who had it goes back to
+     * WAITING in the same place in line (it was not their fault). Locks the open offer first, as
+     * acceptOffer() does, so a driver accepting at the same moment either wins or is refused.
+     */
+    public function cancelByPassenger(Booking $booking): void
+    {
+        $closed = DB::transaction(function () use ($booking) {
+            $offers = DispatchLog::where('booking_id', $booking->id)->whereNull('outcome')->lockForUpdate()->get();
+            $locked = Booking::whereKey($booking->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'PENDING' || $locked->trip_id) {
+                throw new DispatchException(DispatchException::CANNOT_CANCEL, 'A driver already took this ride. Ask the driver if you no longer need it.', 409);
+            }
+            $offers->each->update(['outcome' => 'PASSENGER_CANCELLED', 'responded_at' => now()]);
+            $locked->update(['status' => 'CANCELLED']);
+            $locked->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
+
+            return $offers;
+        });
+
+        foreach ($closed as $offer) {
+            $slot = TerminalQueue::where('driver_id', $offer->driver_id)->where('status', 'OFFERED')->first();
+            if ($slot) {
+                $this->restoreAfterCancel($slot);
+            }
+        }
+        BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', 'You cancelled this booking. You were not charged.');
+    }
+
+    /** Back to WAITING, same position. When the queue is busy, expireStaleOffers() does it later. */
+    private function restoreAfterCancel(TerminalQueue $slot): void
+    {
+        try {
+            Cache::lock("lock:terminal_queue:{$slot->terminal_id}", 10)->block(5, fn () => TerminalQueue::whereKey($slot->id)->where('status', 'OFFERED')->update(['status' => 'WAITING']));
+        } catch (LockTimeoutException) {
+            return;
+        }
+        TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_withdrawn');
     }
 
     /** Adds a pooled booking to a trip that still has a free seat. */

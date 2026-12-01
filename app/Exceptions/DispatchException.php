@@ -20,6 +20,8 @@ class DispatchException extends RuntimeException
 
     public const NO_VEHICLE = 'NO_ACTIVE_VEHICLE';
 
+    public const CANNOT_CANCEL = 'BOOKING_ALREADY_TAKEN';
+
     public function __construct(public readonly string $reason, string $message, public readonly int $status = 409)
     {
         parent::__construct($message);

@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Passengers can cancel a booking still looking for a driver**
+  (`POST /api/v1/passenger/bookings/{id}/cancel`).
+  - It is free: nothing is charged and pending payments are voided.
+  - The driver who had the offer goes back to the same place in line, since it was not their
+    fault.
+  - If the driver accepted at the same moment, whichever came first wins, and the other gets a
+    clear answer: `409 BOOKING_ALREADY_TAKEN` for the passenger, "no longer available" for the
+    driver.
+  - The 15-minute sweep also frees a driver left on hold by a cancel when the line was busy.
+  - Before this, a booking made by mistake only ended once every driver in line had passed.
 - **Quality and safety pass (Phase 18)**:
   - **Security review:** `docs/SECURITY_REVIEW.md` lists what was checked and what is still
     recommended (a Content Security Policy, a daily per-phone login limit, a passenger "cancel

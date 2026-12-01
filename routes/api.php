@@ -87,6 +87,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [PassengerBookingController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/{booking}', [PassengerBookingController::class, 'show'])->whereUuid('booking');
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
+        Route::post('/{booking}/cancel', [PassengerBookingController::class, 'cancel'])->whereUuid('booking')->middleware('throttle:10,1');
     });
     // The passenger's own account (Account tab).
     Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:5,1']);

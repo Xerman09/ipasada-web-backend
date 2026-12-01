@@ -57,9 +57,9 @@ Before launch, have someone outside the team try to break a staging copy.
 2. **Per-account login limit.** The 5-try limit is per phone and IP, so someone with many IPs can
    try more. A daily per-phone limit (for example 30) would close that. The texted code on new
    phones already blocks most of the risk.
-3. **Passengers cannot cancel a booking that is still looking for a driver.** It ends on its own
-   when every driver in line passes. This is not a security issue, but a passenger who booked by
-   mistake has to wait. Add `POST /passenger/bookings/{id}/cancel` for PENDING bookings.
+3. ~~Passengers cannot cancel a booking that is still looking for a driver.~~ Done: a free
+   `POST /passenger/bookings/{id}/cancel`, and a Cancel button in the app (tested in
+   `PassengerCancelTest`).
 4. **Outside test.** Ask someone outside the team to try to break a staging copy before launch,
    especially TODA scoping, staff roles and the payment webhooks.
 5. **Off-server backups and secrets** (from Phase 11):
