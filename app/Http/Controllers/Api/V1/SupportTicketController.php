@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\SupportTicket;
+use App\Services\LostItemService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,7 @@ class SupportTicketController extends Controller
             'message' => trim($data['message']),
             'status' => 'OPEN',
         ]);
+        app(LostItemService::class)->fromTicket($ticket);
 
         return response()->json(['message' => 'Thanks. iPasada support will reply here.', 'ticket' => $ticket->toApi()], 201);
     }

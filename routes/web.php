@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DriverConductController;
 use App\Http\Controllers\Web\EarningsReportController;
 use App\Http\Controllers\Web\LiveMapController;
+use App\Http\Controllers\Web\LostItemController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\ServiceReportController;
@@ -82,6 +83,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('discounts/{application}/approve', [Admin\DiscountReviewController::class, 'approve'])->whereUuid('application')->name('discounts.approve');
         Route::post('discounts/{application}/reject', [Admin\DiscountReviewController::class, 'reject'])->whereUuid('application')->name('discounts.reject');
 
+        Route::get('fraud', [Admin\FraudFlagController::class, 'index'])->name('fraud.index');
+        Route::post('fraud/scan', [Admin\FraudFlagController::class, 'scanNow'])->name('fraud.scan');
+        Route::post('fraud/{flag}/review', [Admin\FraudFlagController::class, 'review'])->whereUuid('flag')->name('fraud.review');
+        Route::get('lost-items', [LostItemController::class, 'index'])->name('lost-items.index');
+        Route::post('lost-items/{item}', [LostItemController::class, 'update'])->whereUuid('item')->name('lost-items.update');
+
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 
@@ -151,6 +158,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');
         Route::get('live-map', [LiveMapController::class, 'index'])->name('live-map.index');
         Route::get('live-map/feed', [LiveMapController::class, 'feed'])->name('live-map.feed');
+        Route::get('lost-items', [LostItemController::class, 'index'])->name('lost-items.index');
+        Route::post('lost-items/{item}', [LostItemController::class, 'update'])->whereUuid('item')->name('lost-items.update');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

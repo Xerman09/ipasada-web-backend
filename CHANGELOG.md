@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Safety and fraud (Phase 7)**: a new admin page, Fraud flags (Compliance), lists signals found
+  by a scan that runs every 15 minutes: one phone used by 3 or more accounts or by both a driver
+  and a passenger, a driver and passenger who finished 5 or more rides together in 7 days, a
+  driver's app caught faking GPS 3 or more times in 7 days, and a passenger with 3 or more
+  high-risk bookings in 7 days. Each flag explains itself and links to the people involved; an
+  admin records "acted on it" or dismisses it with a note. A reviewed flag only comes back when the
+  activity grows, and the earlier note stays with it. A second new page, Lost and found (admins
+  under Overview, presidents under My TODA), tracks "left something" help requests: the request
+  becomes an item tied to the ride, its driver and its TODA, the driver is asked to check the
+  tricycle, and the admin or that TODA's president marks it found, returned or not found. The
+  passenger is told at each step and the help request closes with it. When a driver reports a
+  found item for a ride, the passenger is told right away. Requests sent before this change are
+  not converted.
 - **Money controls (Phase 6)**: fare changes now need an admin. When a TODA president saves new
   fare rules or adds a peak-hour window, it goes to a new admin page, Fare changes (Money), and
   passengers keep paying the old fares until an admin approves; a rejection carries a reason. The

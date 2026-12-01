@@ -6,6 +6,7 @@ use App\Services\AnnouncementService;
 use App\Services\DispatchService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
+use App\Services\FraudScanService;
 use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -85,3 +86,10 @@ Schedule::call(fn () => app(TodaDocumentCheckService::class)->collect())
     ->everyFiveMinutes()
     ->withoutOverlapping()
     ->when(fn () => TodaDocumentCheckService::enabled());
+
+// Fraud flags: shared phones, frequent driver–passenger pairs, faked GPS, repeated high-risk bookings.
+Schedule::call(fn () => app(FraudScanService::class)->scan())
+    ->name('fraud-scan')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
