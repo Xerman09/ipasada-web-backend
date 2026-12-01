@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
+use App\Http\Controllers\Api\V1\DriverConductNoticeController;
 use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
@@ -102,6 +103,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/ratings', [DriverInsightsController::class, 'ratings']);
         Route::get('/earnings', [DriverInsightsController::class, 'earnings']);
         Route::get('/renewals', [DriverRenewalController::class, 'index']);
+        Route::get('/conduct', [DriverConductNoticeController::class, 'index']);
+        Route::post('/conduct/{action}/acknowledge', [DriverConductNoticeController::class, 'acknowledge'])->whereUuid('action');
         Route::post('/renewals', [DriverRenewalController::class, 'store'])->middleware('throttle:20,60');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.

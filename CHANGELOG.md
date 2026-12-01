@@ -5,6 +5,17 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Driver discipline record (Phase 2)**: each driver has a conduct page in the portal (Admin:
+  driver page → Conduct record, or a driver's name on Ratings; TODA presidents: Driver ratings →
+  driver name). It shows one timeline of warnings and suspensions, 1–2 star ratings, support requests
+  about the driver's trips and SOS alerts on them, with links to each ride, and an "Act on this" link
+  that ties a new action to that ride. Admins give warnings and suspensions of 1 to 90 days (with a
+  reason the driver sees), end a suspension early or withdraw a warning; TODA presidents can give
+  warnings to their own drivers only. A suspension takes the driver out of every queue and ends by
+  itself (checked every 5 minutes). Conduct holds are tracked apart from expired-paper holds
+  (`driver_profiles.conduct_hold`), so ending one never reactivates a driver the other still holds.
+  Drivers read their notices with `GET /driver/conduct` and mark them read; every action sends a
+  push notification and is written to the audit trail. Run `php artisan migrate`.
 - **Renewed papers (Phase 1)**: working drivers (approved, or on hold because a paper expired) send
   a renewed license, MTOP franchise or NBI clearance with `POST /driver/renewals` (photo or PDF in the
   private vault, plus the new expiry date) and see its status with `GET /driver/renewals`. Admins

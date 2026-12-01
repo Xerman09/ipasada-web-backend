@@ -93,6 +93,12 @@ class DriverComplianceService
         if ($this->expiredItems($profile->fresh())[1] !== []) {
             return false;
         }
+        // Papers are fine now, but a conduct suspension still holds the driver (DriverConductService).
+        if ($profile->conduct_hold) {
+            $profile->update(['compliance_hold' => false, 'verification_status' => 'SUSPENDED']);
+
+            return false;
+        }
         $profile->update(['verification_status' => 'APPROVED', 'compliance_hold' => false]);
 
         return true;

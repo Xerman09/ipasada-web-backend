@@ -69,7 +69,7 @@
                                 $flag = ((float) $d->average < $flagBelow && $d->total >= $minForFlag) || (int) $d->worst === 1;
                             @endphp
                             <tr class="{{ $flag ? 'bg-red-50/60' : '' }}">
-                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $names[$d->driver_id] ?? 'Driver' }}</span></td>
+                                <td class="table-cell">@if (isset($profiles[$d->driver_id]))<a class="body-5 text-brand-navy underline" href="{{ route($isAdmin ? 'admin.conduct.show' : 'toda.conduct.show', $profiles[$d->driver_id]) }}">{{ $names[$d->driver_id] ?? 'Driver' }}</a>@else<span class="body-5 text-brand-navy">{{ $names[$d->driver_id] ?? 'Driver' }}</span>@endif</td>
                                 <td class="table-cell">{{ $m ? ($m->toda?->code.' · '.$m->body_number) : '—' }}</td>
                                 <td class="table-cell font-mono {{ $flag ? 'text-brand-crimson' : '' }}">{{ number_format((float) $d->average, 2) }} ★</td>
                                 <td class="table-cell font-mono">{{ $d->total }}</td>

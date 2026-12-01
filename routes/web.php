@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DriverConductController;
 use App\Http\Controllers\Web\EarningsReportController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\RatingsController;
@@ -56,6 +57,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::get('drivers', [Admin\AdminDriverAuditController::class, 'index'])->name('drivers.index');
         Route::get('drivers/{driver}', [Admin\AdminDriverAuditController::class, 'show'])->name('drivers.show');
+        Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
+        Route::post('drivers/{driver}/conduct', [DriverConductController::class, 'store'])->name('conduct.store');
+        Route::post('conduct/{action}/lift', [DriverConductController::class, 'lift'])->whereUuid('action')->name('conduct.lift');
         Route::get('drivers/{driver}/documents/{document}', [Admin\AdminDriverAuditController::class, 'document'])->name('drivers.document');
         Route::post('drivers/{driver}/approve', [Admin\AdminDriverAuditController::class, 'approve'])->name('drivers.approve');
         Route::post('drivers/{driver}/reject', [Admin\AdminDriverAuditController::class, 'reject'])->name('drivers.reject');
@@ -118,6 +122,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
+        Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
+        Route::post('drivers/{driver}/conduct', [DriverConductController::class, 'store'])->name('conduct.store');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

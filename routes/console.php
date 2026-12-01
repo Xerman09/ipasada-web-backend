@@ -3,6 +3,7 @@
 use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Services\DispatchService;
+use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
 use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
@@ -57,6 +58,13 @@ Schedule::command('itrike:check-expiries')
     ->onOneServer();
 
 // Push reminders 30 and 7 days before a driver's license, MTOP or NBI clearance expires.
+// End time-limited conduct suspensions (DriverConductService).
+Schedule::call(fn () => app(DriverConductService::class)->liftEnded())
+    ->name('lift-ended-conduct-suspensions')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('itrike:remind-expiries')
     ->dailyAt('08:00')
     ->timezone('Asia/Manila')

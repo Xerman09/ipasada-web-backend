@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\RatingFeedback;
 use App\Models\Toda;
@@ -57,6 +58,7 @@ class RatingsController extends Controller
             'summary' => $summary,
             'drivers' => $drivers,
             'names' => $names,
+            'profiles' => DriverProfile::whereIn('user_id', $drivers->pluck('driver_id'))->pluck('id', 'user_id'),
             'bodies' => $bodies,
             'feedback' => $feedback,
             'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),

@@ -18,7 +18,7 @@ class EnsureDriverIsApproved
         'SUBMITTED' => 'Your application is waiting for your TODA president to review it.',
         'ENDORSED_BY_TODA' => 'Your application is waiting for final approval from iTrike.',
         'REJECTED' => 'Your application was not approved. Check your documents and apply again.',
-        'SUSPENDED' => 'Your driver account is suspended. Contact your TODA or iTrike support.',
+        'SUSPENDED' => 'Your driver account is on hold. Check Account → Conduct notices and Documents, or contact your TODA or iPasada support.',
         'EXPIRED' => 'Your license or permits have expired. Upload renewed documents to keep driving.',
     ];
 

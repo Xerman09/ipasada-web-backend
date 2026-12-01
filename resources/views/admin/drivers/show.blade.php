@@ -26,7 +26,7 @@
 @section('title', $user->full_name ?? 'Driver')
 @section('heading', $user->full_name ?? 'Unnamed driver')
 @section('breadcrumb')<a href="{{ route('admin.drivers.index') }}" class="hover:underline">Driver approvals</a>@endsection
-@section('actions')<x-status-badge :status="$driver->verification_status" class="px-3 py-1" />@endsection
+@section('actions')<a href="{{ route('admin.conduct.show', $driver) }}" class="btn-ghost"><i class="ph ph-gavel" aria-hidden="true"></i> Conduct record</a><x-status-badge :status="$driver->verification_status" class="px-3 py-1" />@endsection
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
