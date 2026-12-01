@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
+use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
@@ -92,6 +93,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/discount', [DiscountApplicationController::class, 'show']);
         Route::post('/discount', [DiscountApplicationController::class, 'store'])->middleware('throttle:5,60');
         Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
+    });
+    // Announcement banners in both apps (written in the portal).
+    Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        Route::get('/announcements', [AnnouncementController::class, 'index']);
+        Route::post('/announcements/{announcement}/dismiss', [AnnouncementController::class, 'dismiss'])->whereUuid('announcement');
     });
     // Help center in both apps: requests to iPasada support, answered in the portal.
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {

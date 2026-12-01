@@ -2,6 +2,7 @@
 
 use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
+use App\Services\AnnouncementService;
 use App\Services\DispatchService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
@@ -58,6 +59,13 @@ Schedule::command('itrike:check-expiries')
     ->onOneServer();
 
 // Push reminders 30 and 7 days before a driver's license, MTOP or NBI clearance expires.
+// Push notifications for announcements that have started (AnnouncementService).
+Schedule::call(fn () => app(AnnouncementService::class)->sendDuePushes())
+    ->name('send-announcement-pushes')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // End time-limited conduct suspensions (DriverConductService).
 Schedule::call(fn () => app(DriverConductService::class)->liftEnded())
     ->name('lift-ended-conduct-suspensions')

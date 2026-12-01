@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Announcements (Phase 3)**: a new portal page, Announcements (Overview for admins, My TODA for
+  presidents), publishes banners to the apps. Admins write to everyone, all drivers, one TODA's
+  drivers or all passengers, and can send promos, which only reach passengers who turned promos on
+  (`users.notify_promos`); a TODA president writes only to their own drivers. Each has an optional
+  start and end time (Philippine time) and an optional push notification, sent once when it starts
+  by a job that runs every minute (no queue worker needed). The list shows live, scheduled and ended
+  announcements, how many people each reaches, and how many phones got the push; "End now" takes a
+  banner down. The apps read them with `GET /announcements` and hide one with
+  `POST /announcements/{id}/dismiss`. Run `php artisan migrate`.
 - **Driver discipline record (Phase 2)**: each driver has a conduct page in the portal (Admin:
   driver page → Conduct record, or a driver's name on Ratings; TODA presidents: Driver ratings →
   driver name). It shows one timeline of warnings and suspensions, 1–2 star ratings, support requests

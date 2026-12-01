@@ -6,6 +6,7 @@
             ['Overview', [
                 ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['SOS command center', 'admin.sos.index', 'admin.sos.*', 'ph-siren'],
+                ['Announcements', 'admin.announcements.index', 'admin.announcements.*', 'ph-megaphone'],
                 ['Support inbox', 'admin.support.index', 'admin.support.*', 'ph-chats-circle', \App\Models\SupportTicket::where('status', 'OPEN')->count()],
             ]],
             ['Network', [
@@ -40,6 +41,7 @@
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
                 ['Rides', 'toda.rides.index', 'toda.rides.*', 'ph-path'],
+                ['Announcements', 'toda.announcements.index', 'toda.announcements.*', 'ph-megaphone'],
                 ['Driver ratings', 'toda.ratings.index', 'toda.ratings.*', 'ph-star'],
             ]],
             ['Operations', [

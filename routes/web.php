@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\Admin;
+use App\Http\Controllers\Web\AnnouncementManagerController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DriverConductController;
@@ -93,6 +94,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('passengers/{passenger}/unsuspend', [Admin\PassengerManagementController::class, 'unsuspend'])->whereUuid('passenger')->name('passengers.unsuspend');
         Route::post('passengers/{passenger}/settle-penalty', [Admin\PassengerManagementController::class, 'settlePenalty'])->whereUuid('passenger')->name('passengers.settle-penalty');
 
+        Route::get('announcements', [AnnouncementManagerController::class, 'index'])->name('announcements.index');
+        Route::post('announcements', [AnnouncementManagerController::class, 'store'])->name('announcements.store');
+        Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');
+
         Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
         Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
         Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
@@ -124,6 +129,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
         Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
         Route::post('drivers/{driver}/conduct', [DriverConductController::class, 'store'])->name('conduct.store');
+        Route::get('announcements', [AnnouncementManagerController::class, 'index'])->name('announcements.index');
+        Route::post('announcements', [AnnouncementManagerController::class, 'store'])->name('announcements.store');
+        Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');
