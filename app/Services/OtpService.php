@@ -137,6 +137,7 @@ class OtpService
 
         if ($response->failed()) {
             Log::error('OTP SMS failed', ['status' => $response->status()]);
+            SmsService::recordFailure('code', $phoneNumber, $response->status(), mb_substr((string) $response->body(), 0, 200));
 
             throw new RuntimeException('Could not send the SMS code. Try again in a moment.');
         }

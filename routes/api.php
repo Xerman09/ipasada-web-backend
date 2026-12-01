@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
 use App\Http\Controllers\Api\V1\DriverConductNoticeController;
@@ -93,6 +94,14 @@ Route::prefix('v1')->group(function () {
         Route::get('/discount', [DiscountApplicationController::class, 'show']);
         Route::post('/discount', [DiscountApplicationController::class, 'store'])->middleware('throttle:5,60');
         Route::get('/data-export', [PassengerAccountController::class, 'export'])->middleware('throttle:5,60');
+    });
+    // Help center FAQs and the published Terms / Privacy Policy (edited in the portal; public).
+    Route::get('/content/faqs', [ContentController::class, 'faqs'])->middleware('throttle:60,1');
+    Route::get('/content/legal/{slug}', [ContentController::class, 'legal'])->whereIn('slug', ['terms', 'privacy'])->middleware('throttle:60,1');
+    // "We updated our Terms": what the signed-in user must accept again, and recording it.
+    Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        Route::get('/me/consents/pending', [ContentController::class, 'pending']);
+        Route::post('/me/consents/accept', [ContentController::class, 'accept'])->middleware('throttle:10,1');
     });
     // Announcement banners in both apps (written in the portal).
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {

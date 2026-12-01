@@ -33,15 +33,25 @@ class SmsService
             ]);
         } catch (Throwable $e) {
             Log::error('SMS failed', ['to' => $this->mask($phoneNumber), 'error' => $e->getMessage()]);
+            self::recordFailure('message', $phoneNumber, null, $e->getMessage());
 
             return false;
         }
 
         if ($response->failed()) {
             Log::error('SMS rejected', ['to' => $this->mask($phoneNumber), 'status' => $response->status()]);
+            self::recordFailure('message', $phoneNumber, $response->status(), mb_substr((string) $response->body(), 0, 200));
         }
 
         return $response->successful();
+    }
+
+    /** For the System health page: a text that did not go out (number masked, no message text). */
+    public static function recordFailure(string $purpose, string $phone, ?int $status, ?string $error): void
+    {
+        rescue(fn () => app(ActivityLoggerService::class)->log('sms_failed', null, null, [
+            'purpose' => $purpose, 'to' => substr($phone, 0, 6).'***'.substr($phone, -2), 'status' => $status, 'error' => $error,
+        ]), report: false);
     }
 
     /** Semaphore expects 09XXXXXXXXX. */

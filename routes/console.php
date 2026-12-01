@@ -8,6 +8,7 @@ use App\Services\DispatchService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
 use App\Services\FraudScanService;
+use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -102,3 +103,8 @@ Schedule::call(fn () => app(DataRetentionService::class)->run())
     ->timezone('Asia/Manila')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Heartbeat for the System health page: shows the scheduler is running.
+Schedule::call(fn () => SystemHealthService::beat())
+    ->name('health-heartbeat')
+    ->everyMinute();

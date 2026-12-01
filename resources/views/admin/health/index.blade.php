@@ -1,0 +1,84 @@
+@extends('layouts.portal')
+
+@php
+    $dot = fn ($ok) => $ok === null ? 'bg-slate-300' : ($ok ? 'bg-brand-emerald' : 'bg-brand-crimson');
+    $n = fn ($v) => $v === null ? '—' : number_format($v);
+@endphp
+@section('title', 'System health')
+@section('heading', 'System health')
+@section('breadcrumb', 'System')
+@section('actions')<a href="{{ route('admin.health.index') }}" class="btn-ghost"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Refresh</a>@endsection
+
+@section('content')
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="card p-5">
+            <p class="caption-4 flex items-center gap-2 text-slate-500"><span class="size-2.5 rounded-full {{ $dot($scheduler['ok']) }}" aria-hidden="true"></span> Scheduled tasks</p>
+            <p class="heading-6 mt-2 text-brand-navy">{{ $scheduler['ok'] ? 'Running' : 'Not running' }}</p>
+            <p class="caption-5 text-slate-500">{{ $scheduler['last_run'] ? 'Last ran '.$scheduler['last_run']->diffForHumans() : 'No run recorded yet' }}. Expiry checks, announcements, fraud scans and data cleanup depend on it.</p>
+        </div>
+        <div class="card p-5">
+            <p class="caption-4 flex items-center gap-2 text-slate-500"><span class="size-2.5 rounded-full {{ $dot(($queue['stuck'] ?? 0) === 0 && $failedJobCount === 0 ? true : false) }}" aria-hidden="true"></span> Background jobs</p>
+            <p class="heading-6 mt-2 text-brand-navy">{{ $n($queue['waiting']) }} waiting · {{ $n($failedJobCount) }} failed</p>
+            <p class="caption-5 text-slate-500">{{ $n($queue['running']) }} running, {{ $n($queue['stuck']) }} stuck, {{ $n($queue['delayed']) }} scheduled later ({{ $queue['driver'] }} queue).</p>
+        </div>
+        <div class="card p-5">
+            <p class="caption-4 flex items-center gap-2 text-slate-500"><span class="size-2.5 rounded-full {{ $dot($sms['count'] === 0) }}" aria-hidden="true"></span> Text messages</p>
+            <p class="heading-6 mt-2 text-brand-navy">{{ $n($sms['count']) }} failed in {{ $days }} days</p>
+            <p class="caption-5 text-slate-500">
+                @if (! $credits['configured']) SMS is not set up (no SEMAPHORE_API_KEY); codes and SOS texts are only logged.
+                @elseif ($credits['credits'] === null) Could not read the SMS credit balance.
+                @else {{ number_format($credits['credits'], 0) }} SMS credits left{{ $credits['credits'] < 500 ? ' — top up soon' : '' }}.
+                @endif
+            </p>
+        </div>
+        <div class="card p-5">
+            <p class="caption-4 flex items-center gap-2 text-slate-500"><span class="size-2.5 rounded-full {{ $dot($webhooks['count'] === 0) }}" aria-hidden="true"></span> Payment webhooks</p>
+            <p class="heading-6 mt-2 text-brand-navy">{{ $n($webhooks['count']) }} turned away in {{ $days }} days</p>
+            <p class="caption-5 text-slate-500">Bad signatures, unknown payments or a provider that is not set up.</p>
+        </div>
+    </div>
+
+    <div class="mb-6 flex flex-wrap gap-3">
+        @foreach ($services as $name => $ok)
+            <span class="caption-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1"><span class="size-2 rounded-full {{ $dot($ok) }}" aria-hidden="true"></span>{{ $name }} {{ $ok ? 'connected' : 'not reachable' }}</span>
+        @endforeach
+    </div>
+
+    <section class="card mb-6 overflow-hidden">
+        <div class="p-6"><h2 class="heading-6 text-brand-navy">Failed background jobs</h2>
+            <p class="caption-5 text-slate-500">Retry sends a job back to the queue; remove it when it no longer matters.</p></div>
+        @if ($failedJobs->isEmpty())
+            <x-empty-state icon="ph-check-circle" title="No failed jobs" />
+        @else
+            <ul class="divide-y divide-slate-100">
+                @foreach ($failedJobs as $j)
+                    <li class="flex flex-wrap items-center gap-3 px-6 py-3">
+                        <div class="min-w-0 flex-1"><p class="body-5 text-brand-navy">{{ $j['job'] }} <span class="caption-5 text-slate-500">· {{ $j['queue'] }} · {{ $j['failed_at']->diffForHumans() }}</span></p>
+                            <p class="caption-5 truncate font-mono text-slate-500" title="{{ $j['error'] }}">{{ $j['error'] }}</p></div>
+                        <form method="POST" action="{{ route('admin.health.retry', $j['uuid']) }}">@csrf<button class="btn-ghost">Retry</button></form>
+                        <form method="POST" action="{{ route('admin.health.forget', $j['uuid']) }}">@csrf<button class="btn-ghost text-brand-crimson">Remove</button></form>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+        @foreach ([['Failed text messages', $sms, 'ph-chat-slash', fn ($v) => (($v['purpose'] ?? '') === 'code' ? 'Sign-in code' : 'Message').' to '.($v['to'] ?? '?').(isset($v['status']) ? ' · HTTP '.$v['status'] : '')],
+                   ['Turned-away payment webhooks', $webhooks, 'ph-credit-card', fn ($v) => ($v['provider'] ?? '?').' · '.($v['reason'] ?? '').(isset($v['reference']) ? ' · ref '.$v['reference'] : '')]] as [$title, $data, $icon, $line])
+            <section class="card overflow-hidden">
+                <div class="p-6"><h2 class="heading-6 text-brand-navy">{{ $title }}</h2></div>
+                @if ($data['recent']->isEmpty())
+                    <x-empty-state :icon="$icon" title="None" />
+                @else
+                    <ul class="divide-y divide-slate-100">
+                        @foreach ($data['recent'] as $e)
+                            <li class="px-6 py-3"><p class="body-6 text-brand-navy">{{ $line($e->new_values ?? []) }}</p>
+                                <p class="caption-5 text-slate-500">{{ $e->created_at->format('M j, g:i A') }}{{ ! empty($e->new_values['error']) ? ' · '.\Illuminate\Support\Str::limit($e->new_values['error'], 80) : '' }}</p></li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+        @endforeach
+    </div>
+@endsection

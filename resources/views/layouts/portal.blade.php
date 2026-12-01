@@ -40,6 +40,9 @@
                 ['Portal accounts', 'admin.users.index', 'admin.users.*', 'ph-user-gear'],
                 ['Configuration', 'admin.config.index', 'admin.config.*', 'ph-sliders-horizontal'],
                 ['App releases', 'admin.releases.index', 'admin.releases.*', 'ph-package'],
+                ['Help center', 'admin.content.faqs', 'admin.content.faqs*', 'ph-question'],
+                ['Terms and privacy', 'admin.content.legal', 'admin.content.legal*', 'ph-file-text'],
+                ['System health', 'admin.health.index', 'admin.health.*', 'ph-heartbeat', \App\Services\SystemHealthService::alertCount()],
             ]],
         ]
         : [

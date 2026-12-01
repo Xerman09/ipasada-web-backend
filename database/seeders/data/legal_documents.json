@@ -1,0 +1,161 @@
+[
+  {
+    "doc": "TERMS_OF_SERVICE",
+    "version": "1.0",
+    "title": "Terms of Service",
+    "effective": "29 November 2026",
+    "intro": "These terms are the agreement between you and iPasada when you use the iPasada passenger app or the iPasada Rider app. Please read them before you create an account. You accept them by ticking the box at sign-up.",
+    "sections": [
+      {
+        "heading": "1. What iPasada is",
+        "body": [
+          "iPasada is a booking app that connects passengers with tricycle drivers who belong to a registered TODA (Tricycle Operators and Drivers Association) in their town or city.",
+          "iPasada does not own tricycles or employ drivers. Each driver and their TODA are responsible for the ride itself, and must follow the franchise and traffic rules of their local government."
+        ]
+      },
+      {
+        "heading": "2. Your account",
+        "body": [
+          "• If you are under 18, a parent or guardian must agree to these terms for you and is responsible for your account.",
+          "• Give your real name and a mobile number you own. One person, one account.",
+          "• Keep your password and the codes we text you private. Never share a one-time code, not even with someone who says they are from iPasada.",
+          "• You are responsible for bookings made from your account. Tell us right away if you think someone else is using it."
+        ]
+      },
+      {
+        "heading": "3. Booking and riding",
+        "body": [
+          "• Set your pickup point accurately and be there when your driver arrives.",
+          "• The fare is shown before you confirm. It follows the fare matrix approved for that TODA, plus any discount you are entitled to.",
+          "• Treat your driver with respect, keep to the seating limit of the tricycle, and do not bring anything illegal or dangerous on board.",
+          "• A driver may decline or end a ride if a passenger is violent, clearly drunk or puts anyone in danger."
+        ]
+      },
+      {
+        "heading": "4. Fares, payment and discounts",
+        "body": [
+          "• You can pay in cash or, where offered, through GCash or Maya. Pay the fare shown in the app; drivers should not ask for more.",
+          "• Students, senior citizens and persons with disability get the discount the law gives them once their ID has been verified.",
+          "• If you think you were charged the wrong amount, report it through Help center within 7 days."
+        ]
+      },
+      {
+        "heading": "5. Cancellations and no-shows",
+        "body": [
+          "• You can cancel a booking for free before a driver accepts it.",
+          "• Repeatedly cancelling after a driver is on the way, or not showing up at your pickup point, counts as a no-show. Too many no-shows can pause your account for a while."
+        ]
+      },
+      {
+        "heading": "6. Safety features",
+        "body": [
+          "Share trip, emergency contacts and the SOS button are there to help, but they do not replace the police or emergency services. In an emergency, call 911 first.",
+          "Pressing SOS sends your live location to your emergency contact and alerts iPasada and the TODA. Do not use it as a prank; false alarms can get an account suspended."
+        ]
+      },
+      {
+        "heading": "7. Things you must not do",
+        "body": [
+          "• Use the app for anything illegal, or to harass, threaten or cheat anyone.",
+          "• Create fake bookings, fake ratings or more than one account.",
+          "• Copy, reverse-engineer or overload the app or its servers."
+        ]
+      },
+      {
+        "heading": "8. Suspension and closing your account",
+        "body": [
+          "We may pause or close an account that breaks these terms, after telling you why when we can. You can close your account at any time from Account → Delete account."
+        ]
+      },
+      {
+        "heading": "9. Our responsibility",
+        "body": [
+          "We work to keep iPasada available and accurate, but we cannot promise that it will always work, that a driver will always be nearby, or that maps and arrival times are exact.",
+          "To the extent the law allows, iPasada is not liable for loss caused by a driver, another passenger or events outside our control. Nothing in these terms takes away rights you have under Philippine consumer law."
+        ]
+      },
+      {
+        "heading": "10. Changes, disputes and governing law",
+        "body": [
+          "If we change these terms in a way that matters, we will tell you in the app and ask you to accept the new version before you book again.",
+          "These terms are governed by the laws of the Philippines. Let us try to settle any complaint with you first through iPasada support, through Help center in the app."
+        ]
+      }
+    ]
+  },
+  {
+    "doc": "PRIVACY_POLICY",
+    "version": "1.1",
+    "title": "Privacy Policy",
+    "effective": "29 November 2026",
+    "intro": "This policy explains what personal data iPasada collects, why, who sees it and how long we keep it, as required by the Data Privacy Act of 2012 (Republic Act No. 10173), its implementing rules and the issuances of the National Privacy Commission (NPC).",
+    "sections": [
+      {
+        "heading": "1. What we collect",
+        "body": [
+          "• Account details: name, mobile number, password (stored scrambled), birthday, sex, email if you give one, and home barangay and city.",
+          "• Emergency contact: the name, relationship and number you add.",
+          "• Trip data: pickup and drop-off points, your location while a booking is active, fares, payment method, ratings and reports.",
+          "• Verification, only if you choose it: a selfie and a photo of your ID, used to confirm a discount or for rides that need a verified passenger.",
+          "• Device data: a device identifier, app version and the notification token, to keep your account secure and send ride updates.",
+          "• For drivers: driver’s license, tricycle franchise papers and TODA membership."
+        ]
+      },
+      {
+        "heading": "2. Why we use it",
+        "body": [
+          "• To create and protect your account (lawful basis: your consent and our contract with you).",
+          "• To match you with a driver, show your ride live and calculate the fare.",
+          "• To keep rides safe: SOS alerts, trip sharing and looking into reports.",
+          "• To meet legal duties, such as answering a lawful order from a court or the police.",
+          "We do not sell your personal data, and we do not send marketing messages unless you turn them on."
+        ]
+      },
+      {
+        "heading": "3. Who can see it",
+        "body": [
+          "• Your driver sees your first name, pickup point and destination for the ride they accept.",
+          "• Your TODA sees rides made with its drivers, to handle complaints and fares.",
+          "• Your emergency contact gets a text with a live link only when you press SOS or share a trip.",
+          "• Service providers that host our servers and send texts, under contracts that require them to protect your data.",
+          "• Government authorities, only when the law requires it."
+        ]
+      },
+      {
+        "heading": "4. How long we keep it",
+        "body": [
+          "• Detailed GPS tracks: 90 days, unless an SOS was raised on that ride.",
+          "• Ride and payment records: as long as tax and transport rules require.",
+          "• Verification photos: until they are checked, then only the result is kept unless the law needs more.",
+          "• When you delete your account, we delete or anonymise the rest of your data, except what we must keep by law."
+        ]
+      },
+      {
+        "heading": "5. How we protect it",
+        "body": [
+          "Your data travels over encrypted connections. ID photos and documents are stored encrypted and only trained reviewers can open them. Staff access is limited to what their job needs and is logged.",
+          "If a breach puts your data at real risk, we will tell you and the NPC within the time the law sets."
+        ]
+      },
+      {
+        "heading": "6. Your rights under RA 10173",
+        "body": [
+          "You have the right to be informed, to access your data, to object, to have it corrected, erased or blocked, to data portability, to withdraw your consent, to claim damages, and to file a complaint with the National Privacy Commission.",
+          "Withdrawing consent means we can no longer run your account, because rides cannot be booked without it. We reply to requests within 15 working days."
+        ]
+      },
+      {
+        "heading": "7. Contact our Data Protection Officer",
+        "body": [
+          "Send privacy questions and requests to the iPasada Data Protection Officer through iPasada support, through Help center in the app. You can also reach the National Privacy Commission at privacy.gov.ph."
+        ]
+      },
+      {
+        "heading": "8. Changes to this policy",
+        "body": [
+          "If we change how we use your data, we will show you the new policy in the app and ask for your consent again where the law requires it."
+        ]
+      }
+    ]
+  }
+]

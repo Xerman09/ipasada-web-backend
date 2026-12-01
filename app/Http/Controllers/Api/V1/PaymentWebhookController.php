@@ -39,12 +39,14 @@ class PaymentWebhookController extends Controller
         $method = self::PROVIDERS[strtolower($provider)] ?? abort(404, 'Unknown payment provider.');
         $secret = (string) config('services.payments.'.strtolower($provider).'.webhook_secret');
         if ($secret === '') {
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Provider not configured']);
             abort(503, 'This payment provider is not configured.');
         }
 
         $expected = hash_hmac('sha256', $request->getContent(), $secret);
         if (! hash_equals($expected, strtolower((string) $request->header('X-Signature')))) {
             Log::warning('Payment webhook with a bad signature', ['provider' => $method, 'ip' => $request->ip()]);
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Bad signature', 'ip' => $request->ip()]);
 
             return response()->json(['message' => 'Invalid signature.'], 401);
         }
@@ -66,6 +68,9 @@ class PaymentWebhookController extends Controller
     private function walletTopUp(string $method, array $data, bool $paid): JsonResponse
     {
         $topUp = WalletTopup::find($data['metadata']['id']);
+        if (! ($topUp && $topUp->provider === $method)) {
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Unknown top-up', 'reference' => $data['reference_number']]);
+        }
         abort_unless($topUp && $topUp->provider === $method, 404, 'Top-up not found.');
         if ($topUp->status !== 'PENDING') {
             return response()->json(['message' => 'Already processed.', 'status' => $topUp->status]);
@@ -93,6 +98,9 @@ class PaymentWebhookController extends Controller
     private function bookingPayment(string $method, array $data, bool $paid): JsonResponse
     {
         $payment = Payment::find($data['metadata']['id']);
+        if (! ($payment && $payment->payment_method === $method)) {
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Unknown payment', 'reference' => $data['reference_number']]);
+        }
         abort_unless($payment && $payment->payment_method === $method, 404, 'Payment not found.');
         if ($payment->status !== 'PENDING') {
             return response()->json(['message' => 'Already processed.', 'status' => $payment->status]);

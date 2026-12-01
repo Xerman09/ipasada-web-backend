@@ -5,6 +5,17 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **System health and content editor (Phase 10)**: a new System health page (System; general
+  and super admins) shows whether scheduled tasks are running (a heartbeat every minute), the
+  background job queue with stuck and failed jobs (retry or remove), texts that did not go out
+  (now recorded, with the number masked), payment webhooks the server turned away (bad signature,
+  unknown payment, provider not set up) and the SMS credits left at Semaphore. Two editors under
+  System: Help center questions for the passenger app, the Rider app or both, and the Terms of
+  Service and Privacy Policy as versions (write a draft, then publish it after typing the version
+  number). Publishing with "ask everyone to accept it again" makes both apps ask signed-in users to
+  agree before they go on; new sign-ups now record the published version. New public endpoints
+  /content/faqs and /content/legal/{terms|privacy}, and /me/consents/pending and /accept for the
+  apps. ContentSeeder starts both from the text the apps ship with (run it on existing installs).
 - **Privacy compliance, RA 10173 (Phase 9)**: a new Privacy page (Compliance; also open to the
   Compliance staff role) has three parts. Data requests: record a person's request for a copy of
   their data, a correction, erasure or an objection, with a 30-day due date; a copy request

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
 use App\Models\UserTrustedDevice;
+use App\Services\LegalContentService;
 use App\Services\OtpService;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
@@ -363,7 +364,9 @@ class AuthController extends Controller
      */
     private function recordConsent(User $user, Request $request): void
     {
-        foreach (['PRIVACY_POLICY' => self::PRIVACY_POLICY_VERSION, 'TERMS_OF_SERVICE' => self::TERMS_OF_SERVICE_VERSION] as $type => $version) {
+        // The version published in the portal, or the one the apps ship with when none is published.
+        $legal = app(LegalContentService::class);
+        foreach (['PRIVACY_POLICY' => $legal->currentVersion('PRIVACY_POLICY'), 'TERMS_OF_SERVICE' => $legal->currentVersion('TERMS_OF_SERVICE')] as $type => $version) {
             UserConsent::create([
                 'user_id' => $user->id,
                 'consent_type' => $type,

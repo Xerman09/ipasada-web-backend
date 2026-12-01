@@ -147,6 +147,19 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::get('audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
 
+        Route::get('health', [Admin\SystemHealthController::class, 'index'])->name('health.index');
+        Route::post('health/jobs/{uuid}/retry', [Admin\SystemHealthController::class, 'retryJob'])->whereUuid('uuid')->name('health.retry');
+        Route::post('health/jobs/{uuid}/forget', [Admin\SystemHealthController::class, 'forgetJob'])->whereUuid('uuid')->name('health.forget');
+
+        Route::get('content/faqs', [Admin\ContentController::class, 'faqs'])->name('content.faqs');
+        Route::post('content/faqs', [Admin\ContentController::class, 'storeFaq'])->name('content.faqs.store');
+        Route::put('content/faqs/{article}', [Admin\ContentController::class, 'updateFaq'])->whereUuid('article')->name('content.faqs.update');
+        Route::delete('content/faqs/{article}', [Admin\ContentController::class, 'destroyFaq'])->whereUuid('article')->name('content.faqs.destroy');
+        Route::get('content/legal', [Admin\ContentController::class, 'legal'])->name('content.legal');
+        Route::post('content/legal/draft', [Admin\ContentController::class, 'saveDraft'])->name('content.legal.draft');
+        Route::post('content/legal/{document}/publish', [Admin\ContentController::class, 'publish'])->whereUuid('document')->name('content.legal.publish');
+        Route::delete('content/legal/{document}', [Admin\ContentController::class, 'discardDraft'])->whereUuid('document')->name('content.legal.discard');
+
         Route::get('releases', [Admin\AppReleaseManagerController::class, 'index'])->name('releases.index');
         Route::post('releases', [Admin\AppReleaseManagerController::class, 'store'])->name('releases.store');
         Route::patch('releases/{release}', [Admin\AppReleaseManagerController::class, 'update'])->name('releases.update');

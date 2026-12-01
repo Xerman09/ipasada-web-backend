@@ -1,0 +1,62 @@
+[
+  {
+    "app": "PASSENGER",
+    "question": "What is the boarding PIN?",
+    "answer": "Each ride has a 4-digit PIN. Tell it to your driver when you get on, so the ride starts with the right passenger. Don’t share it before the tricycle arrives.",
+    "sort_order": 10
+  },
+  {
+    "app": "PASSENGER",
+    "question": "What’s the difference between iRide and weRide?",
+    "answer": "iRide is a tricycle just for you. weRide is a shared ride with other passengers; from a terminal, it leaves when the tricycle fills up.",
+    "sort_order": 20
+  },
+  {
+    "app": "PASSENGER",
+    "question": "Why was I asked to verify or prepay?",
+    "answer": "Some cash rides need Tier 2 identity verification or GCash/Maya prepayment first, for example rides between 9 PM and 5 AM, or if you’re new to cash rides.",
+    "sort_order": 30
+  },
+  {
+    "app": "PASSENGER",
+    "question": "What happens when I press SOS?",
+    "answer": "iPasada records the alert with your location, and texts your emergency contacts a live link to your ride.",
+    "sort_order": 40
+  },
+  {
+    "app": "PASSENGER",
+    "question": "How do I save Home or Work?",
+    "answer": "On the Ride tab, drop a pin on the place, then tap “Save place” on the fare screen.",
+    "sort_order": 50
+  },
+  {
+    "app": "DRIVER",
+    "question": "How do I join my terminal queue?",
+    "answer": "Turn on your shift on the Dashboard, go to your TODA terminal and pick it from the list. You’ll take a quick selfie first, and you need to be at the terminal.",
+    "sort_order": 10
+  },
+  {
+    "app": "DRIVER",
+    "question": "Why is my wallet locked?",
+    "answer": "A commission is taken from your credit wallet after each trip. When the balance goes below ₱0.00 the wallet locks and you can’t join a queue. Cash in at your TODA office to unlock it.",
+    "sort_order": 20
+  },
+  {
+    "app": "DRIVER",
+    "question": "What is the boarding PIN?",
+    "answer": "Each passenger has a 4-digit PIN. Ask for it when they board and enter it in the app. The ride only starts with the right PIN.",
+    "sort_order": 30
+  },
+  {
+    "app": "DRIVER",
+    "question": "The passenger didn’t show up. What do I do?",
+    "answer": "Tap “I’ve arrived” when you reach the pickup. If the passenger still hasn’t come after the 5-minute wait, you can mark a no-show from the pickup point.",
+    "sort_order": 40
+  },
+  {
+    "app": "DRIVER",
+    "question": "What should I do in an emergency?",
+    "answer": "During a trip, slide SOS on the trip screen. It alerts the iPasada command center with your location and texts your emergency contacts (add them under Account → Emergency contacts). If anyone is in danger, also call 911.",
+    "sort_order": 50
+  }
+]
