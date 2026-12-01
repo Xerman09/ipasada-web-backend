@@ -13,6 +13,7 @@ use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
 use App\Services\Kyc\HttpKycProvider;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -62,6 +63,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Production behind HTTPS: every generated link and redirect uses https.
+        if ($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
         /*
          | Custom soft-delete columns (see App\Traits\HasCustomSoftDeletes):
          | is_delete TINYINT(1) DEFAULT 0 NOT NULL, deleted_at TIMESTAMP NULL,

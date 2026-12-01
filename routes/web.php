@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\RatingsController;
 use App\Http\Controllers\Web\ServiceReportController;
 use App\Http\Controllers\Web\Toda;
 use App\Http\Controllers\Web\TodaApplicationController;
+use App\Services\SystemHealthService;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +32,15 @@ Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')-
 // Session-authenticated private channel auth for the web portal (mobile uses /api/broadcasting/auth).
 Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class, 'authenticate'])
     ->middleware(['auth']);
+
+/* ---------- Uptime check for an outside monitor: 200 when healthy, 503 when not ---------- */
+Route::get('/health/ping', function (SystemHealthService $health) {
+    $services = $health->services();
+    $scheduler = $health->scheduler()['ok'];
+    $ok = ! in_array(false, $services, true) && $scheduler;
+
+    return response()->json(['ok' => $ok, 'database' => $services['Database'], 'redis' => $services['Redis'], 'scheduler' => $scheduler], $ok ? 200 : 503);
+})->middleware('throttle:60,1')->name('health.ping');
 
 /* ---------- Public shared-trip tracking ---------- */
 Route::get('/track/{shareToken}', [PublicTrackingController::class, 'show'])->name('track.show');

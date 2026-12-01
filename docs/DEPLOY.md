@@ -1,0 +1,121 @@
+# Deploying iPasada
+
+How to put the portal and API on a server and keep it running. Written for an Ubuntu 24.04 VPS
+(any provider) with Nginx, PHP 8.2, MySQL 8.4 and Redis. The files referred to are in `deploy/`.
+
+## 1. Install the server software (once)
+
+```bash
+sudo apt update
+sudo apt install -y nginx mysql-server redis-server supervisor certbot python3-certbot-nginx unzip git \
+  php8.2-fpm php8.2-cli php8.2-mysql php8.2-redis php8.2-mbstring php8.2-xml php8.2-curl php8.2-zip php8.2-gd php8.2-bcmath php8.2-intl
+# Composer and Node 20+ as in their official install guides.
+```
+
+Create the database and a user that can also create and drop the `ipasada_restore_check`
+database (used by the weekly restore check):
+
+```sql
+CREATE DATABASE ipasada CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ipasada'@'localhost' IDENTIFIED BY 'a-long-random-password';
+GRANT ALL ON ipasada.* TO 'ipasada'@'localhost';
+GRANT ALL ON ipasada_restore_check.* TO 'ipasada'@'localhost';
+```
+
+## 2. Put the app on the server (once)
+
+```bash
+sudo mkdir -p /var/www/ipasada && sudo chown $USER:www-data /var/www/ipasada
+git clone <repository-url> /var/www/ipasada
+cd /var/www/ipasada
+cp deploy/env.production.example .env      # then fill in every empty value
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan key:generate
+php artisan migrate --force
+php artisan db:seed --force                # settings, the super admin, Help center and legal texts
+php artisan storage:link
+sudo chown -R www-data:www-data storage bootstrap/cache
+```
+
+## 3. Web server and HTTPS
+
+```bash
+sudo cp deploy/nginx/ipasada.conf /etc/nginx/sites-available/ipasada
+# edit server_name (and the PHP socket if not 8.2)
+sudo ln -s /etc/nginx/sites-available/ipasada /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d portal.example.ph
+```
+
+Then set `APP_URL=https://...` and `SESSION_SECURE_COOKIE=true` in `.env` and run
+`php artisan config:cache`.
+
+## 4. Keep background work running
+
+```bash
+sudo cp deploy/supervisor/ipasada.conf /etc/supervisor/conf.d/ipasada.conf
+sudo supervisorctl reread && sudo supervisorctl update
+sudo cp deploy/cron/ipasada /etc/cron.d/ipasada && sudo chmod 644 /etc/cron.d/ipasada
+```
+
+- **Queue workers** run background jobs (route checks, offer timeouts, notifications).
+- **Reverb** sends live updates (trip tracking, the live map, SOS).
+- **The cron line** runs scheduled tasks every minute. These include expiry reminders,
+  announcements, fraud scans, the 2 AM backup, the Sunday restore check, the 3 AM data cleanup and
+  health alerts.
+
+Check after a few minutes: the portal's **System → System health** page should show scheduled
+tasks as running, and `php artisan itrike:preflight` lists anything still missing.
+
+## 5. Backups
+
+- `php artisan itrike:backup` saves the database (gzipped SQL) and the document vault (zip, when
+  it is on local disk) to `storage/app/private/backups`, and keeps 14 days. It runs nightly at 2 AM.
+- `php artisan itrike:backup:check` restores the newest backup into a scratch database, compares
+  it with the live one and drops it again. It runs every Sunday. A backup that was never restored
+  is not a backup.
+- **Keep a copy off the server.** Either set `BACKUP_DISK` to an S3 disk, or copy the backups
+  folder elsewhere every night (for example with `rclone`). If the server is lost, local backups
+  are lost with it.
+
+**To restore** after a disaster (on a fresh install, steps 1 to 3):
+
+```bash
+gunzip -c ipasada-db-YYYYMMDD-HHMMSS.sql.gz | mysql -u ipasada -p ipasada
+unzip ipasada-vault-YYYYMMDD-HHMMSS.zip -d storage/app/vault   # if the vault was on disk
+php artisan migrate --force
+```
+
+## 6. Alerts and uptime
+
+- Set `ALERT_EMAIL` and the `MAIL_*` settings. Unhandled errors are emailed once per hour per
+  error, and `itrike:health-alerts` (every 15 minutes) emails when:
+  - backups are older than 26 hours,
+  - background jobs fail,
+  - SMS credits run low,
+  - a breach notice to the National Privacy Commission is due.
+- Point an uptime monitor (UptimeRobot, Better Stack and the like) at
+  `https://portal.example.ph/health/ping`. It answers 200 when the database, Redis and the
+  scheduler are fine and 503 otherwise. This also catches the case where the scheduler itself
+  stops, which the email alerts cannot report.
+
+## 7. Updating
+
+```bash
+cd /var/www/ipasada && bash deploy/deploy.sh
+```
+
+It puts the site in maintenance mode, pulls the code, installs dependencies and runs migrations.
+It then rebuilds the caches, restarts the workers and Reverb, brings the site back up and runs the
+preflight check.
+
+## Checklist before launch
+
+Run `php artisan itrike:preflight`. Every item should be OK, and none may be FAIL:
+- production mode with error details hidden,
+- HTTPS with secure cookies,
+- scheduled tasks running,
+- a recent backup that passed a restore check, with a copy off the server,
+- SMS and push keys set,
+- email and alerts working.

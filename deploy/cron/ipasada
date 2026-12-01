@@ -1,0 +1,3 @@
+# Scheduled tasks: expiry checks, announcements, fraud scans, backups, data cleanup, health alerts.
+# Copy to /etc/cron.d/ipasada (owned by root, mode 644). Change the path and user if needed.
+* * * * * www-data cd /var/www/ipasada && php artisan schedule:run >> /dev/null 2>&1

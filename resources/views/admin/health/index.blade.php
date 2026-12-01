@@ -44,6 +44,54 @@
         @endforeach
     </div>
 
+    <div class="mb-6 grid gap-6 lg:grid-cols-2">
+        <section class="card overflow-hidden">
+            <div class="p-6">
+                <h2 class="heading-6 text-brand-navy">Backups</h2>
+                <p class="caption-5 text-slate-500">
+                    {{ $lastBackup ? 'Last backup '.$lastBackup->diffForHumans().'.' : 'No backup yet.' }}
+                    {{ $restoreCheck ? ($restoreCheck->action === 'backup_restore_checked' ? 'Restore checked '.$restoreCheck->created_at->diffForHumans().'.' : 'The last restore check found problems.') : 'Restore never checked.' }}
+                    Every night at 2 AM; a restore check every Sunday.
+                </p>
+            </div>
+            @if ($backups->isEmpty())
+                <x-empty-state icon="ph-database" title="No backups yet" body="Run php artisan itrike:backup on the server." />
+            @else
+                <ul class="divide-y divide-slate-100">
+                    @foreach ($backups as $b)
+                        <li class="flex items-center gap-3 px-6 py-2.5">
+                            <i class="ph {{ str_ends_with($b['path'], '.zip') ? 'ph-file-zip' : 'ph-database' }} text-lg text-slate-500" aria-hidden="true"></i>
+                            <p class="body-6 min-w-0 flex-1 truncate text-brand-navy">{{ str_ends_with($b['path'], '.zip') ? 'Document vault' : 'Database' }} · {{ $b['at']->format('M j, g:i A') }}</p>
+                            <span class="caption-5 font-mono text-slate-500">{{ number_format($b['bytes'] / 1024 / 1024, 2) }} MB</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+
+        <section class="card overflow-hidden">
+            <div class="p-6">
+                <h2 class="heading-6 text-brand-navy">Go-live checklist</h2>
+                <p class="caption-5 text-slate-500">The same list as <span class="font-mono">php artisan itrike:preflight</span>. Fix every red item before launch.</p>
+            </div>
+            <div class="divide-y divide-slate-100">
+                @foreach ($checklist as $group => $items)
+                    <div class="px-6 py-3">
+                        <p class="caption-3 uppercase tracking-wider text-slate-500">{{ $group }}</p>
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($items as $i)
+                                <li class="flex items-start gap-2">
+                                    <i class="ph-fill {{ ['ok' => 'ph-check-circle text-brand-emerald', 'warn' => 'ph-warning-circle text-amber-500', 'fail' => 'ph-x-circle text-brand-crimson'][$i['status']] }} mt-0.5" aria-label="{{ $i['status'] }}"></i>
+                                    <p class="body-6 text-brand-navy">{{ $i['label'] }}<span class="caption-5 block text-slate-500">{{ $i['detail'] }}</span></p>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    </div>
+
     <section class="card mb-6 overflow-hidden">
         <div class="p-6"><h2 class="heading-6 text-brand-navy">Failed background jobs</h2>
             <p class="caption-5 text-slate-500">Retry sends a job back to the queue; remove it when it no longer matters.</p></div>

@@ -4,6 +4,8 @@ use App\Http\Middleware\EnsureDriverIsApproved;
 use App\Http\Middleware\EnsureStaffArea;
 use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\SecurityHeaders;
+use App\Services\AlertService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -31,10 +33,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff.area' => EnsureStaffArea::class,
         ]);
 
+        // Behind a load balancer or Cloudflare, so HTTPS and client IPs are seen correctly.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
+        $middleware->append(SecurityHeaders::class);
+
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Emails ALERT_EMAIL about unhandled errors in production (once per hour per error).
+        $exceptions->report(fn (Throwable $e) => AlertService::exception($e));
+
         // A unique index caught a duplicate that slipped past validation (e.g. two
         // endorsements at once): answer 422 like a validation error, not 500.
         $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) {

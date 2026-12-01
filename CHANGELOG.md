@@ -5,6 +5,26 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Go-live setup (Phase 11)**: nightly backups and everything needed to run on a server.
+  - **Backups:** `php artisan itrike:backup` (2 AM daily) saves the database as gzipped SQL,
+    written in PHP so it needs no mysqldump and keeps map columns exactly, plus the document vault
+    as a zip. It keeps 14 days.
+  - **Restore check:** `itrike:backup:check` (Sundays) restores the newest backup into a scratch
+    database and compares it with the live one. Its first run caught that generated columns could
+    not be restored; they are now left out of the dump and rebuilt by MySQL. A byte-for-byte check
+    on local data matched every table.
+  - **Go-live checklist:** `itrike:preflight` lists what production needs, each with the fix. The
+    same list and the backups are shown on System health.
+  - **Uptime check:** `/health/ping` answers 503 when the database, Redis or the scheduler is down,
+    for an outside uptime monitor.
+  - **Alert emails:** with `ALERT_EMAIL` set, unhandled errors are emailed (once per hour per
+    error), and `itrike:health-alerts` (every 15 minutes) emails about stale backups, failed jobs,
+    low SMS credits and breach notices that are due.
+  - **HTTPS and security:** HTTPS links when `APP_URL` is https, `TRUSTED_PROXIES`, and security
+    headers on every response (no framing, no sniffing, HSTS over HTTPS in production).
+  - **New `deploy/` folder:** Supervisor (queue workers and Reverb), cron, an Nginx site with
+    Certbot, a production `.env` template and `deploy.sh`.
+  - **New `docs/DEPLOY.md`:** a step-by-step server guide.
 - **System health and content editor (Phase 10)**: a new System health page (System; general
   and super admins) shows whether scheduled tasks are running (a heartbeat every minute), the
   background job queue with stuck and failed jobs (retry or remove), texts that did not go out

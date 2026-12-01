@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\SystemActivityLog;
+use Illuminate\Support\Carbon;
+
+/**
+ * The go-live checklist: settings and services production needs, each with a plain-language fix.
+ * Shown on the System health page and printed by `php artisan itrike:preflight` after a deploy.
+ * Status: ok, warn (works but should be fixed) or fail (breaks something users need).
+ */
+class GoLiveChecklist
+{
+    public function __construct(private SystemHealthService $health) {}
+
+    /** @return list<array{group: string, label: string, status: string, detail: string}> */
+    public function items(): array
+    {
+        $prod = app()->isProduction();
+        $https = str_starts_with((string) config('app.url'), 'https://');
+        $scheduler = $this->health->scheduler();
+        $backup = $this->lastBackup();
+        $restore = SystemActivityLog::whereIn('action', ['backup_restore_checked', 'backup_restore_check_failed'])->latest()->first();
+        $credits = $this->health->smsCredits();
+        $staleHours = (int) config('operations.backups.stale_hours');
+
+        $items = [
+            ['App', 'Production mode', $prod ? 'ok' : 'warn', $prod ? 'APP_ENV is production.' : 'APP_ENV is '.app()->environment().'. Set APP_ENV=production on the server.'],
+            ['App', 'Error details hidden', config('app.debug') ? ($prod ? 'fail' : 'warn') : 'ok', config('app.debug') ? 'APP_DEBUG is on, so errors show code and settings to visitors. Set APP_DEBUG=false.' : 'APP_DEBUG is off.'],
+            ['App', 'HTTPS address', $https ? 'ok' : ($prod ? 'fail' : 'warn'), $https ? 'APP_URL uses https.' : 'APP_URL is '.config('app.url').'. Use the https:// address, so links and cookies are secure.'],
+            ['App', 'Secure cookies', config('session.secure') ? 'ok' : ($prod ? 'fail' : 'warn'), config('session.secure') ? 'Sign-in cookies are only sent over HTTPS.' : 'Set SESSION_SECURE_COOKIE=true once HTTPS works.'],
+
+            ['Background work', 'Scheduled tasks', $scheduler['ok'] ? 'ok' : 'fail', $scheduler['ok'] ? 'Ran '.$scheduler['last_run']->diffForHumans().'.' : 'Not running. Add the cron line from docs/DEPLOY.md.'],
+            ['Background work', 'Queue', config('queue.default') === 'sync' ? 'warn' : 'ok', 'Jobs go to the '.config('queue.default').' queue; a Supervisor worker must run (docs/DEPLOY.md).'],
+            ['Background work', 'Live updates (Reverb)', config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key') ? 'ok' : 'warn', 'Live maps and trip tracking need the Reverb server running (docs/DEPLOY.md).'],
+
+            ['Backups', 'Last backup', $backup && $backup->gt(now()->subHours($staleHours)) ? 'ok' : 'fail', $backup ? 'Made '.$backup->diffForHumans().'.' : 'None yet. Run php artisan itrike:backup, and keep the scheduler running.'],
+            ['Backups', 'Restore check', ! $restore ? 'warn' : ($restore->action === 'backup_restore_checked' ? 'ok' : 'fail'), ! $restore ? 'Never checked. Run php artisan itrike:backup:check.' : ($restore->action === 'backup_restore_checked' ? 'Last backup restored cleanly '.$restore->created_at->diffForHumans().'.' : 'The last restore check found problems. See the audit trail.')],
+            ['Backups', 'Off-server copy', config('operations.backups.disk') === 'local' ? 'warn' : 'ok', config('operations.backups.disk') === 'local' ? 'Backups stay on this server. Set BACKUP_DISK to an S3 disk, or copy storage/app/private/backups elsewhere every night.' : 'Backups go to the '.config('operations.backups.disk').' disk.'],
+
+            ['Services', 'SMS (Semaphore)', ! $credits['configured'] ? ($prod ? 'fail' : 'warn') : ($credits['credits'] === null ? 'warn' : ($credits['credits'] < config('operations.sms_low_credits') ? 'warn' : 'ok')),
+                ! $credits['configured'] ? 'SEMAPHORE_API_KEY is empty: sign-in codes and SOS texts are not sent.' : ($credits['credits'] === null ? 'Key set, but the credit balance could not be read.' : number_format($credits['credits']).' credits left.')],
+            ['Services', 'Push notifications (FCM)', config('services.fcm.project_id') && config('services.fcm.credentials') ? 'ok' : ($prod ? 'fail' : 'warn'), config('services.fcm.project_id') && config('services.fcm.credentials') ? 'FCM project and credentials are set.' : 'FCM_PROJECT_ID or FCM_CREDENTIALS is empty: phones get no notifications.'],
+            ['Services', 'Email', in_array(config('mail.default'), ['log', 'array'], true) ? 'warn' : 'ok', in_array(config('mail.default'), ['log', 'array'], true) ? 'MAIL_MAILER is '.config('mail.default').': emails are not sent.' : 'Mail goes through '.config('mail.default').'.'],
+            ['Services', 'Error alerts', config('operations.alerts.email') ? 'ok' : 'warn', config('operations.alerts.email') ? 'Errors are emailed to '.config('operations.alerts.email').'.' : 'Set ALERT_EMAIL to get an email when something breaks.'],
+            ['Services', 'Payment webhooks', config('services.payments.gcash.webhook_secret') || config('services.payments.maya.webhook_secret') ? 'ok' : 'warn', 'GCash and Maya confirmations need GCASH_WEBHOOK_SECRET / MAYA_WEBHOOK_SECRET (only when a gateway is set up).'],
+            ['Services', 'Document vault', config('filesystems.disks.private_vault.driver') === 's3' ? 'ok' : 'warn', config('filesystems.disks.private_vault.driver') === 's3' ? 'Driver papers and IDs are on S3.' : 'Driver papers and IDs are on this server\'s disk; they are in the nightly backup.'],
+        ];
+
+        return array_map(fn ($i) => ['group' => $i[0], 'label' => $i[1], 'status' => $i[2], 'detail' => $i[3]], $items);
+    }
+
+    public function lastBackup(): ?Carbon
+    {
+        return SystemActivityLog::where('action', 'backup_completed')->latest()->value('created_at');
+    }
+}

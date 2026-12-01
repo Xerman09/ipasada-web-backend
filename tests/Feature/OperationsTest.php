@@ -1,0 +1,113 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\SystemActivityLog;
+use App\Models\Terminal;
+use App\Models\User;
+use App\Services\AlertService;
+use App\Services\BackupService;
+use App\Services\SystemHealthService;
+use Database\Seeders\SampleTodaAndFareSeeder;
+use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Phase 11: backups, the go-live checklist, the uptime check, alert emails and security headers.
+ * (The restore check creates a scratch database, which would commit the test transaction; it is
+ * exercised against a real database with `php artisan itrike:backup:check`.)
+ */
+class OperationsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        config(['operations.backups.disk' => 'backups-test']);
+        config(['filesystems.disks.backups-test' => ['driver' => 'local', 'root' => storage_path('framework/testing/disks/backups-test')]]);
+        Storage::fake('backups-test');
+        Storage::fake('private_vault');
+    }
+
+    public function test_the_database_dump_keeps_rows_and_map_columns(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'dump');
+        app(BackupService::class)->dumpDatabase($file);
+        $sql = implode('', gzfile($file));
+        @unlink($file);
+
+        $terminal = Terminal::firstOrFail();
+        $this->assertStringContainsString('CREATE TABLE `terminals`', $sql);
+        $this->assertStringContainsString("'{$terminal->id}'", $sql);
+        $this->assertMatchesRegularExpression('/INSERT INTO `terminals` .*0x[0-9A-F]{40,}/', $sql, 'the location is written as hex');
+        $this->assertStringNotContainsString('`active_body_virtual`', strstr($sql, 'INSERT INTO `driver_toda_memberships`') ?: '', 'generated columns are left out');
+    }
+
+    public function test_backup_writes_files_prunes_old_ones_and_is_logged(): void
+    {
+        Storage::disk('private_vault')->put('drivers/a/license.png', 'fake');
+        $disk = Storage::disk('backups-test');
+        $disk->put('backups/ipasada-db-20200101-020000.sql.gz', 'old');
+
+        $this->artisan('itrike:backup')->assertSuccessful();
+
+        $files = collect($disk->files('backups'));
+        $this->assertTrue($files->contains(fn ($f) => preg_match('/ipasada-db-\d{8}-\d{6}\.sql\.gz$/', $f) === 1));
+        $this->assertFalse($disk->exists('backups/ipasada-db-20200101-020000.sql.gz'), 'older than 14 days is pruned');
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'backup_completed']);
+        $this->assertCount(1, app(BackupService::class)->list() ? array_filter(app(BackupService::class)->list(), fn ($b) => str_ends_with($b['path'], '.sql.gz')) : []);
+    }
+
+    public function test_preflight_checklist_and_health_page(): void
+    {
+        $this->artisan('itrike:preflight')->expectsOutputToContain('Scheduled tasks')->assertFailed();
+
+        SystemHealthService::beat();
+        SystemActivityLog::create(['action' => 'backup_completed', 'new_values' => ['database' => 'x']]);
+        $this->actingAs(User::factory()->role(UserRole::SUPER_ADMIN)->create())->get('/admin/health')->assertOk()
+            ->assertSee('Go-live checklist')->assertSee('Backups')->assertSee('Off-server copy');
+    }
+
+    public function test_uptime_check_follows_the_scheduler(): void
+    {
+        Cache::forget(SystemHealthService::HEARTBEAT_KEY);
+        $this->getJson('/health/ping')->assertStatus(503)->assertJson(['ok' => false, 'database' => true, 'scheduler' => false]);
+        SystemHealthService::beat();
+        $this->getJson('/health/ping')->assertOk()->assertJson(['ok' => true]);
+    }
+
+    public function test_errors_and_problems_are_emailed_once_per_window(): void
+    {
+        config(['mail.default' => 'array']);
+        Cache::flush();
+        $sent = fn () => app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+
+        AlertService::exception(new \RuntimeException('Off'));
+        $this->assertCount(0, $sent()); // no ALERT_EMAIL, so nothing is sent
+
+        config(['operations.alerts.email' => 'ops@example.ph', 'operations.alerts.always' => true]);
+        $e = new \RuntimeException('Database went away');
+        AlertService::exception($e);
+        AlertService::exception($e); // same error within the hour: not sent again
+        $this->assertTrue(AlertService::problem('sms-low', 'SMS credits are low', '12 left'));
+        $this->assertFalse(AlertService::problem('sms-low', 'SMS credits are low', '12 left'));
+        $this->artisan('itrike:health-alerts')->assertSuccessful(); // no backup yet
+
+        $subjects = collect($sent())->map(fn ($m) => $m->getOriginalMessage()->getSubject())->all();
+        $this->assertSame(['[iPasada] Error: RuntimeException: Database went away', '[iPasada] SMS credits are low', '[iPasada] Backups are not running'], $subjects);
+        $this->assertSame('ops@example.ph', $sent()[0]->getOriginalMessage()->getTo()[0]->getAddress());
+    }
+
+    public function test_security_headers(): void
+    {
+        $this->get('/login')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')->assertHeaderMissing('Strict-Transport-Security');
+    }
+}

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SystemActivityLog;
 use App\Services\ActivityLoggerService;
+use App\Services\BackupService;
+use App\Services\GoLiveChecklist;
 use App\Services\SystemHealthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Artisan;
@@ -15,9 +18,13 @@ class SystemHealthController extends Controller
 {
     public function __construct(private SystemHealthService $health) {}
 
-    public function index(): View
+    public function index(GoLiveChecklist $checklist, BackupService $backups): View
     {
         return view('admin.health.index', [
+            'checklist' => collect($checklist->items())->groupBy('group'),
+            'backups' => collect(rescue(fn () => $backups->list(), [], false))->take(6),
+            'lastBackup' => $checklist->lastBackup(),
+            'restoreCheck' => SystemActivityLog::whereIn('action', ['backup_restore_checked', 'backup_restore_check_failed'])->latest()->first(),
             'scheduler' => $this->health->scheduler(),
             'services' => $this->health->services(),
             'queue' => $this->health->queue(),
