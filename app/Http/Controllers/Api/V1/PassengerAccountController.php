@@ -143,6 +143,7 @@ class PassengerAccountController extends Controller
     {
         $bookings = Booking::where('passenger_id', $user->id)->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number'])->latest()->get();
         $ratings = RatingFeedback::where('passenger_id', $user->id)->get(['booking_id', 'rating', 'feedback_text', 'created_at']);
+        $refunds = PassengerBookingController::refunds($bookings->pluck('id')->all());
 
         return [
             'exported_at' => now()->toIso8601String(),
@@ -155,7 +156,7 @@ class PassengerAccountController extends Controller
             'saved_places' => PassengerSavedPlace::where('user_id', $user->id)->get()->map->toApi(),
             'consents' => UserConsent::where('user_id', $user->id)->oldest('consented_at')->get(['consent_type', 'policy_version', 'consented_at', 'ip_address']),
             'identity_checks' => KycVerification::where('user_id', $user->id)->oldest()->get(['status', 'id_type', 'created_at']),
-            'rides' => $bookings->map(fn (Booking $b) => PassengerBookingController::historyRow($b, $ratings->firstWhere('booking_id', $b->id)?->rating))->values(),
+            'rides' => $bookings->map(fn (Booking $b) => PassengerBookingController::historyRow($b, $ratings->firstWhere('booking_id', $b->id)?->rating, $refunds[$b->id] ?? null))->values(),
             'ratings_given' => $ratings->map(fn ($r) => ['booking_id' => $r->booking_id, 'rating' => $r->rating, 'feedback' => $r->feedback_text, 'created_at' => $r->created_at?->toIso8601String()])->values(),
             'support_requests' => SupportTicket::where('user_id', $user->id)->oldest()->get()->map->toApi()->values(),
             'sos_alerts' => SosIncident::where('reported_by_user_id', $user->id)->oldest()->get(['trip_id', 'status', 'created_at', 'resolved_at']),

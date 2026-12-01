@@ -11,6 +11,7 @@ use App\Services\DispatchService;
 use App\Support\PassengerTripView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -32,15 +33,30 @@ class PassengerBookingController extends Controller
             ->latest()
             ->paginate(min(50, max(1, (int) $request->query('per_page', 20))));
         $ratings = RatingFeedback::whereIn('booking_id', $bookings->getCollection()->pluck('id'))->pluck('rating', 'booking_id');
+        $refunds = self::refunds($bookings->getCollection()->pluck('id')->all());
 
         return response()->json([
-            'data' => $bookings->getCollection()->map(fn (Booking $b) => self::historyRow($b, $ratings[$b->id] ?? null))->values(),
+            'data' => $bookings->getCollection()->map(fn (Booking $b) => self::historyRow($b, $ratings[$b->id] ?? null, $refunds[$b->id] ?? null))->values(),
             'meta' => ['current_page' => $bookings->currentPage(), 'last_page' => $bookings->lastPage(), 'total' => $bookings->total()],
         ]);
     }
 
     /** One ride as the passenger's history and data export show it; never the boarding PIN. */
-    public static function historyRow(Booking $b, ?int $rating): array
+    /** Applied fare refunds per booking: [booking_id => ['amount' => .., 'refunded_at' => ..]]. */
+    public static function refunds(array $bookingIds): array
+    {
+        if (! $bookingIds) {
+            return [];
+        }
+
+        return DB::table('money_adjustments as a')->join('payments as p', 'p.id', '=', 'a.payment_id')
+            ->where('a.kind', 'PASSENGER_REFUND')->where('a.status', 'APPLIED')->whereIn('p.booking_id', $bookingIds)
+            ->selectRaw('p.booking_id, SUM(a.amount) AS amount, MAX(a.decided_at) AS refunded_at')->groupBy('p.booking_id')->get()
+            ->mapWithKeys(fn ($r) => [$r->booking_id => ['amount' => (float) $r->amount, 'refunded_at' => $r->refunded_at ? Carbon::parse($r->refunded_at)->toIso8601String() : null]])
+            ->all();
+    }
+
+    public static function historyRow(Booking $b, ?int $rating, ?array $refund = null): array
     {
         return [
             'id' => $b->id,
@@ -57,6 +73,7 @@ class PassengerBookingController extends Controller
             ] : null,
             'created_at' => $b->created_at?->toIso8601String(),
             'dropped_off_at' => $b->dropped_off_at?->toIso8601String(),
+            'refund' => $refund,
         ];
     }
 

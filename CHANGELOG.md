@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Passenger app catch-up, backend (Phase 15)**:
+  - **Notifications inbox:** every push (refunds, lost items, discount checks, support replies,
+    wallet changes) is now also saved for the person, even when the push could not be delivered.
+    `GET /api/v1/me/notifications` gives the last 30 days with an unread count, and
+    `POST /api/v1/me/notifications/read` marks them read. It works for passengers and drivers.
+    Entries are deleted after 90 days by the retention cleanup (new Privacy setting
+    "Notifications inbox"), and when an account is erased.
+  - **Lost items:** `GET /api/v1/me/lost-items` gives the passenger's reports with status and note.
+  - **Refunds:** ride history and the passenger's data export now include `refund` (amount and
+    date) for rides whose fare was refunded.
 - **Ad analytics (Phase 14)**: how each ad is doing, from what passengers' phones report.
   - **Campaign page, new Results section:**
     - views, passengers reached, taps, tap rate and hides;

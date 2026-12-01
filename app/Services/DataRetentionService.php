@@ -19,6 +19,7 @@ class DataRetentionService
         'RETENTION_GPS_TRACK_DAYS' => ['Trip GPS tracks', 'GPS points recorded during trips. Ride records themselves stay.', 180, 30],
         'RETENTION_HELP_REQUEST_DAYS' => ['Closed help requests', 'Resolved support requests (the message text is blanked) and closed lost-and-found items.', 730, 90],
         'RETENTION_AD_EVENT_DAYS' => ['Ad views and taps', 'Each passenger’s ad views, taps and hides. The daily totals in ad reports stay.', 90, 30],
+        'RETENTION_NOTIFICATION_DAYS' => ['Notifications inbox', 'Updates in the apps’ notifications inbox (the apps show the last 30 days).', 90, 30],
         'RETENTION_AUDIT_LOG_DAYS' => ['Audit trail', 'Audit-log entries, including personal details copied into them.', 1825, 365],
     ];
 
@@ -79,6 +80,7 @@ class DataRetentionService
                 'lost_items' => DB::table('lost_items')->whereNotNull('closed_at')->where('closed_at', '<', $before),
             ],
             'RETENTION_AD_EVENT_DAYS' => ['ad_events' => DB::table('ad_events')->where('occurred_at', '<', $before)],
+            'RETENTION_NOTIFICATION_DAYS' => ['user_notifications' => DB::table('user_notifications')->where('created_at', '<', $before)],
             'RETENTION_AUDIT_LOG_DAYS' => ['system_activity_logs' => DB::table('system_activity_logs')->where('created_at', '<', $before)],
         };
     }

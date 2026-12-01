@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\DriverRenewalController;
 use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\FareEstimateController;
+use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerAccountController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
@@ -104,6 +105,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/me/consents/pending', [ContentController::class, 'pending']);
         Route::post('/me/consents/accept', [ContentController::class, 'accept'])->middleware('throttle:10,1');
     });
+    // Notifications inbox in both apps (a copy of every push), and the passenger's lost item reports.
+    Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        Route::get('/notifications', [InboxController::class, 'index']);
+        Route::post('/notifications/read', [InboxController::class, 'markRead'])->middleware('throttle:30,1');
+    });
+    Route::get('/me/lost-items', [InboxController::class, 'lostItems'])->middleware(['auth:sanctum', 'role:PASSENGER']);
     // Ads in the passenger app (campaigns approved in the portal).
     Route::middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::get('/ads', [AdController::class, 'show'])->middleware('throttle:60,1');

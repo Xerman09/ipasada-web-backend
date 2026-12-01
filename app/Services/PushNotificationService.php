@@ -4,14 +4,17 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
  * Firebase Cloud Messaging (HTTP v1) push sender. Without FCM_PROJECT_ID and a
  * service-account file (FCM_CREDENTIALS) it only writes the message to the log,
- * which is how local and testing run.
+ * which is how local and testing run. Every message is also saved to the person's notifications
+ * inbox in the app (user_notifications), whether or not the push could be delivered.
  */
 class PushNotificationService
 {
@@ -20,6 +23,8 @@ class PushNotificationService
     /** @return bool true when FCM accepted the message */
     public function send(User $user, string $title, string $body, array $data = []): bool
     {
+        $this->saveToInbox($user, $title, $body, $data);
+
         if (! $user->fcm_token) {
             return false;
         }
@@ -60,6 +65,15 @@ class PushNotificationService
         }
 
         return $response->successful();
+    }
+
+    private function saveToInbox(User $user, string $title, string $body, array $data): void
+    {
+        rescue(fn () => DB::table('user_notifications')->insert([
+            'id' => (string) Str::uuid(), 'user_id' => $user->id, 'type' => isset($data['type']) ? (string) $data['type'] : null,
+            'title' => mb_substr($title, 0, 150), 'body' => mb_substr($body, 0, 1000),
+            'data' => $data ? json_encode($data) : null, 'created_at' => now(),
+        ]), report: true);
     }
 
     private function credentials(): ?array
