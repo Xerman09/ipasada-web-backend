@@ -16,12 +16,14 @@ final class StaffAccess
         'SUPPORT' => 'Support agent',
         'FINANCE' => 'Finance',
         'COMPLIANCE' => 'Compliance',
+        'MARKETING' => 'Marketing',
     ];
 
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
         'FINANCE' => 'Earnings, demand reports, fare changes, wallet adjustments and refunds, rides and passengers.',
         'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals and the audit trail.',
+        'MARKETING' => 'Advertisers and ad campaigns only, including approving another admin’s ads.',
     ];
 
     private const PAGES = [
@@ -37,6 +39,7 @@ final class StaffAccess
             'admin.drivers.*', 'admin.conduct.*', 'admin.renewals.*', 'admin.discounts.*', 'admin.blacklist.*', 'admin.fraud.*',
             'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.rides.index', 'admin.rides.show',
         ],
+        'MARKETING' => ['admin.ads.*'],
     ];
 
     public static function allows(?User $user, string $routeName): bool

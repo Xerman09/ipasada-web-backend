@@ -55,6 +55,9 @@ Route::prefix('toda-application')->name('toda-application.')->group(function () 
     Route::post('/status', [TodaApplicationController::class, 'lookup'])->middleware('throttle:20,10')->name('lookup');
 });
 
+// Ad images, for the portal and the passenger app (ads are public content).
+Route::get('/ads/image/{campaign}', [Admin\AdCampaignController::class, 'image'])->whereUuid('campaign')->middleware('throttle:240,1')->name('ads.image');
+
 /* ---------- Portal ---------- */
 Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -169,6 +172,20 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('content/legal/draft', [Admin\ContentController::class, 'saveDraft'])->name('content.legal.draft');
         Route::post('content/legal/{document}/publish', [Admin\ContentController::class, 'publish'])->whereUuid('document')->name('content.legal.publish');
         Route::delete('content/legal/{document}', [Admin\ContentController::class, 'discardDraft'])->whereUuid('document')->name('content.legal.discard');
+
+        Route::get('ads', [Admin\AdCampaignController::class, 'index'])->name('ads.index');
+        Route::get('ads/create', [Admin\AdCampaignController::class, 'create'])->name('ads.create');
+        Route::post('ads', [Admin\AdCampaignController::class, 'store'])->name('ads.store');
+        Route::get('ads/advertisers', [Admin\AdvertiserController::class, 'index'])->name('ads.advertisers.index');
+        Route::post('ads/advertisers', [Admin\AdvertiserController::class, 'store'])->name('ads.advertisers.store');
+        Route::put('ads/advertisers/{advertiser}', [Admin\AdvertiserController::class, 'update'])->whereUuid('advertiser')->name('ads.advertisers.update');
+        Route::get('ads/{campaign}', [Admin\AdCampaignController::class, 'show'])->whereUuid('campaign')->name('ads.show');
+        Route::get('ads/{campaign}/edit', [Admin\AdCampaignController::class, 'edit'])->whereUuid('campaign')->name('ads.edit');
+        Route::put('ads/{campaign}', [Admin\AdCampaignController::class, 'update'])->whereUuid('campaign')->name('ads.update');
+        Route::delete('ads/{campaign}', [Admin\AdCampaignController::class, 'destroy'])->whereUuid('campaign')->name('ads.destroy');
+        foreach (['submit', 'withdraw', 'approve', 'reject', 'pause', 'resume', 'end'] as $step) {
+            Route::post("ads/{campaign}/{$step}", [Admin\AdCampaignController::class, $step])->whereUuid('campaign')->name("ads.{$step}");
+        }
 
         Route::get('releases', [Admin\AppReleaseManagerController::class, 'index'])->name('releases.index');
         Route::post('releases', [Admin\AppReleaseManagerController::class, 'store'])->name('releases.store');

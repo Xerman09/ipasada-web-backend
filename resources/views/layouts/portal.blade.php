@@ -36,6 +36,10 @@
                 ['Privacy', 'admin.privacy.index', 'admin.privacy.*', 'ph-lock-key', \App\Models\DataRequest::where('status', 'OPEN')->count() + \App\Models\DataBreach::where('serious_harm_likely', true)->whereNull('npc_notified_at')->count()],
                 ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],
             ]],
+            ['Advertising', [
+                ['Ad campaigns', 'admin.ads.index', 'admin.ads.*', 'ph-image-square', \App\Models\AdCampaign::where('status', 'PENDING')->where('submitted_by', '!=', $user->id)->count(), 'admin.ads.advertisers.*'],
+                ['Advertisers', 'admin.ads.advertisers.index', 'admin.ads.advertisers.*', 'ph-storefront'],
+            ]],
             ['System', [
                 ['Portal accounts', 'admin.users.index', 'admin.users.*', 'ph-user-gear'],
                 ['Configuration', 'admin.config.index', 'admin.config.*', 'ph-sliders-horizontal'],
@@ -65,7 +69,7 @@
             ]],
         ];
     if ($isAdmin) {
-        // Staff roles (support, finance, compliance) only see their own pages.
+        // Staff roles (support, finance, compliance, marketing) only see their own pages.
         $nav = collect($nav)->map(fn ($g) => [$g[0], array_values(array_filter($g[1], fn ($i) => \App\Support\StaffAccess::allows($user, $i[1])))])
             ->filter(fn ($g) => $g[1])->values()->all();
     }
@@ -113,7 +117,7 @@
                 <ul class="space-y-1">
                     @foreach ($items as $item)
                         @php [$label, $route, $pattern, $icon] = $item; $badge = $item[4] ?? 0; @endphp
-                        @php $active = request()->routeIs($pattern); @endphp
+                        @php $active = request()->routeIs(...(array) $pattern) && ! request()->routeIs(...(array) ($item[5] ?? [])); @endphp
                         <li>
                             <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
                                class="body-5 flex items-center gap-3 rounded-lg px-3 py-2 transition duration-300 ease-brand focus-visible:outline-2 focus-visible:outline-brand-amber

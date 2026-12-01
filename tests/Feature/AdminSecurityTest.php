@@ -40,6 +40,7 @@ class AdminSecurityTest extends TestCase
             'SUPPORT' => ['/admin/support', '/admin/lost-items', '/admin/passengers', '/admin/rides', '/admin/sos'],
             'FINANCE' => ['/admin/earnings', '/admin/reports/service', '/admin/fare-changes', '/admin/adjustments', '/admin/rides', '/admin/passengers'],
             'COMPLIANCE' => ['/admin/drivers', '/admin/renewals', '/admin/discounts', '/admin/fraud', '/admin/audit', '/admin/todas', '/admin/rides'],
+            'MARKETING' => ['/admin/ads', '/admin/ads/advertisers', '/admin/ads/create'],
         ];
         $superOnly = ['/admin/users', '/admin/config', '/admin/releases'];
 

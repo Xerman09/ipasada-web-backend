@@ -5,6 +5,22 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Ad management (Phase 12)**: admins can now manage ads from outside businesses for the
+  passenger app. Ads are kept apart from announcements.
+  - **Advertisers:** business name, contact person, phone, email and notes. Turning an advertiser
+    off stops all its ads.
+  - **Ad campaigns:** headline, short text, an image (JPG/PNG/WebP, up to 1 MB, at least 600 x 300)
+    and a "Learn more" link (https only, no link shorteners) or a "Call now" number. Each campaign
+    also sets the spots in the app, all passengers or chosen TODAs/towns, dates and optional
+    hours, a cap per passenger per day and a priority. A live preview shows how it will look.
+  - **Approval:** a campaign goes from draft to waiting to approved. Another admin has to approve or
+    reject it (with a reason) against a written ad policy, which bans gambling, political ads,
+    misleading claims and similar. Changing an approved ad sends it back for approval, so nothing
+    unreviewed reaches passengers. Live ads can be paused, resumed or ended. Ads that were ever
+    live are kept for reports, not deleted.
+  - **New "Marketing" staff role** that sees only the advertising pages.
+  - Every step is in the audit trail and on the campaign's history. The passenger app part comes
+    in Phase 13.
 - **Go-live setup (Phase 11)**: nightly backups and everything needed to run on a server.
   - **Backups:** `php artisan itrike:backup` (2 AM daily) saves the database as gzipped SQL,
     written in PHP so it needs no mysqldump and keeps map columns exactly, plus the document vault

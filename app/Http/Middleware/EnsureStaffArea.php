@@ -7,7 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** 403 when an admin's staff role (support, finance, compliance) does not cover this page. */
+/** 403 when an admin's staff role (support, finance, compliance, marketing) does not cover this page. */
 class EnsureStaffArea
 {
     public function handle(Request $request, Closure $next): Response
