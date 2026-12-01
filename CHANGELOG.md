@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Privacy compliance, RA 10173 (Phase 9)**: a new Privacy page (Compliance; also open to the
+  Compliance staff role) has three parts. Data requests: record a person's request for a copy of
+  their data, a correction, erasure or an objection, with a 30-day due date; a copy request
+  downloads the passenger's data as a file, and an erasure request can erase the passenger account
+  from the portal (same steps as deleting from the app, now shared in one place) after typing
+  ERASE. Breach record: log each personal data breach; when serious harm is likely the page shows
+  the 72-hour deadline to notify the National Privacy Commission and the people affected until the
+  notice dates are filled in. Retention: how many days to keep trip GPS points (180), closed help
+  requests and lost items (730) and audit-log entries (1,825), with a minimum for each, 0 to keep
+  forever, and a preview of what tonight's 3 AM cleanup would remove. Decision recorded:
+  erasing an account does not edit past audit-log entries; they leave with the audit trail's
+  retention period. Run SystemConfigurationSeeder to list the retention settings in
+  Configuration; the defaults apply without it.
 - **Admin security and roles (Phase 8)**: portal sign-in now has two steps. After the password,
   the portal texts a 6-digit code to the account's phone, and nobody is signed in until it is
   entered (the code lasts 5 minutes, the step 10). Code requests are limited per phone number, not

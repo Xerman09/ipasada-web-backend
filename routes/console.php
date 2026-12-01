@@ -3,6 +3,7 @@
 use App\Jobs\DetectRouteDeviationJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Services\AnnouncementService;
+use App\Services\DataRetentionService;
 use App\Services\DispatchService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
@@ -91,5 +92,13 @@ Schedule::call(fn () => app(TodaDocumentCheckService::class)->collect())
 Schedule::call(fn () => app(FraudScanService::class)->scan())
     ->name('fraud-scan')
     ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Removes personal data past its retention period (Privacy page, RA 10173).
+Schedule::call(fn () => app(DataRetentionService::class)->run())
+    ->name('data-retention')
+    ->dailyAt('03:00')
+    ->timezone('Asia/Manila')
     ->withoutOverlapping()
     ->onOneServer();

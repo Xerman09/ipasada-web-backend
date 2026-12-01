@@ -13,11 +13,10 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
-use App\Models\UserTrustedDevice;
+use App\Services\AccountErasureService;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -136,11 +135,16 @@ class PassengerAccountController extends Controller
      */
     public function export(Request $request): JsonResponse
     {
-        $user = $request->user();
+        return response()->json(self::exportData($request->user()));
+    }
+
+    /** The passenger's personal data, as the app's export and the portal's data-copy download give it. */
+    public static function exportData(User $user): array
+    {
         $bookings = Booking::where('passenger_id', $user->id)->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number'])->latest()->get();
         $ratings = RatingFeedback::where('passenger_id', $user->id)->get(['booking_id', 'rating', 'feedback_text', 'created_at']);
 
-        return response()->json([
+        return [
             'exported_at' => now()->toIso8601String(),
             'account' => [
                 ...AuthController::userPayload($user),
@@ -156,7 +160,7 @@ class PassengerAccountController extends Controller
             'support_requests' => SupportTicket::where('user_id', $user->id)->oldest()->get()->map->toApi()->values(),
             'sos_alerts' => SosIncident::where('reported_by_user_id', $user->id)->oldest()->get(['trip_id', 'status', 'created_at', 'resolved_at']),
             'not_included' => 'ID photos, selfies and GPS tracks are not in this file. Ask iPasada support for them.',
-        ]);
+        ];
     }
 
     /**
@@ -175,48 +179,10 @@ class PassengerAccountController extends Controller
         if (! Hash::check($data['password'], (string) $user->password)) {
             throw ValidationException::withMessages(['password' => 'That password is wrong.']);
         }
-        $profile = $user->passengerProfile;
-        abort_if(
-            Booking::where('passenger_id', $user->id)->whereIn('status', ['PENDING', 'ACCEPTED', 'BOARDED'])->exists(),
-            409,
-            'Finish or cancel your current ride before deleting your account.',
-        );
-        abort_if(
-            $profile && ($profile->is_suspended || (float) $profile->unpaid_penalty_balance > 0),
-            409,
-            'Your account has an unpaid penalty or is suspended. Contact iPasada support to close it.',
-        );
+        $blocker = app(AccountErasureService::class)->blocker($user);
+        abort_if($blocker !== null, 409, $blocker ?? '');
 
-        DB::transaction(function () use ($user, $profile) {
-            $user->tokens()->delete();
-            PassengerSavedPlace::where('user_id', $user->id)->delete();
-            UserTrustedDevice::where('user_id', $user->id)->delete();
-            UserEmergencyContact::where('user_id', $user->id)->get()->each(function (UserEmergencyContact $c) {
-                $c->forceFill(['contact_name' => 'Deleted contact', 'relationship' => null, 'contact_phone' => 'DELETED'])->save();
-                $c->delete();
-            });
-            $profile?->forceFill(['address_street' => null, 'address_barangay' => null, 'address_city' => null])->save();
-            $profile?->delete();
-
-            // Quietly: the audit log would otherwise copy the old name, number and email into a new row.
-            // The delete() below still logs that the account was deleted, without personal data.
-            $user->forceFill([
-                'full_name' => 'Deleted passenger',
-                'first_name' => null,
-                'middle_name' => null,
-                'last_name' => null,
-                'birth_date' => null,
-                'sex' => null,
-                'email' => null,
-                // Unique, so a placeholder frees the real number for a new sign-up.
-                'phone_number' => 'DEL'.substr(str_replace('-', '', (string) Str::uuid()), 0, 17),
-                'password' => Hash::make(Str::random(64)),
-                'device_fingerprint' => null,
-                'fcm_token' => null,
-                'is_active' => false,
-            ])->saveQuietly();
-            $user->delete();
-        });
+        app(AccountErasureService::class)->erase($user);
 
         return response()->json(['message' => 'Your iPasada account is deleted.']);
     }

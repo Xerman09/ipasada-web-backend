@@ -33,6 +33,7 @@
                 ['Fare discount checks', 'admin.discounts.index', 'admin.discounts.*', 'ph-percent', \App\Models\DiscountApplication::where('status', 'PENDING')->count()],
                 ['Fraud flags', 'admin.fraud.index', 'admin.fraud.*', 'ph-shield-warning', \App\Models\FraudFlag::where('status', 'OPEN')->count()],
                 ['Identity blacklist', 'admin.blacklist.index', 'admin.blacklist.*', 'ph-prohibit'],
+                ['Privacy', 'admin.privacy.index', 'admin.privacy.*', 'ph-lock-key', \App\Models\DataRequest::where('status', 'OPEN')->count() + \App\Models\DataBreach::where('serious_harm_likely', true)->whereNull('npc_notified_at')->count()],
                 ['Audit trail', 'admin.audit.index', 'admin.audit.*', 'ph-scroll'],
             ]],
             ['System', [

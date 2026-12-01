@@ -92,6 +92,16 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('lost-items', [LostItemController::class, 'index'])->name('lost-items.index');
         Route::post('lost-items/{item}', [LostItemController::class, 'update'])->whereUuid('item')->name('lost-items.update');
 
+        Route::get('privacy', [Admin\PrivacyController::class, 'index'])->name('privacy.index');
+        Route::post('privacy/requests', [Admin\PrivacyController::class, 'storeRequest'])->name('privacy.requests.store');
+        Route::get('privacy/requests/{dataRequest}', [Admin\PrivacyController::class, 'showRequest'])->whereUuid('dataRequest')->name('privacy.requests.show');
+        Route::get('privacy/requests/{dataRequest}/export', [Admin\PrivacyController::class, 'export'])->whereUuid('dataRequest')->name('privacy.requests.export');
+        Route::post('privacy/requests/{dataRequest}/erase', [Admin\PrivacyController::class, 'erase'])->whereUuid('dataRequest')->name('privacy.requests.erase');
+        Route::post('privacy/requests/{dataRequest}/close', [Admin\PrivacyController::class, 'closeRequest'])->whereUuid('dataRequest')->name('privacy.requests.close');
+        Route::post('privacy/breaches', [Admin\PrivacyController::class, 'storeBreach'])->name('privacy.breaches.store');
+        Route::post('privacy/breaches/{breach}', [Admin\PrivacyController::class, 'updateBreach'])->whereUuid('breach')->name('privacy.breaches.update');
+        Route::post('privacy/retention', [Admin\PrivacyController::class, 'updateRetention'])->name('privacy.retention.update');
+
         Route::get('blacklist', [Admin\BlacklistController::class, 'index'])->name('blacklist.index');
         Route::post('blacklist', [Admin\BlacklistController::class, 'store'])->name('blacklist.store');
 

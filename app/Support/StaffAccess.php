@@ -21,7 +21,7 @@ final class StaffAccess
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
         'FINANCE' => 'Earnings, demand reports, fare changes, wallet adjustments and refunds, rides and passengers.',
-        'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, TODAs, terminals and the audit trail.',
+        'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals and the audit trail.',
     ];
 
     private const PAGES = [
@@ -35,7 +35,7 @@ final class StaffAccess
         ],
         'COMPLIANCE' => [
             'admin.drivers.*', 'admin.conduct.*', 'admin.renewals.*', 'admin.discounts.*', 'admin.blacklist.*', 'admin.fraud.*',
-            'admin.audit.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.rides.index', 'admin.rides.show',
+            'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.rides.index', 'admin.rides.show',
         ],
     ];
 

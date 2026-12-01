@@ -14,6 +14,9 @@ class SystemConfigurationSeeder extends Seeder
             'DEFAULT_COMMISSION_RATE' => ['0.10', 'Platform commission deducted from driver wallet per trip.'],
             'MOCK_GPS_THRESHOLD_METERS' => ['50', 'GPS accuracy threshold before a location fix is rejected.'],
             'GEONAME_RADIUS_DEFAULT_METERS' => ['50', 'Default terminal geofence radius in meters.'],
+            'RETENTION_GPS_TRACK_DAYS' => ['180', 'Days to keep trip GPS points (0 keeps forever).'],
+            'RETENTION_HELP_REQUEST_DAYS' => ['730', 'Days to keep resolved help requests and closed lost items (0 keeps forever).'],
+            'RETENTION_AUDIT_LOG_DAYS' => ['1825', 'Days to keep audit-log entries (0 keeps forever).'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 

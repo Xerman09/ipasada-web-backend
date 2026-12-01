@@ -18,6 +18,9 @@ class SystemConfigController extends Controller
         'MOCK_GPS_THRESHOLD_METERS' => ['required', 'integer', 'between:5,500'],
         'GEONAME_RADIUS_DEFAULT_METERS' => ['required', 'integer', 'between:10,500'],
         'MONEY_APPROVAL_THRESHOLD' => ['required', 'numeric', 'between:0,100000'],
+        'RETENTION_GPS_TRACK_DAYS' => ['required', 'integer', 'between:0,36500'],
+        'RETENTION_HELP_REQUEST_DAYS' => ['required', 'integer', 'between:0,36500'],
+        'RETENTION_AUDIT_LOG_DAYS' => ['required', 'integer', 'between:0,36500'],
     ];
 
     public function index(): View
