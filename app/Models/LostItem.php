@@ -30,6 +30,11 @@ class LostItem extends Model
         return $this->belongsTo(User::class, 'driver_id');
     }
 
+    public function supportTicket(): BelongsTo
+    {
+        return $this->belongsTo(SupportTicket::class);
+    }
+
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class, 'booking_id');

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
+use App\Http\Controllers\Api\V1\DriverAccountController;
 use App\Http\Controllers\Api\V1\DriverConductNoticeController;
 use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
@@ -182,6 +183,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/{driver}/wallet-credit', [TodaPresidentController::class, 'walletCredit'])->whereUuid('driver');
     });
 
+    // Rider app Account extras: lost items in the driver's tricycle, and the app language.
+    Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
+        Route::get('/lost-items', [DriverAccountController::class, 'lostItems']);
+        Route::get('/preferences', [DriverAccountController::class, 'preferences']);
+        Route::patch('/preferences', [DriverAccountController::class, 'updatePreferences'])->middleware('throttle:30,1');
+    });
     // Driver credit wallet (Task 6.5). Not behind driver.approved: a suspended driver may still top up.
     Route::prefix('driver/wallet')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
         Route::get('/', [DriverWalletController::class, 'show']);

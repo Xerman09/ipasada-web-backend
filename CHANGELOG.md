@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Rider app catch-up, backend (Phase 16)**:
+  - `GET /api/v1/driver/lost-items` lists items left in the driver's tricycle, with status, note
+    and whether the driver reported it. The passenger is never named.
+  - `GET` and `PATCH /api/v1/driver/preferences` read and save the rider app's language (English
+    or Filipino).
 - **Passenger app catch-up, backend (Phase 15)**:
   - **Notifications inbox:** every push (refunds, lost items, discount checks, support replies,
     wallet changes) is now also saved for the person, even when the push could not be delivered.
