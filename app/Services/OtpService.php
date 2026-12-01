@@ -37,9 +37,10 @@ class OtpService
      * @return array{expires_in: int, mock_code?: string} mock_code only in local/testing
      *
      * @throws ValidationException for a non-mobile number
-     * @throws ThrottleRequestsException after 3 sends per hour per number or per IP
+     * @throws ThrottleRequestsException after 3 sends per hour per number or per IP (no IP limit when
+     *                                   $ipAddress is null: portal staff often share one office connection)
      */
-    public function sendOtp(string $phoneNumber, string $ipAddress): array
+    public function sendOtp(string $phoneNumber, ?string $ipAddress): array
     {
         $this->assertMobileNumber($phoneNumber);
         $this->throttle($phoneNumber, $ipAddress);
@@ -96,9 +97,9 @@ class OtpService
         throw ValidationException::withMessages(['phone_number' => $message]);
     }
 
-    private function throttle(string $phoneNumber, string $ipAddress): void
+    private function throttle(string $phoneNumber, ?string $ipAddress): void
     {
-        $keys = ["otp:throttle:phone:{$phoneNumber}", "otp:throttle:ip:{$ipAddress}"];
+        $keys = array_filter(["otp:throttle:phone:{$phoneNumber}", $ipAddress !== null ? "otp:throttle:ip:{$ipAddress}" : null]);
 
         foreach ($keys as $key) {
             if ((int) Redis::get($key) >= self::MAX_SENDS_PER_HOUR) {

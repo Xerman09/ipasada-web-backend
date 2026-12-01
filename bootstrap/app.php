@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureDriverIsApproved;
+use App\Http\Middleware\EnsureStaffArea;
 use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'toda.scope' => EnsureTodaScope::class,
             'driver.approved' => EnsureDriverIsApproved::class,
+            'staff.area' => EnsureStaffArea::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));

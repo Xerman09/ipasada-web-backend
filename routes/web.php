@@ -22,6 +22,9 @@ Route::redirect('/', '/dashboard');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    Route::get('/login/verify', [LoginController::class, 'verify'])->name('login.verify');
+    Route::post('/login/verify', [LoginController::class, 'confirm'])->middleware('throttle:10,5')->name('login.confirm');
+    Route::post('/login/resend', [LoginController::class, 'resend'])->middleware('throttle:5,10')->name('login.resend');
 });
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
@@ -48,7 +51,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
     Route::get('/dashboard/queue', [DashboardController::class, 'queue'])->name('dashboard.queue');
 
     /* Super Admin & Admin */
-    Route::middleware('role:SUPER_ADMIN,ADMIN')->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware(['role:SUPER_ADMIN,ADMIN', 'staff.area'])->prefix('admin')->name('admin.')->group(function () {
         Route::resource('todas', Admin\TodaManagementController::class)->except('show');
         Route::resource('terminals', Admin\TerminalGeofenceController::class)->except('show');
 

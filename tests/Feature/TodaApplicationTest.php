@@ -9,12 +9,14 @@ use App\Models\Toda;
 use App\Models\TodaApplication;
 use App\Models\User;
 use App\Services\DocumentCheck\FakeDocumentVerifier;
+use App\Services\OtpService;
 use App\Services\TodaDocumentCheckService;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -185,7 +187,9 @@ class TodaApplicationTest extends TestCase
 
         // The president signs in with the password chosen when applying.
         auth()->logout();
-        $this->post('/login', ['phone_number' => self::PHONE, 'password' => self::PASSWORD])->assertRedirect('/dashboard');
+        Redis::del('otp:throttle:phone:'.self::PHONE);
+        $this->post('/login', ['phone_number' => self::PHONE, 'password' => self::PASSWORD])->assertRedirect('/login/verify');
+        $this->post('/login/verify', ['code' => OtpService::MOCK_CODE])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($president);
     }
 

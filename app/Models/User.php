@@ -34,6 +34,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'staff_role',
         'toda_id',
         'device_fingerprint',
         'fcm_token',

@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Admin security and roles (Phase 8)**: portal sign-in now has two steps. After the password,
+  the portal texts a 6-digit code to the account's phone, and nobody is signed in until it is
+  entered (the code lasts 5 minutes, the step 10). Code requests are limited per phone number, not
+  per connection, so staff sharing an office connection are not blocked. People already signed in
+  stay signed in. Admins can now have a staff role: Support agent (support inbox, lost and found,
+  passengers, rides, ratings, SOS, live map, announcements), Finance (earnings, reports, fare
+  changes, adjustments and refunds, rides, passengers) or Compliance (driver approvals and
+  discipline, renewals, discounts, fraud flags, blacklist, TODAs, terminals, audit trail). Each
+  sees only its pages, in the menu and on the server. Admins without a staff role keep every page.
+  Only a super admin sets staff roles, and only a super admin can now edit another admin's account.
 - **Safety and fraud (Phase 7)**: a new admin page, Fraud flags (Compliance), lists signals found
   by a scan that runs every 15 minutes: one phone used by 3 or more accounts or by both a driver
   and a passenger, a driver and passenger who finished 5 or more rides together in 7 days, a

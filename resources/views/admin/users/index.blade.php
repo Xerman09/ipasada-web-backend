@@ -29,7 +29,7 @@
                             <tr class="hover:bg-slate-50">
                                 <td class="table-cell"><span class="body-5 text-brand-navy">{{ $u->full_name ?? 'Unnamed' }}</span><span class="caption-5 block text-slate-500">{{ $u->email }}</span></td>
                                 <td class="table-cell font-mono">{{ $u->phone_number }}</td>
-                                <td class="table-cell"><x-status-badge :status="$u->role->value" /></td>
+                                <td class="table-cell"><x-status-badge :status="$u->role->value" />@if ($u->staff_role)<span class="caption-5 block text-slate-500">{{ \App\Support\StaffAccess::ROLES[$u->staff_role] ?? '' }}</span>@endif</td>
                                 <td class="table-cell font-mono">{{ $u->toda?->code ?? '—' }}</td>
                                 <td class="table-cell"><x-status-badge :status="$u->is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
                                 <td class="table-cell text-right">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,12 +33,12 @@ class UserManagementController extends Controller
 
     public function create(Request $request): View
     {
-        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request)]);
+        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN')]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules($request));
+        $data = $this->withStaffRole($request, $request->validate($this->rules($request)));
 
         $user = User::create([...$data, 'phone_verified_at' => now(), 'is_active' => true]);
 
@@ -47,15 +48,17 @@ class UserManagementController extends Controller
     public function edit(Request $request, User $user): View
     {
         abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
+        abort_if($user->hasRole('ADMIN') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin account.');
 
-        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request)]);
+        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN')]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
         abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
+        abort_if($user->hasRole('ADMIN') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin account.');
 
-        $data = $request->validate($this->rules($request, $user));
+        $data = $this->withStaffRole($request, $request->validate($this->rules($request, $user)));
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
@@ -74,7 +77,21 @@ class UserManagementController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'role' => ['required', Rule::in(array_map(fn ($r) => $r->value, $this->assignableRoles($request)))],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'staff_role' => ['nullable', Rule::in(array_keys(StaffAccess::ROLES))],
         ];
+    }
+
+    /** Only a super admin sets staff roles, and only admins have one. */
+    private function withStaffRole(Request $request, array $data): array
+    {
+        if (! $request->user()->hasRole('SUPER_ADMIN')) {
+            unset($data['staff_role']);
+
+            return $data;
+        }
+        $data['staff_role'] = ($data['role'] ?? null) === UserRole::ADMIN->value ? ($data['staff_role'] ?? null) : null;
+
+        return $data;
     }
 
     /** Only a SUPER_ADMIN may create other admins. */

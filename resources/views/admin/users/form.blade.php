@@ -23,6 +23,20 @@
         </select>
         <p class="caption-5 mt-1 text-slate-500">Attach a TODA president to their TODA from the TODA edit page.</p>
     </div>
+    @if ($canSetStaffRole)
+        <fieldset>
+            <legend class="label">Staff role (admins only)</legend>
+            <div class="space-y-2">
+                <label class="flex items-start gap-2"><input type="radio" name="staff_role" value="" class="mt-1 accent-brand-amber" @checked(! old('staff_role', $user->staff_role))>
+                    <span><span class="body-5 text-brand-navy">General admin</span><span class="caption-5 block text-slate-500">Every admin page.</span></span></label>
+                @foreach (\App\Support\StaffAccess::ROLES as $key => $label)
+                    <label class="flex items-start gap-2"><input type="radio" name="staff_role" value="{{ $key }}" class="mt-1 accent-brand-amber" @checked(old('staff_role', $user->staff_role) === $key)>
+                        <span><span class="body-5 text-brand-navy">{{ $label }}</span><span class="caption-5 block text-slate-500">{{ \App\Support\StaffAccess::DESCRIPTIONS[$key] }}</span></span></label>
+                @endforeach
+            </div>
+            <p class="caption-5 mt-1 text-slate-500">Ignored for TODA presidents. Portal accounts, configuration and app releases stay with general admins and super admins.</p>
+        </fieldset>
+    @endif
     <div class="grid gap-4 sm:grid-cols-2">
         <x-field name="password" label="{{ $editing ? 'New password (optional)' : 'Password' }}" type="password" autocomplete="new-password" :required="! $editing" help="At least 10 characters with letters and numbers." />
         <x-field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" :required="! $editing" />

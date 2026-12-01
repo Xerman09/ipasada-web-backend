@@ -69,7 +69,7 @@
         </section>
     </div>
 
-    @if ($isAdmin && $payment && in_array($payment->status, ['PAID', 'REFUNDED'], true))
+    @if ($isAdmin && $payment && in_array($payment->status, ['PAID', 'REFUNDED'], true) && \App\Support\StaffAccess::allows(auth()->user(), 'admin.rides.refund'))
         @php $refund = \App\Models\MoneyAdjustment::where('payment_id', $payment->id)->whereIn('status', ['PENDING', 'APPLIED'])->latest()->first(); @endphp
         <section class="card mt-6 p-6">
             <h2 class="heading-6 text-brand-navy">Refund</h2>

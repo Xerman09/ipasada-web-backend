@@ -60,7 +60,12 @@
                 ['Demand and service', 'toda.reports.service', 'toda.reports.*', 'ph-chart-bar'],
             ]],
         ];
-    $roleLabel = ucwords(strtolower(str_replace('_', ' ', $user->role->value)));
+    if ($isAdmin) {
+        // Staff roles (support, finance, compliance) only see their own pages.
+        $nav = collect($nav)->map(fn ($g) => [$g[0], array_values(array_filter($g[1], fn ($i) => \App\Support\StaffAccess::allows($user, $i[1])))])
+            ->filter(fn ($g) => $g[1])->values()->all();
+    }
+    $roleLabel = \App\Support\StaffAccess::label($user);
     $initials = collect(explode(' ', $user->full_name ?? 'iT'))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
 @endphp
 <!DOCTYPE html>

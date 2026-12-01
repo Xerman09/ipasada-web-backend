@@ -8,6 +8,7 @@ use App\Models\DriverProfile;
 use App\Models\Terminal;
 use App\Models\Toda;
 use App\Models\User;
+use App\Services\OtpService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,7 +71,9 @@ class PortalAccessTest extends TestCase
     {
         $admin = User::factory()->role(UserRole::SUPER_ADMIN)->create(['password' => 'Secret12345']);
 
-        $this->post('/login', ['phone_number' => $admin->phone_number, 'password' => 'Secret12345'])->assertRedirect('/dashboard');
+        $this->post('/login', ['phone_number' => $admin->phone_number, 'password' => 'Secret12345'])->assertRedirect('/login/verify');
+        $this->assertGuest();
+        $this->post('/login/verify', ['code' => OtpService::MOCK_CODE])->assertRedirect('/dashboard');
 
         foreach (['/dashboard', '/admin/todas', '/admin/todas/create', '/admin/terminals', '/admin/terminals/create', '/admin/drivers',
             '/admin/users', '/admin/users/create', '/admin/blacklist', '/admin/sos', '/admin/config', '/admin/audit'] as $url) {
