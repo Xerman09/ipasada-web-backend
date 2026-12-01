@@ -22,6 +22,7 @@
             ]],
             ['Money', [
                 ['Earnings', 'admin.earnings.index', 'admin.earnings.*', 'ph-chart-line-up'],
+                ['Demand and service', 'admin.reports.service', 'admin.reports.*', 'ph-chart-bar'],
             ]],
             ['Compliance', [
                 ['Driver approvals', 'admin.drivers.index', 'admin.drivers.*', 'ph-identification-card'],
@@ -51,6 +52,7 @@
                 ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
                 ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
                 ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
+                ['Demand and service', 'toda.reports.service', 'toda.reports.*', 'ph-chart-bar'],
             ]],
         ];
     $roleLabel = ucwords(strtolower(str_replace('_', ' ', $user->role->value)));

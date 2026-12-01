@@ -316,6 +316,8 @@ class TerminalQueueService
 
     private function rememberLocation(User $driver, Point $location): void
     {
+        // Queue heartbeats count as online time for the driver-hours report.
+        app(DriverActivityTracker::class)->touch($driver->id);
         rescue(fn () => Redis::setex(sprintf(self::LOCATION_KEY, $driver->id), self::LOCATION_TTL_SECONDS, json_encode([
             'lat' => $location->latitude, 'lng' => $location->longitude, 'at' => now()->toIso8601String(),
         ])), report: true);

@@ -65,6 +65,7 @@ class DriverLocationService
         }
 
         $this->remember($driver, $location, $now);
+        app(DriverActivityTracker::class)->touch($driver->id, $now);
 
         $trip = Trip::where('driver_id', $driver->id)->whereIn('status', self::ACTIVE_TRIP_STATUSES)->latest()->first();
         $stored = false;

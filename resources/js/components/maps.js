@@ -181,6 +181,20 @@ export function registerMapComponents(Alpine) {
         },
     }));
 
+    /** Busiest pickup spots: a circle per spot, sized by how many bookings started there. */
+    Alpine.data('spotsMap', ({ spots = [] } = {}) => ({
+        init() {
+            const map = baseMap(this.$refs.map, spots[0] ? [spots[0].lat, spots[0].lng] : DEFAULT_CENTER, 14);
+            const max = Math.max(1, ...spots.map((s) => s.total));
+            spots.forEach((s, i) =>
+                L.circleMarker([s.lat, s.lng], { radius: 6 + 16 * (s.total / max), color: BRAND.navy, weight: 1, fillColor: BRAND.amber, fillOpacity: 0.7 })
+                    .bindTooltip(`#${i + 1} · ${Number(s.total)} bookings<br>${esc(s.label)}`)
+                    .addTo(map),
+            );
+            if (spots.length > 1) map.fitBounds(spots.map((s) => [s.lat, s.lng]), { padding: [24, 24], maxZoom: 16 });
+        },
+    }));
+
     /** Terminal editor: click to place the centre point, slider sets the geofence radius. */
     Alpine.data('pointPicker', ({ lat = null, lng = null, radius = 50, context = [] } = {}) => ({
         lat,

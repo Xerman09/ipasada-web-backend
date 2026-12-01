@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\EarningsReportController;
 use App\Http\Controllers\Web\LiveMapController;
 use App\Http\Controllers\Web\PublicTrackingController;
 use App\Http\Controllers\Web\RatingsController;
+use App\Http\Controllers\Web\ServiceReportController;
 use App\Http\Controllers\Web\Toda;
 use App\Http\Controllers\Web\TodaApplicationController;
 use Illuminate\Broadcasting\BroadcastController;
@@ -86,6 +87,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
+        Route::get('reports/service', [ServiceReportController::class, 'index'])->name('reports.service');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
 
@@ -129,6 +131,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
 
         Route::get('ratings', [RatingsController::class, 'index'])->name('ratings.index');
         Route::get('earnings', [EarningsReportController::class, 'index'])->name('earnings.index');
+        Route::get('reports/service', [ServiceReportController::class, 'index'])->name('reports.service');
         Route::get('rides', [Admin\RideLogController::class, 'index'])->name('rides.index');
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
         Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');

@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Demand and service reports (Phase 5)**: a new portal page, Demand and service (Money for admins,
+  My TODA for presidents), shows when people book (a day-by-hour grid), the 12 busiest pickup spots
+  on a map, each TODA's completion rate, cancellations, missed pickups and average waits for the
+  driver, boarding and the ride itself, and each driver's hours online, trips, passengers and share
+  of online time spent on trips. Both tables download as CSV for LGU reporting. Driver online time
+  is now counted minute by minute from trip GPS and queue check-ins (new `driver_activity_days`
+  table), so hours online only cover the time since this release; the page says so. Admins filter
+  by date range and TODA; presidents see only their own TODA.
 - **Live operations map (Phase 4)**: a new portal page, Live map (Overview for admins, My TODA for
   presidents), shows on one map the drivers whose app sent GPS in the last 10 minutes (blue on a
   trip, amber in a queue, green online), active trips with their pickups and drop-offs and a dashed
