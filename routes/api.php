@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdController;
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AppReleaseController;
@@ -102,6 +103,11 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
         Route::get('/me/consents/pending', [ContentController::class, 'pending']);
         Route::post('/me/consents/accept', [ContentController::class, 'accept'])->middleware('throttle:10,1');
+    });
+    // Ads in the passenger app (campaigns approved in the portal).
+    Route::middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::get('/ads', [AdController::class, 'show'])->middleware('throttle:60,1');
+        Route::post('/ads/events', [AdController::class, 'events'])->middleware('throttle:30,1');
     });
     // Announcement banners in both apps (written in the portal).
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {

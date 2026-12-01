@@ -5,6 +5,19 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-01
 
+- **Ad serving for the passenger app (Phase 13)**:
+  - `GET /api/v1/ads?placement=...` returns the one ad for that spot, or none. The ad must be:
+    - approved and inside its dates and hours,
+    - from an advertiser that is on, with an image,
+    - for this spot and this passenger's area (TODA or town from the location sent),
+    - not hidden today by the passenger, and under its daily cap.
+  - Higher priority wins. Among equal ads, the one the passenger saw least today wins.
+  - Passengers with promos off get ads only on the Ride tab.
+  - `POST /api/v1/ads/events` takes batches of up to 50 views, taps and hides into a new
+    `ad_events` table:
+    - a resent event is not counted twice,
+    - events older than 48 hours, or for a spot the ad is not in, are dropped.
+  - Erasing an account keeps its ad counts without the person, for advertiser reports.
 - **Ad management (Phase 12)**: admins can now manage ads from outside businesses for the
   passenger app. Ads are kept apart from announcements.
   - **Advertisers:** business name, contact person, phone, email and notes. Turning an advertiser
