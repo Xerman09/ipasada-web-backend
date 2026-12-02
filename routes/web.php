@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Web\AnnouncementManagerController;
 use App\Http\Controllers\Web\Auth\LoginController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DriverConductController;
 use App\Http\Controllers\Web\EarningsReportController;
+use App\Http\Controllers\Web\IncentiveManagerController;
 use App\Http\Controllers\Web\LiveMapController;
 use App\Http\Controllers\Web\LostItemController;
 use App\Http\Controllers\Web\PublicTrackingController;
@@ -58,6 +60,10 @@ Route::prefix('toda-application')->name('toda-application.')->group(function () 
 
 // Ad images, for the portal and the passenger app (ads are public content).
 Route::get('/ads/image/{campaign}', [Admin\AdCampaignController::class, 'image'])->whereUuid('campaign')->middleware('throttle:240,1')->name('ads.image');
+
+// Phase 22: a driver's yearly earnings summary, opened from the rider app with a 30-minute signed link.
+Route::get('/earnings-summary/{driver}/{year}', [DriverInsightsController::class, 'summaryPage'])
+    ->whereUuid('driver')->whereNumber('year')->middleware(['signed', 'throttle:30,1'])->name('earnings.summary');
 
 /* ---------- Portal ---------- */
 Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(function () {
@@ -131,6 +137,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('fare-changes/{fareRequest}/approve', [Admin\FareChangeController::class, 'approve'])->whereUuid('fareRequest')->name('fare-changes.approve');
         Route::post('fare-changes/{fareRequest}/reject', [Admin\FareChangeController::class, 'reject'])->whereUuid('fareRequest')->name('fare-changes.reject');
 
+        Route::get('incentives', [IncentiveManagerController::class, 'index'])->name('incentives.index');
+        Route::post('incentives', [IncentiveManagerController::class, 'store'])->name('incentives.store');
+        Route::post('incentives/{incentiveId}/toggle', [IncentiveManagerController::class, 'toggle'])->whereUuid('incentiveId')->name('incentives.toggle');
         Route::get('adjustments', [Admin\MoneyAdjustmentController::class, 'index'])->name('adjustments.index');
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');
@@ -244,6 +253,11 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::post('book', [Toda\AssistedBookingController::class, 'store'])->middleware('throttle:30,1')->name('bookings.store');
         Route::post('book/{bookingId}/cancel', [Toda\AssistedBookingController::class, 'cancel'])->whereUuid('bookingId')->name('bookings.cancel');
         Route::post('book/codes', [Toda\AssistedBookingController::class, 'codes'])->name('bookings.codes');
+
+        Route::get('incentives', [IncentiveManagerController::class, 'index'])->name('incentives.index');
+        Route::post('incentives', [IncentiveManagerController::class, 'store'])->name('incentives.store');
+        Route::post('incentives/{incentiveId}/toggle', [IncentiveManagerController::class, 'toggle'])->whereUuid('incentiveId')->name('incentives.toggle');
+        Route::post('incentives/awards/{awardId}/paid', [IncentiveManagerController::class, 'markPaid'])->whereUuid('awardId')->name('incentives.paid');
 
         Route::get('wallet', [Toda\TodaWalletController::class, 'index'])->name('wallet.index');
         Route::post('wallet/{wallet}/credit', [Toda\TodaWalletController::class, 'credit'])->name('wallet.credit');

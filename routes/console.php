@@ -21,6 +21,7 @@ use App\Services\LegalContentService;
 use App\Services\ScheduledRideService;
 use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
+use App\Services\VehicleCareService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -270,5 +271,13 @@ Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezon
 Schedule::call(fn () => app(ScheduledRideService::class)->tick())
     ->name('scheduled-rides')
     ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Phase 22: maintenance reminders from the rider app's Tricycle care screen, once each morning.
+Schedule::call(fn () => app(VehicleCareService::class)->sendReminders())
+    ->name('vehicle-care-reminders')
+    ->dailyAt('07:00')
+    ->timezone('Asia/Manila')
     ->withoutOverlapping()
     ->onOneServer();

@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
 use App\Http\Controllers\Api\V1\DriverAccountController;
 use App\Http\Controllers\Api\V1\DriverConductNoticeController;
+use App\Http\Controllers\Api\V1\DriverIncentiveController;
 use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
 use App\Http\Controllers\Api\V1\TripSafetyController;
+use App\Http\Controllers\Api\V1\VehicleCareController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -157,6 +159,17 @@ Route::prefix('v1')->group(function () {
     Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
         Route::get('/ratings', [DriverInsightsController::class, 'ratings']);
         Route::get('/earnings', [DriverInsightsController::class, 'earnings']);
+        // Phase 22: the yearly summary, bonuses, and tricycle care.
+        Route::get('/earnings/year', [DriverInsightsController::class, 'year']);
+        Route::post('/earnings/year/link', [DriverInsightsController::class, 'yearLink'])->middleware('throttle:10,1');
+        Route::get('/incentives', [DriverIncentiveController::class, 'index']);
+        Route::get('/vehicle-care', [VehicleCareController::class, 'index']);
+        Route::post('/vehicle-care', [VehicleCareController::class, 'store'])->middleware('throttle:30,1');
+        Route::put('/vehicle-care/{item}', [VehicleCareController::class, 'update'])->whereUuid('item');
+        Route::post('/vehicle-care/{item}/done', [VehicleCareController::class, 'done'])->whereUuid('item');
+        Route::delete('/vehicle-care/{item}', [VehicleCareController::class, 'destroy'])->whereUuid('item');
+        Route::post('/fuel-logs', [VehicleCareController::class, 'storeFuel'])->middleware('throttle:30,1');
+        Route::delete('/fuel-logs/{log}', [VehicleCareController::class, 'destroyFuel'])->whereUuid('log');
         Route::get('/renewals', [DriverRenewalController::class, 'index']);
         Route::get('/conduct', [DriverConductNoticeController::class, 'index']);
         Route::post('/conduct/{action}/acknowledge', [DriverConductNoticeController::class, 'acknowledge'])->whereUuid('action');

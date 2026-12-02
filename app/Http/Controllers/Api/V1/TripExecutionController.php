@@ -10,6 +10,7 @@ use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\ActivityLoggerService;
+use App\Services\IncentiveService;
 use App\Services\NoShowService;
 use App\Services\SettlementService;
 use App\Services\TripSafetyService;
@@ -117,11 +118,14 @@ class TripExecutionController extends Controller
 
         $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => now()]);
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
+        // Phase 22: goals, streaks and boosts reached with this passenger.
+        $bonuses = rescue(fn () => app(IncentiveService::class)->onDropOff($booking->fresh()), collect());
 
         return response()->json([
             'message' => 'Passenger dropped off.',
             'booking_status' => 'COMPLETED',
             'fare' => (float) $booking->calculated_fare,
+            'bonus' => round((float) $bonuses->sum('amount'), 2),
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
         ]);
     }

@@ -21,7 +21,7 @@ final class StaffAccess
 
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
-        'FINANCE' => 'Earnings, demand reports, fare changes, wallet adjustments and refunds, rides and passengers.',
+        'FINANCE' => 'Earnings, demand reports, fare changes, driver bonuses, wallet adjustments and refunds, rides and passengers.',
         'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals and the audit trail.',
         'MARKETING' => 'Advertisers and ad campaigns only, including approving another admin’s ads.',
     ];
@@ -32,7 +32,7 @@ final class StaffAccess
             'admin.ratings.*', 'admin.sos.*', 'admin.live-map.*', 'admin.announcements.*',
         ],
         'FINANCE' => [
-            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.adjustments.*', 'admin.rides.*',
+            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.rides.*',
             'admin.passengers.index', 'admin.passengers.show', 'admin.passengers.settle-penalty',
         ],
         'COMPLIANCE' => [

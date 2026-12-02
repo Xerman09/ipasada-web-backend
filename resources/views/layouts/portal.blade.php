@@ -26,6 +26,7 @@
                 ['Demand and service', 'admin.reports.service', 'admin.reports.service', 'ph-chart-bar'],
                 ['TODA monthly summary', 'admin.reports.monthly', 'admin.reports.monthly', 'ph-file-text'],
                 ['Fare changes', 'admin.fare-changes.index', 'admin.fare-changes.*', 'ph-currency-circle-dollar', \App\Models\FareChangeRequest::where('status', 'PENDING')->count()],
+                ['Driver bonuses', 'admin.incentives.index', 'admin.incentives.*', 'ph-coins'],
                 ['Adjustments and refunds', 'admin.adjustments.index', 'admin.adjustments.*', 'ph-arrows-left-right', \App\Models\MoneyAdjustment::where('status', 'PENDING')->where('requested_by', '!=', $user->id)->count()],
             ]],
             ['Compliance', [
@@ -67,6 +68,7 @@
             ['Operations', [
                 ['Fare setup', 'toda.fares.index', 'toda.fares.*', 'ph-currency-circle-dollar'],
                 ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
+                ['Driver bonuses', 'toda.incentives.index', 'toda.incentives.*', 'ph-coins', \App\Models\IncentiveAward::where('toda_id', $user->toda_id)->where('funded_by', 'TODA')->whereNull('paid_at')->count()],
                 ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
                 ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
                 ['Demand and service', 'toda.reports.service', 'toda.reports.service', 'ph-chart-bar'],

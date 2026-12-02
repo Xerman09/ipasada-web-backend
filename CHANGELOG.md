@@ -5,6 +5,31 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-02
 
+- **Driver earnings and incentives (Phase 22)**:
+  - **Portal → Driver bonuses** (`/admin/incentives` and `/toda/incentives`): set a **goal**
+    (a bonus for N passengers in a day or a Monday–Sunday week), a **streak** (N passengers a
+    day for several days in a row) or a **boost** (extra per passenger, on certain days and
+    hours, or "switch on now for 3 hours" for a rainy afternoon). Admins set iPasada bonuses for
+    every TODA or one TODA; these are paid into the driver's wallet the moment they are earned
+    (new wallet transaction type `INCENTIVE`). A TODA president sets bonuses for their own
+    drivers that the TODA pays in cash, and marks each one paid on the same page (the menu shows
+    how many are unpaid). Limits: ₱50 per passenger for a boost, ₱2,000 for a goal or streak.
+    Finance staff can open the page.
+  - Bonuses are checked each time a driver drops off a passenger, each earned once per day,
+    week or streak (`incentive_awards`, unique per period). Drivers get a push for goals and
+    streaks. `GET /api/v1/driver/incentives` returns progress ("3 more passengers"), boosts on
+    now and recent bonuses; the drop-off response now includes `bonus`.
+  - **Earnings** now include bonuses (`bonus` per day; kept = fares − commission + bonuses).
+    New `GET /driver/earnings/year` gives month-by-month totals, and
+    `POST /driver/earnings/year/link` returns a 30-minute signed link to a printable summary
+    page (print or save as PDF) and a CSV, for BIR or a loan application.
+  - **Tricycle care**: maintenance reminders (oil change, brakes, tires, LTO registration, and
+    the driver's own) due by date and/or by distance, and a fuel log with this month's spend and
+    km per litre (`/driver/vehicle-care`, `/driver/fuel-logs`). A daily 7:00 AM job pushes a
+    reminder three days (or 100 km) before each is due, once per due date.
+  - Why: drivers see what they earn and what to aim for, TODAs can reward their own members,
+    and the yearly summary and upkeep records help with loans and keeping the tricycle running.
+
 - **Booking without a smartphone (Phase 21)**:
   - **TODA portal → Book a ride** (`/toda/book`): the TODA president books a tricycle for
     someone standing at the terminal ("At the terminal") or who called the TODA hotline
