@@ -52,6 +52,8 @@ class AccountErasureService
             PassengerSavedPlace::where('user_id', $user->id)->delete();
             DB::table('user_notifications')->where('user_id', $user->id)->delete();
             DB::table('trip_messages')->where('sender_id', $user->id)->delete();
+            DB::table('scheduled_rides')->where('passenger_id', $user->id)->where('status', 'SCHEDULED')->update(['status' => 'CANCELLED', 'status_note' => 'Account deleted.', 'updated_at' => now()]);
+            DB::table('recurring_rides')->where('passenger_id', $user->id)->delete();
             // Ad counts stay for advertiser reports, without the person.
             DB::table('ad_events')->where('user_id', $user->id)->update(['user_id' => null]);
             UserTrustedDevice::where('user_id', $user->id)->delete();

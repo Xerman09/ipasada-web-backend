@@ -12,6 +12,7 @@ use App\Jobs\CheckDriverOfferTimeoutJob;
 use App\Models\Booking;
 use App\Models\DispatchLog;
 use App\Models\Payment;
+use App\Models\ScheduledRide;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
@@ -147,6 +148,64 @@ class DispatchService
         $terminal = $type === 'WERIDE' ? $this->terminalAt($pickup) : $this->nearestTerminalWithDriver($pickup);
 
         return $this->offerToQueue($terminal, $base, $passenger, $data['payment_method']);
+    }
+
+    /**
+     * A ride booked ahead (Phase 20) becomes a normal booking 10 minutes before pickup. If a
+     * driver accepted it in advance and is free, it goes straight to them (ACCEPTED, with a trip);
+     * otherwise it is offered to the nearest terminal line like any iRide. The passenger was not
+     * at the pickup when booking, so there is no origin check: scheduled rides are only for
+     * identity-verified passengers paying cash.
+     *
+     * @throws DispatchException NO_DRIVER when no line has a waiting driver, ACTIVE_BOOKING when
+     *                           the passenger is already on another ride
+     */
+    public function dispatchScheduled(ScheduledRide $ride): Booking
+    {
+        $passenger = $ride->passenger;
+        if (Booking::where('passenger_id', $passenger->id)->whereIn('status', self::ACTIVE_BOOKING_STATUSES)->exists()) {
+            throw new DispatchException(DispatchException::ACTIVE_BOOKING, 'You were already on another ride.');
+        }
+
+        $base = [
+            'passenger_id' => $passenger->id,
+            'scheduled_ride_id' => $ride->id,
+            'trip_type' => 'IRIDE',
+            'pickup_location' => $ride->pickupPoint(),
+            'dropoff_location' => $ride->dropoffPoint(),
+            'pickup_address' => $ride->pickup_address,
+            'dropoff_address' => $ride->dropoff_address,
+            'has_baggage' => $ride->has_baggage,
+            'pickup_note' => $ride->pickup_note,
+            'origin_risk_score' => 0,
+            'boarding_pin' => self::boardingPin(),
+            'share_token' => Str::random(64),
+        ];
+
+        $driver = $ride->driver_id ? $ride->driver : null;
+        $vehicle = $driver?->vehicles()->where('is_active', true)->latest()->first();
+        $busy = $driver && Trip::where('driver_id', $driver->id)->whereIn('status', ['ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS'])->exists();
+        if ($driver && $vehicle && ! $busy && $driver->driverProfile?->verification_status === 'APPROVED') {
+            $booking = DB::transaction(function () use ($ride, $base, $passenger, $driver, $vehicle) {
+                $trip = Trip::create(['toda_id' => $ride->toda_id, 'terminal_id' => null, 'driver_id' => $driver->id, 'vehicle_id' => $vehicle->id, 'trip_type' => 'IRIDE', 'status' => 'ASSIGNED']);
+                [$booking] = $this->createPricedBooking($ride->toda_id, $base + ['status' => 'ACCEPTED', 'trip_id' => $trip->id], $passenger, 'CASH');
+
+                return $booking;
+            });
+            // A driver waiting in a line leaves it for this ride, like after accepting an offer.
+            $slot = TerminalQueue::where('driver_id', $driver->id)->whereIn('status', ['WAITING'])->first();
+            if ($slot) {
+                $this->queue->removeFromQueue($slot, 'TRIP_DEPARTED', "Booked ride {$booking->id}.", 'ON_TRIP', ['WAITING']);
+                TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'scheduled_ride');
+            }
+            BookingDispatchUpdated::safeDispatch($booking->fresh(), 'ACCEPTED', "{$driver->full_name} is on the way for your booked ride.");
+
+            return $booking;
+        }
+
+        $terminal = $this->nearestTerminalWithDriver($ride->pickupPoint());
+
+        return $this->offerToQueue($terminal, $base, $passenger, 'CASH')['booking'];
     }
 
     /** Offers the booking to the first WAITING driver at the terminal, under the queue lock. */

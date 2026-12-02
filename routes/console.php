@@ -18,6 +18,7 @@ use App\Services\DriverLocationService;
 use App\Services\FraudScanService;
 use App\Services\GoLiveChecklist;
 use App\Services\LegalContentService;
+use App\Services\ScheduledRideService;
 use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
 use Illuminate\Foundation\Inspiring;
@@ -261,3 +262,13 @@ Artisan::command('itrike:loadtest:tokens {count=200 : How many test passengers} 
 
 // Signed-in app tokens expire (SANCTUM_EXPIRATION); expired ones are removed nightly.
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezone('Asia/Manila')->onOneServer();
+
+/* ---------- Book ahead and regular rides (Phase 20) ---------- */
+
+// Repeat rides are booked 2 days ahead, reminders go 30 minutes before, and each ride becomes a
+// normal booking 10 minutes before pickup.
+Schedule::call(fn () => app(ScheduledRideService::class)->tick())
+    ->name('scheduled-rides')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();

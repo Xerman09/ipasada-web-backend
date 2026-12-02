@@ -5,6 +5,23 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-02
 
+- **Book ahead and regular rides (Phase 20)**:
+  - **Booking ahead:** passengers book an iRide 30 minutes to 7 days ahead
+    (`POST /api/v1/passenger/scheduled-rides`). Repeat rules
+    (`POST /api/v1/passenger/recurring-rides`, for example weekdays at 6:30) book the next 2
+    days by themselves. Both are for identity-verified passengers, paid in cash, and limited to 10
+    upcoming rides.
+  - **Accepting ahead:** drivers of the pickup's TODA see open booked rides for the next 2 days
+    and may accept one (`/api/v1/driver/scheduled-rides`). They cannot hold two rides less than
+    45 minutes apart, and the passenger is told who will come. "Can't make it" puts the ride back.
+  - **Every minute** (`scheduled-rides`):
+    - a reminder goes out 30 minutes before;
+    - 10 minutes before, the ride becomes a normal booking: straight to the accepted driver
+      (ACCEPTED, with a trip) if they are free, otherwise offered to the nearest terminal line;
+    - if no driver is free by 10 minutes after pickup, the ride is marked missed and the passenger
+      is told to book now.
+  - Bookings made this way carry `scheduled_ride_id`. Erasing an account cancels its booked rides
+    and deletes its repeats.
 - **Safer rides (Phase 19)**:
   - **Ride check:**
     - When the route watchdog sees a trip stop for over 7 minutes away from a stop, or go more

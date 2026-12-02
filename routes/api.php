@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\PassengerAccountController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
+use App\Http\Controllers\Api\V1\ScheduledRideController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
@@ -115,6 +116,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/read', [InboxController::class, 'markRead'])->middleware('throttle:30,1');
     });
     Route::get('/me/lost-items', [InboxController::class, 'lostItems'])->middleware(['auth:sanctum', 'role:PASSENGER']);
+    // Book ahead and regular rides (Phase 20).
+    Route::middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::get('/passenger/scheduled-rides', [ScheduledRideController::class, 'index']);
+        Route::post('/passenger/scheduled-rides', [ScheduledRideController::class, 'store'])->middleware('throttle:20,1');
+        Route::post('/passenger/scheduled-rides/{ride}/cancel', [ScheduledRideController::class, 'cancel'])->whereUuid('ride');
+        Route::post('/passenger/recurring-rides', [ScheduledRideController::class, 'storeRepeat'])->middleware('throttle:10,1');
+        Route::delete('/passenger/recurring-rides/{rule}', [ScheduledRideController::class, 'stopRepeat'])->whereUuid('rule');
+    });
+    Route::middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->group(function () {
+        Route::get('/driver/scheduled-rides', [ScheduledRideController::class, 'driverIndex']);
+        Route::post('/driver/scheduled-rides/{ride}/accept', [ScheduledRideController::class, 'accept'])->whereUuid('ride')->middleware('throttle:20,1');
+        Route::post('/driver/scheduled-rides/{ride}/release', [ScheduledRideController::class, 'release'])->whereUuid('ride');
+    });
     // Safer rides (Phase 19): answer "Is everything OK?", and the chat between passenger and driver.
     Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
         Route::post('/ride-checks/{check}/answer', [TripSafetyController::class, 'answer'])->whereUuid('check')->middleware('throttle:20,1');
