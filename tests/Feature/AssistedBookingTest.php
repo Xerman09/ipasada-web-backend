@@ -1,0 +1,197 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Events\DispatchOfferSent;
+use App\Events\TerminalQueueUpdated;
+use App\Models\Booking;
+use App\Models\DestinationQrCode;
+use App\Models\DispatchLog;
+use App\Models\DriverProfile;
+use App\Models\DriverTodaMembership;
+use App\Models\Terminal;
+use App\Models\TerminalQueue;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\AssistedBookingService;
+use App\Services\DataRetentionService;
+use App\Services\SmsService;
+use Database\Seeders\SampleTodaAndFareSeeder;
+use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use MatanYadaev\EloquentSpatial\Objects\Point;
+use Mockery;
+use Mockery\MockInterface;
+use Tests\TestCase;
+
+/** Phase 21: booking for people without a smartphone — walk-ins, the TODA hotline, and texts. */
+class AssistedBookingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Terminal $terminal;
+
+    private User $president;
+
+    private MockInterface $sms;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Event::fake([DispatchOfferSent::class, TerminalQueueUpdated::class]);
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        $this->terminal = Terminal::firstOrFail();
+        $this->president = User::where('role', 'TODA_PRESIDENT')->firstOrFail();
+        $this->sms = $this->mock(SmsService::class);
+        $this->sms->shouldReceive('send')->andReturnTrue()->byDefault();
+    }
+
+    private function driver(?int $queuePosition = 1): User
+    {
+        $d = User::create(['full_name' => 'Pedro '.++$this->n.' Cruz', 'phone_number' => '+6390092000'.str_pad((string) (10 + $this->n), 2, '0', STR_PAD_LEFT), 'password' => 'unused-password', 'role' => UserRole::DRIVER]);
+        DriverProfile::create(['user_id' => $d->id, 'license_number' => 'AB'.$this->n, 'verification_status' => 'APPROVED']);
+        DriverTodaMembership::create(['driver_id' => $d->id, 'toda_id' => $this->terminal->toda_id, 'body_number' => '1'.$this->n, 'is_active' => true, 'endorsed_at' => now(), 'approved_at' => now()]);
+        Vehicle::create(['driver_id' => $d->id, 'plate_number' => (500 + $this->n).'-WLK', 'mtop_number' => 'M'.$this->n, 'mtop_expiration_date' => now()->addYear(), 'chassis_number' => 'C'.$this->n, 'engine_number' => 'E'.$this->n, 'is_active' => true]);
+        if ($queuePosition) {
+            TerminalQueue::create(['terminal_id' => $this->terminal->id, 'driver_id' => $d->id, 'queue_position' => $queuePosition, 'status' => 'WAITING', 'joined_at' => now(), 'last_heartbeat_at' => now()]);
+        }
+
+        return $d;
+    }
+
+    private function walkIn(array $over = []): array
+    {
+        $t = $this->terminal->location;
+
+        return $over + [
+            'channel' => 'WALK_IN', 'terminal_id' => $this->terminal->id,
+            'dropoff_latitude' => $t->latitude + 0.006, 'dropoff_longitude' => $t->longitude, 'dropoff_address' => 'Municipal hall',
+            'contact_name' => 'Nena Santos', 'contact_phone' => '0917 123 4567', 'pickup_note' => 'Senior, with a cane',
+        ];
+    }
+
+    public function test_a_dispatcher_books_for_a_walk_in_and_the_rider_gets_the_pin_by_text(): void
+    {
+        $pedro = $this->driver();
+        $this->actingAs($this->president)->get('/toda/book')->assertOk()->assertSee('Book for someone without the app')->assertSee('Texts are not connected yet');
+
+        $this->post('/toda/book', $this->walkIn())->assertRedirect('/toda/book')->assertSessionHas('status');
+        $booking = Booking::where('booking_channel', 'WALK_IN')->firstOrFail();
+        $this->assertSame('PENDING', $booking->status);
+        $this->assertSame('+639171234567', $booking->contact_phone);
+        $this->assertSame($this->president->id, $booking->booked_by);
+        $this->assertSame('Walk-in riders · SPL-POB-01', $booking->passenger->full_name);
+        $this->assertSame($this->terminal->name, $booking->pickup_address);
+        $this->assertGreaterThan(0, (float) $booking->calculated_fare);
+        $offer = DispatchLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame($pedro->id, $offer->driver_id);
+        $this->getJson('/toda/book/feed')->assertOk()->assertJsonPath('0.name', 'Nena Santos')->assertJsonPath('0.channel', 'Walk-in')->assertJsonPath('0.pin', $booking->boarding_pin);
+
+        // The driver accepts: the rider's phone gets the driver, plate and PIN.
+        $this->sms->shouldReceive('send')->once()->with('+639171234567', Mockery::on(fn ($m) => str_contains($m, 'Pedro (plate 501-WLK)') && str_contains($m, $booking->boarding_pin)))->andReturnTrue();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($pedro, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        $this->assertSame('ACCEPTED', $booking->fresh()->status);
+
+        // The driver sees the name the dispatcher typed, not the walk-in account.
+        $this->getJson('/api/v1/driver/trips/current')->assertOk()
+            ->assertJsonPath('trip.bookings.0.passenger.name', 'Nena')->assertJsonPath('trip.bookings.0.channel', 'WALK_IN')
+            ->assertJsonPath('trip.bookings.0.pickup_note', 'Senior, with a cane');
+        // No in-app chat with a rider who has no app.
+        $this->postJson("/api/v1/bookings/{$booking->id}/messages", ['body' => 'Nandito na po ako'])->assertStatus(409);
+
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'assisted_booking_created']);
+    }
+
+    public function test_a_phoned_in_booking_goes_to_the_nearest_terminal_and_can_be_cancelled(): void
+    {
+        $t = $this->terminal->location;
+        $call = $this->walkIn(['channel' => 'HOTLINE', 'terminal_id' => '', 'pickup_latitude' => $t->latitude + 0.003, 'pickup_longitude' => $t->longitude, 'pickup_address' => 'Mercury Drug']);
+
+        // No driver waiting: the dispatcher is told, nothing is booked.
+        $this->actingAs($this->president)->from('/toda/book')->post('/toda/book', $call)->assertRedirect('/toda/book')->assertSessionHasErrors('channel');
+        $this->assertSame(0, Booking::count());
+        // Validation: the caller's pickup must be pinned, and a bad number is refused.
+        $this->post('/toda/book', ['pickup_latitude' => null] + $call)->assertSessionHasErrors('pickup_latitude');
+        $this->post('/toda/book', ['contact_phone' => '12345'] + $call)->assertSessionHasErrors('contact_phone');
+
+        $this->driver();
+        $this->post('/toda/book', $call)->assertSessionHasNoErrors();
+        $booking = Booking::where('booking_channel', 'HOTLINE')->firstOrFail();
+        $this->assertSame('Mercury Drug', $booking->pickup_address);
+        $this->assertEqualsWithDelta($t->latitude + 0.003, $booking->pickup_location->latitude, 0.00001);
+
+        $this->sms->shouldReceive('send')->once()->with('+639171234567', Mockery::pattern('/cancelled/'))->andReturnTrue();
+        $this->post("/toda/book/{$booking->id}/cancel")->assertSessionHas('status', 'Booking cancelled.');
+        $this->assertSame('CANCELLED', $booking->fresh()->status);
+        $this->assertSame('WAITING', TerminalQueue::firstOrFail()->status); // the driver keeps their place
+
+        // An app booking cannot be cancelled from this page.
+        DB::table('bookings')->where('id', $booking->id)->update(['booking_channel' => 'APP', 'status' => 'PENDING']);
+        $this->post("/toda/book/{$booking->id}/cancel")->assertNotFound();
+    }
+
+    public function test_book_by_text(): void
+    {
+        $text = fn (string $message, string $from = '09181112222') => $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => $from, 'message' => $message]);
+
+        // Off until a secret is configured; a wrong secret is refused.
+        $text('SAKAY BAY1')->assertNotFound();
+        config(['services.sms_inbound.secret' => 's3cret']);
+        $this->postJson('/api/v1/sms/inbound?secret=nope', ['from' => '09181112222', 'message' => 'SAKAY'])->assertForbidden();
+
+        $text('hello')->assertOk()->assertJsonPath('reply', fn ($r) => str_contains($r, 'text SAKAY'));
+        $text('SAKAY BAY1 City Hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'do not know that terminal code'));
+
+        $this->actingAs($this->president)->post('/toda/book/codes', ['codes' => [$this->terminal->id => 'bay1']])->assertSessionHas('status');
+        $this->assertSame('BAY1', $this->terminal->fresh()->sms_code);
+        $this->post('/toda/book/codes', ['codes' => [$this->terminal->id => 'BAY 1']])->assertSessionHasErrors('codes.'.$this->terminal->id);
+
+        $text('sakay bay1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'No tricycle is waiting'));
+
+        // A landmark name gives the real drop-off and fare.
+        $t = $this->terminal->location;
+        DestinationQrCode::create(['toda_id' => $this->terminal->toda_id, 'qr_type' => 'DESTINATION_LANDMARK', 'landmark_name' => 'San Pablo City Hall', 'destination_location' => new Point($t->latitude + 0.007, $t->longitude, 4326), 'qr_hash' => str_repeat('a', 64)]);
+        $this->driver();
+        $text('SAKAY BAY1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'to San Pablo City Hall, fare ₱'));
+        $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
+        $this->assertSame('+639181112222', $booking->contact_phone);
+        $this->assertSame('San Pablo City Hall', $booking->dropoff_address);
+        $this->assertEqualsWithDelta($t->latitude + 0.007, $booking->dropoff_location->latitude, 0.00001);
+
+        $text('SAKAY BAY1')->assertJsonPath('reply', fn ($r) => str_contains($r, 'already have a tricycle booking'));
+        $text('CANCEL')->assertJsonPath('reply', 'iPasada: Your tricycle booking is cancelled.');
+        $this->assertSame('CANCELLED', $booking->fresh()->status);
+
+        // Too many texts from one number in an hour are ignored (no reply, so no SMS loop).
+        $text('hi', '09190000000');
+        foreach (range(2, AssistedBookingService::SMS_PER_HOUR) as $i) {
+            $text('hi', '09190000000');
+        }
+        $text('hi', '09190000000')->assertOk()->assertJsonPath('reply', null);
+    }
+
+    public function test_text_codes_are_unique_and_contacts_are_cleared_after_the_retention_period(): void
+    {
+        $other = Terminal::create(['toda_id' => $this->terminal->toda_id, 'name' => 'Church Terminal', 'location' => $this->terminal->location, 'is_active' => true, 'sms_code' => 'CHURCH']);
+        $this->actingAs($this->president)->post('/toda/book/codes', ['codes' => [$this->terminal->id => 'church']])->assertSessionHasErrors('codes');
+        $this->assertNull($this->terminal->fresh()->sms_code);
+        $this->assertSame('CHURCH', $other->fresh()->sms_code);
+
+        $this->driver();
+        $this->post('/toda/book', $this->walkIn());
+        $booking = Booking::firstOrFail();
+        $this->travel(31)->days();
+        $removed = app(DataRetentionService::class)->run();
+        $this->assertSame(1, $removed['RETENTION_BOOKING_CONTACT_DAYS']);
+        $booking->refresh();
+        $this->assertNull($booking->contact_name);
+        $this->assertNull($booking->contact_phone);
+        $this->assertSame('WALK_IN', $booking->booking_channel);
+    }
+}

@@ -41,6 +41,12 @@ return [
         'sender' => env('SEMAPHORE_SENDER_NAME', 'iTrike'),
     ],
 
+    // Phase 21: texts to the iPasada number ("SAKAY BAY1 City Hall") arrive at POST /api/v1/sms/inbound
+    // with this secret. Empty keeps book-by-text switched off until a number or shortcode is set up.
+    'sms_inbound' => [
+        'secret' => env('SMS_INBOUND_SECRET'),
+    ],
+
     // Firebase Cloud Messaging (HTTP v1). FCM_CREDENTIALS is the path to the service-account JSON file.
     'fcm' => [
         'project_id' => env('FCM_PROJECT_ID'),

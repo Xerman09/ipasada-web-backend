@@ -238,6 +238,13 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('qr/{qr}/poster', [Toda\DestinationQrGeneratorController::class, 'poster'])->name('qr.poster');
         Route::delete('qr/{qr}', [Toda\DestinationQrGeneratorController::class, 'destroy'])->name('qr.destroy');
 
+        Route::get('book', [Toda\AssistedBookingController::class, 'index'])->name('bookings.index');
+        Route::get('book/feed', [Toda\AssistedBookingController::class, 'feed'])->name('bookings.feed');
+        Route::post('book/quote', [Toda\AssistedBookingController::class, 'quote'])->name('bookings.quote');
+        Route::post('book', [Toda\AssistedBookingController::class, 'store'])->middleware('throttle:30,1')->name('bookings.store');
+        Route::post('book/{bookingId}/cancel', [Toda\AssistedBookingController::class, 'cancel'])->whereUuid('bookingId')->name('bookings.cancel');
+        Route::post('book/codes', [Toda\AssistedBookingController::class, 'codes'])->name('bookings.codes');
+
         Route::get('wallet', [Toda\TodaWalletController::class, 'index'])->name('wallet.index');
         Route::post('wallet/{wallet}/credit', [Toda\TodaWalletController::class, 'credit'])->name('wallet.credit');
     });

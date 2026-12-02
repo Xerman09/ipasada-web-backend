@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\ScheduledRideController;
+use App\Http\Controllers\Api\V1\SmsInboundController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
@@ -43,6 +44,8 @@ Route::prefix('v1')->group(function () {
 
     // Printed destination and terminal QR posters (Task 5.2). Public: posters are scanned before sign-in.
     Route::get('/qr/{hash}', [DestinationQrController::class, 'show'])->middleware('throttle:60,1');
+    // Phase 21: book by text, forwarded by the SMS provider (off until SMS_INBOUND_SECRET is set).
+    Route::post('/sms/inbound', SmsInboundController::class)->middleware('throttle:120,1');
 
     Route::prefix('auth')->group(function () {
         // OtpService enforces its own 3-per-hour limit; this guards the sign-up/sign-in endpoints.

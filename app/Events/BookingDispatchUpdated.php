@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\Booking;
+use App\Services\AssistedBookingService;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -42,5 +43,9 @@ class BookingDispatchUpdated implements ShouldBroadcastNow
     public static function safeDispatch(Booking $booking, string $state, string $message): void
     {
         rescue(fn () => broadcast(new static($booking, $state, $message)), report: true);
+        // Phase 21: riders booked by a dispatcher or by text have no app, so they get a text.
+        if ($booking->contact_phone) {
+            rescue(fn () => app(AssistedBookingService::class)->textUpdate($booking, $state), report: true);
+        }
     }
 }

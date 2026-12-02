@@ -55,6 +55,7 @@
             ['My TODA', [
                 ['Overview', 'dashboard', 'dashboard', 'ph-gauge'],
                 ['Live queue monitor', 'toda.queue.index', 'toda.queue.*', 'ph-queue'],
+                ['Book a ride', 'toda.bookings.index', 'toda.bookings.*', 'ph-phone-call'],
                 ['Live map', 'toda.live-map.index', 'toda.live-map.*', 'ph-map-trifold'],
                 ['On duty now', 'toda.on-duty.index', 'toda.on-duty.*', 'ph-users-four'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],

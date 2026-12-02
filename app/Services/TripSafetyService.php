@@ -160,6 +160,11 @@ class TripSafetyService
 
     public function canChat(Booking $booking): bool
     {
+        // Phase 21: a rider booked by a dispatcher or by text has no app to chat in.
+        if (($booking->booking_channel ?? 'APP') !== 'APP') {
+            return false;
+        }
+
         return in_array($booking->status, self::CHAT_STATUSES, true)
             || ($booking->status === 'COMPLETED' && $booking->dropped_off_at?->gt(now()->subMinutes(self::CHAT_AFTER_DROPOFF_MINUTES)));
     }

@@ -126,9 +126,9 @@ class PrivacyComplianceTest extends TestCase
         $ticket->forceFill(['updated_at' => now()->subDays(800)])->saveQuietly();
 
         $this->actingAs($this->admin)->get('/admin/privacy?tab=retention')->assertOk()->assertSee('would be removed tonight');
-        $this->post('/admin/privacy/retention', ['days' => ['RETENTION_GPS_TRACK_DAYS' => 5, 'RETENTION_HELP_REQUEST_DAYS' => 730, 'RETENTION_AUDIT_LOG_DAYS' => 1825, 'RETENTION_AD_EVENT_DAYS' => 90, 'RETENTION_NOTIFICATION_DAYS' => 90, 'RETENTION_TRIP_CHAT_DAYS' => 30]])
+        $this->post('/admin/privacy/retention', ['days' => ['RETENTION_GPS_TRACK_DAYS' => 5, 'RETENTION_HELP_REQUEST_DAYS' => 730, 'RETENTION_AUDIT_LOG_DAYS' => 1825, 'RETENTION_AD_EVENT_DAYS' => 90, 'RETENTION_NOTIFICATION_DAYS' => 90, 'RETENTION_TRIP_CHAT_DAYS' => 30, 'RETENTION_BOOKING_CONTACT_DAYS' => 30]])
             ->assertSessionHasErrors('days.RETENTION_GPS_TRACK_DAYS');
-        $this->post('/admin/privacy/retention', ['days' => ['RETENTION_GPS_TRACK_DAYS' => 0, 'RETENTION_HELP_REQUEST_DAYS' => 730, 'RETENTION_AUDIT_LOG_DAYS' => 1825, 'RETENTION_AD_EVENT_DAYS' => 90, 'RETENTION_NOTIFICATION_DAYS' => 90, 'RETENTION_TRIP_CHAT_DAYS' => 30]])
+        $this->post('/admin/privacy/retention', ['days' => ['RETENTION_GPS_TRACK_DAYS' => 0, 'RETENTION_HELP_REQUEST_DAYS' => 730, 'RETENTION_AUDIT_LOG_DAYS' => 1825, 'RETENTION_AD_EVENT_DAYS' => 90, 'RETENTION_NOTIFICATION_DAYS' => 90, 'RETENTION_TRIP_CHAT_DAYS' => 30, 'RETENTION_BOOKING_CONTACT_DAYS' => 30]])
             ->assertSessionHas('status');
         $this->assertSame('0', SystemConfiguration::where('key', 'RETENTION_GPS_TRACK_DAYS')->value('value'));
 

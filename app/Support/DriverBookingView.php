@@ -32,6 +32,8 @@ final class DriverBookingView
             'id' => $booking->id,
             'status' => $booking->status,
             'trip_type' => $booking->trip_type,
+            // Phase 21: APP, or WALK_IN / HOTLINE / SMS for a rider without the app.
+            'channel' => $booking->booking_channel ?? 'APP',
             'fare' => (float) $booking->calculated_fare,
             'has_baggage' => (bool) $booking->has_baggage,
             'pickup_note' => $booking->pickup_note,
@@ -44,7 +46,9 @@ final class DriverBookingView
             return $base + ['anonymised' => true, 'passenger' => ['name' => 'Passenger'], 'pickup' => null, 'dropoff' => null];
         }
 
-        $first = trim(strtok((string) $booking->passenger?->full_name, ' ') ?: '');
+        // A rider booked by a dispatcher is shown by the name the dispatcher typed.
+        $name = ($booking->booking_channel ?? 'APP') === 'APP' ? $booking->passenger?->full_name : $booking->contact_name;
+        $first = trim(strtok((string) $name, ' ') ?: '');
 
         return $base + [
             'anonymised' => false,

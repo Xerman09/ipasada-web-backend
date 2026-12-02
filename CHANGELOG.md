@@ -5,6 +5,29 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-02
 
+- **Booking without a smartphone (Phase 21)**:
+  - **TODA portal → Book a ride** (`/toda/book`): the TODA president books a tricycle for
+    someone standing at the terminal ("At the terminal") or who called the TODA hotline
+    ("Phoned in", with the pickup pinned on the map). The drop-off is pinned or picked from the
+    TODA's landmarks, and a fare preview shows before booking. The ride goes to the terminal
+    line like any iRide, paid in cash. The page lists today's assisted bookings, refreshing
+    every 10 seconds, with the boarding PIN to read back, and pending ones can be cancelled.
+  - **Rider's name and phone on the booking:** bookings now record their channel (APP,
+    WALK_IN, HOTLINE, SMS), who booked them, and the rider's name and mobile number. With a
+    number, the rider gets a text with the driver's name, plate and boarding PIN when a driver
+    accepts, or a note if the ride is cancelled. The driver sees the rider's name and a
+    `channel`, and in-app chat is refused for these rides.
+  - **Book by text:** `POST /api/v1/sms/inbound` takes texts like "SAKAY BAY1 City Hall"
+    (terminal code, then destination; a landmark name gives the exact fare), "CANCEL", and
+    replies with how to book. Limits: one active ride and 6 texts an hour per number.
+    - It stays switched off until `SMS_INBOUND_SECRET` is set and the SMS provider forwards
+      texts from an iPasada number or shortcode.
+    - TODA presidents set each terminal's text code on the Book a ride page.
+  - **Walk-in account:** these rides are booked on one placeholder passenger account per
+    TODA, which never signs in, so walk-ins need no account of their own.
+  - **Privacy:** a new retention setting, "Walk-in and text riders' contacts" (30 days by
+    default), clears those names and numbers; the ride records stay.
+
 - **Book ahead and regular rides (Phase 20)**:
   - **Booking ahead:** passengers book an iRide 30 minutes to 7 days ahead
     (`POST /api/v1/passenger/scheduled-rides`). Repeat rules

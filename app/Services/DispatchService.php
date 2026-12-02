@@ -208,6 +208,34 @@ class DispatchService
         return $this->offerToQueue($terminal, $base, $passenger, 'CASH')['booking'];
     }
 
+    /**
+     * Phase 21: a ride booked for someone without the app (a walk-in at the terminal, a phoned-in
+     * hotline call, or a text message). It is booked on the TODA's walk-in account, paid in cash,
+     * and offered to the given terminal's line like any iRide. The rider's name and phone number
+     * ride along on the booking. There is no origin check: a dispatcher or the rider's own phone
+     * number vouches for the request.
+     *
+     * @param  array<string, mixed>  $base  booking attributes (locations, addresses, channel, contact)
+     *
+     * @throws DispatchException NO_DRIVER when no driver is waiting at the terminal
+     */
+    public function dispatchAssisted(User $account, array $base, Terminal $terminal): Booking
+    {
+        return $this->offerToQueue($terminal, $base + [
+            'passenger_id' => $account->id,
+            'trip_type' => 'IRIDE',
+            'origin_risk_score' => 0,
+            'boarding_pin' => self::boardingPin(),
+            'share_token' => Str::random(64),
+        ], $account, 'CASH')['booking'];
+    }
+
+    /** Phase 21: the nearest terminal of one TODA with a waiting driver (for phoned-in bookings). */
+    public function nearestTodaTerminalWithDriver(string $todaId, Point $pickup): Terminal
+    {
+        return $this->nearestTerminalWithDriver($pickup, [], $todaId);
+    }
+
     /** Offers the booking to the first WAITING driver at the terminal, under the queue lock. */
     private function offerToQueue(Terminal $terminal, array $base, User $passenger, string $paymentMethod): array
     {
@@ -540,11 +568,12 @@ class DispatchService
      *
      * @param  list<string>  $excludeDrivers  drivers who already passed on this booking
      */
-    private function nearestTerminalWithDriver(Point $pickup, array $excludeDrivers = []): Terminal
+    private function nearestTerminalWithDriver(Point $pickup, array $excludeDrivers = [], ?string $todaId = null): Terminal
     {
         $id = DB::table('terminals')
             ->selectRaw('terminals.id, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
+            ->when($todaId, fn ($q) => $q->where('terminals.toda_id', $todaId))
             ->whereExists(fn ($q) => $q->from('terminal_queues')->whereColumn('terminal_queues.terminal_id', 'terminals.id')
                 ->where('terminal_queues.status', 'WAITING')->where('terminal_queues.is_delete', 0)
                 ->when($excludeDrivers, fn ($w) => $w->whereNotIn('terminal_queues.driver_id', $excludeDrivers)))

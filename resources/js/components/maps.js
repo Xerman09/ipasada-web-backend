@@ -227,6 +227,96 @@ export function registerMapComponents(Alpine) {
         },
     }));
 
+    /**
+     * Phase 21, Book a ride: the dispatcher books for a walk-in (pickup = the chosen terminal) or a
+     * caller (pickup pinned on the map). Clicks place the pin chosen by `pinning`; a landmark from
+     * the list sets the drop-off. Shows a fare preview, and polls today's bookings every 10 s.
+     */
+    Alpine.data('assistedBooking', ({ terminals = [], landmarks = [], quoteUrl, feedUrl, feed = [], old = {} }) => ({
+        channel: old.channel ?? 'WALK_IN',
+        terminalId: old.terminal_id ?? terminals[0]?.id ?? '',
+        pickup: old.pickup_latitude ? { lat: +old.pickup_latitude, lng: +old.pickup_longitude } : null,
+        dropoff: old.dropoff_latitude ? { lat: +old.dropoff_latitude, lng: +old.dropoff_longitude } : null,
+        dropoffAddress: old.dropoff_address ?? '',
+        landmarkId: '',
+        pinning: 'dropoff',
+        fare: null,
+        feed,
+        map: null,
+        markers: {},
+        init() {
+            const first = terminals[0];
+            this.map = baseMap(this.$refs.map, first ? [first.lat, first.lng] : DEFAULT_CENTER, 15);
+            terminals.forEach((t) => terminalLayer({ ...t, radius: 40 }).addTo(this.map));
+            this.map.on('click', (e) => {
+                const at = { lat: +e.latlng.lat.toFixed(7), lng: +e.latlng.lng.toFixed(7) };
+                if (this.channel === 'HOTLINE' && this.pinning === 'pickup') {
+                    this.pickup = at;
+                    this.pinning = 'dropoff';
+                } else {
+                    this.dropoff = at;
+                    this.landmarkId = '';
+                }
+            });
+            ['channel', 'terminalId', 'pickup', 'dropoff'].forEach((k) => this.$watch(k, () => this.redraw()));
+            this.$watch('channel', (c) => (this.pinning = c === 'HOTLINE' && !this.pickup ? 'pickup' : 'dropoff'));
+            this.$watch('landmarkId', (id) => {
+                const l = landmarks.find((x) => x.id === id);
+                if (!l) return;
+                this.dropoff = { lat: l.lat, lng: l.lng };
+                this.dropoffAddress = l.name;
+                this.map.panTo([l.lat, l.lng]);
+            });
+            this.redraw();
+            setInterval(() => this.refresh(), 10000);
+        },
+        start() {
+            if (this.channel === 'HOTLINE') return this.pickup;
+            const t = terminals.find((x) => x.id === this.terminalId);
+            return t ? { lat: t.lat, lng: t.lng } : null;
+        },
+        pin(key, at, color) {
+            if (!at) {
+                if (this.markers[key]) this.markers[key].remove();
+                delete this.markers[key];
+                return;
+            }
+            if (!this.markers[key]) {
+                this.markers[key] = L.circleMarker([at.lat, at.lng], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: color, fillOpacity: 1 })
+                    .bindTooltip(key === 'pickup' ? 'Pickup' : 'Drop-off')
+                    .addTo(this.map);
+            }
+            this.markers[key].setLatLng([at.lat, at.lng]);
+        },
+        redraw() {
+            this.pin('pickup', this.channel === 'HOTLINE' ? this.pickup : null, BRAND.sky);
+            this.pin('dropoff', this.dropoff, BRAND.emerald);
+            this.quote();
+        },
+        async quote() {
+            const from = this.start();
+            if (!from || !this.dropoff) return (this.fare = null);
+            try {
+                const res = await fetch(quoteUrl, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '' },
+                    body: JSON.stringify({ pickup_latitude: from.lat, pickup_longitude: from.lng, dropoff_latitude: this.dropoff.lat, dropoff_longitude: this.dropoff.lng }),
+                });
+                this.fare = res.ok ? (await res.json()).fare : null;
+            } catch {
+                this.fare = null;
+            }
+        },
+        async refresh() {
+            try {
+                const res = await fetch(feedUrl, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (res.ok) this.feed = await res.json();
+            } catch {
+                /* keep the last list */
+            }
+        },
+    }));
+
     /** TODA boundary editor: click to add vertices, undo and clear. Emits [[lat,lng],...]. */
     Alpine.data('polygonPicker', ({ points = [] } = {}) => ({
         points,
