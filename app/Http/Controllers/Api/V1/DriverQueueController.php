@@ -83,8 +83,22 @@ class DriverQueueController extends Controller
         }
 
         $this->queue->heartbeat($entry, new Point((float) $data['latitude'], (float) $data['longitude'], 4326));
+        $missed = $entry->fresh()->status === 'OFFLINE' && $entry->selfie_check_due_at?->isPast();
 
-        return response()->json($this->statusPayload($request->user()));
+        return response()->json([
+            ...$this->statusPayload($request->user()),
+            ...($missed ? ['removed_reason' => 'SELFIE_CHECK_MISSED', 'message' => 'You left the line because the selfie check was not sent in time. Join again with a new selfie.'] : []),
+        ]);
+    }
+
+    /** POST /driver/queue/selfie-check (multipart selfie_image): the mid-shift selfie (Phase 19). */
+    public function selfieCheck(Request $request): JsonResponse
+    {
+        $request->validate(['selfie_image' => ['required', 'image', 'mimes:jpeg,jpg,png', 'max:5120']]);
+        $entry = $this->liveSlot($request->user()) ?? abort(404, 'You are not in a terminal queue.');
+        $this->queue->completeSelfieCheck($entry->load(['driver', 'terminal']), $this->storeSelfie($request->user(), $request->file('selfie_image')));
+
+        return response()->json(['message' => 'Thanks, selfie checked. You keep your place.', ...$this->statusPayload($request->user())]);
     }
 
     /** POST /driver/queue/leave */
@@ -249,6 +263,8 @@ class DriverQueueController extends Controller
             'estimated_wait_minutes' => (int) round($ahead * $minutesPerPlace),
             'joined_at' => $entry->joined_at,
             'check_in_method' => $entry->check_in_method,
+            // Phase 19: set while a mid-shift selfie is needed; send it before this time.
+            'selfie_check_due_at' => $entry->selfie_check_due_at?->toIso8601String(),
             'terminal' => [
                 'id' => $terminal->id,
                 'name' => $terminal->name,

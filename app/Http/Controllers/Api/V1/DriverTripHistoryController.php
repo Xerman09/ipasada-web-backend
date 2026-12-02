@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Trip;
+use App\Models\TripMessage;
 use App\Services\DriverLocationService;
+use App\Services\TripSafetyService;
 use App\Support\DriverBookingView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,12 @@ class DriverTripHistoryController extends Controller
             'terminal' => $trip->terminal ? ['id' => $trip->terminal->id, 'name' => $trip->terminal->name] : null,
             'started_at' => $trip->started_at?->toIso8601String(),
             'bookings' => $trip->bookings->map(fn ($b) => DriverBookingView::make($b))->values(),
+            // Phase 19: an open "Is everything OK?" check, and unread chat per passenger.
+            'safety' => [
+                'ride_check' => app(TripSafetyService::class)->openCheckFor($trip, $request->user())?->toApi($request->user()),
+                'unread_messages' => TripMessage::whereIn('booking_id', $trip->bookings->pluck('id'))->where('sender_role', 'PASSENGER')->whereNull('read_at')
+                    ->selectRaw('booking_id, COUNT(*) AS n')->groupBy('booking_id')->pluck('n', 'booking_id')->map(fn ($n) => (int) $n),
+            ],
         ]]);
     }
 

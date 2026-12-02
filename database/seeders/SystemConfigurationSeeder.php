@@ -19,6 +19,7 @@ class SystemConfigurationSeeder extends Seeder
             'RETENTION_AUDIT_LOG_DAYS' => ['1825', 'Days to keep audit-log entries (0 keeps forever).'],
             'RETENTION_AD_EVENT_DAYS' => ['90', 'Days to keep each passenger’s ad views, taps and hides; daily totals stay (0 keeps forever).'],
             'RETENTION_NOTIFICATION_DAYS' => ['90', 'Days to keep notifications inbox entries; the apps show 30 (0 keeps forever).'],
+            'RETENTION_TRIP_CHAT_DAYS' => ['30', 'Days to keep ride chat messages between passengers and drivers (0 keeps forever).'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 

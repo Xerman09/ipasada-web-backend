@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
+use App\Http\Controllers\Api\V1\TripSafetyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -74,6 +75,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/join', [DriverQueueController::class, 'join'])->middleware('throttle:10,1');
             Route::post('/checkin-qr', [DriverQueueController::class, 'checkinQr'])->middleware('throttle:10,1');
             Route::post('/heartbeat', [DriverQueueController::class, 'heartbeat'])->middleware('throttle:12,1');
+            Route::post('/selfie-check', [DriverQueueController::class, 'selfieCheck'])->middleware('throttle:10,1');
             Route::post('/leave', [DriverQueueController::class, 'leave']);
             Route::get('/status', [DriverQueueController::class, 'status']);
             Route::get('/terminals', [DriverQueueController::class, 'terminals']);
@@ -113,6 +115,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/read', [InboxController::class, 'markRead'])->middleware('throttle:30,1');
     });
     Route::get('/me/lost-items', [InboxController::class, 'lostItems'])->middleware(['auth:sanctum', 'role:PASSENGER']);
+    // Safer rides (Phase 19): answer "Is everything OK?", and the chat between passenger and driver.
+    Route::middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        Route::post('/ride-checks/{check}/answer', [TripSafetyController::class, 'answer'])->whereUuid('check')->middleware('throttle:20,1');
+        Route::get('/bookings/{booking}/messages', [TripSafetyController::class, 'messages'])->whereUuid('booking');
+        Route::post('/bookings/{booking}/messages', [TripSafetyController::class, 'send'])->whereUuid('booking')->middleware('throttle:30,1');
+    });
     // Ads in the passenger app (campaigns approved in the portal).
     Route::middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::get('/ads', [AdController::class, 'show'])->middleware('throttle:60,1');

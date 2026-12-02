@@ -18,6 +18,8 @@ class TerminalQueue extends Model
         return [
             'queue_position' => 'integer',
             'last_heartbeat_at' => 'datetime',
+            'next_selfie_check_at' => 'datetime',
+            'selfie_check_due_at' => 'datetime',
             'joined_at' => 'datetime',
         ];
     }

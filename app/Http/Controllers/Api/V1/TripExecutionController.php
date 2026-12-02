@@ -12,6 +12,7 @@ use App\Models\Trip;
 use App\Services\ActivityLoggerService;
 use App\Services\NoShowService;
 use App\Services\SettlementService;
+use App\Services\TripSafetyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +103,8 @@ class TripExecutionController extends Controller
         });
 
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
+        // Phase 19: text the passenger's emergency contacts a live link, if they turned it on.
+        rescue(fn () => app(TripSafetyService::class)->shareTripStarted($booking->fresh(['passenger', 'trip.vehicle'])), report: true);
 
         return response()->json(['message' => 'PIN confirmed. Passenger on board.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS']);
     }

@@ -96,6 +96,8 @@ class PassengerAccountController extends Controller
             // Ride updates (driver found, arriving, trip done) are always sent.
             'notify_ride_updates' => true,
             'notify_promos' => (bool) $user->notify_promos,
+            // Text emergency contacts a live link when each ride starts (Phase 19).
+            'auto_share_trips' => (bool) $user->auto_share_trips,
             // Picked first on the fare screen; can still be changed per ride.
             'default_payment_method' => $user->default_payment_method ?? 'CASH',
         ];
@@ -107,6 +109,7 @@ class PassengerAccountController extends Controller
         $data = $request->validate([
             'locale' => ['sometimes', Rule::in(self::LOCALES)],
             'notify_promos' => ['sometimes', 'boolean'],
+            'auto_share_trips' => ['sometimes', 'boolean'],
             'default_payment_method' => ['sometimes', Rule::in(['CASH', 'GCASH', 'MAYA'])],
         ]);
         $user = $request->user();

@@ -249,4 +249,31 @@ class DriverQueueApiTest extends TestCase
         $passenger = User::create(['full_name' => 'P', 'phone_number' => '+639090000097', 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
         $this->actingAs($passenger, 'sanctum')->getJson('/api/v1/driver/queue/status')->assertForbidden();
     }
+
+    public function test_mid_shift_selfie_check_through_the_api(): void
+    {
+        $driver = $this->driver();
+        $this->join($driver)->assertCreated()->assertJsonPath('selfie_check_due_at', null);
+        $entry = TerminalQueue::where('driver_id', $driver->id)->firstOrFail();
+        // A check is set 3 to 4 hours after joining.
+        $this->assertTrue($entry->next_selfie_check_at->between(now()->addMinutes(179), now()->addMinutes(241)));
+
+        // Nothing to send yet.
+        $this->post('/api/v1/driver/queue/selfie-check', ['selfie_image' => UploadedFile::fake()->image('s.jpg')], ['Accept' => 'application/json'])->assertStatus(409);
+
+        // Time for the check: the heartbeat asks for it, and a matching selfie keeps the place.
+        $entry->update(['next_selfie_check_at' => now()->subMinute()]);
+        $due = $this->postJson('/api/v1/driver/queue/heartbeat', [...$this->at(5), 'is_mock_gps' => false])->assertOk()->json('selfie_check_due_at');
+        $this->assertNotNull($due);
+        $this->post('/api/v1/driver/queue/selfie-check', ['selfie_image' => UploadedFile::fake()->image('s.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('selfie_check_due_at', null)->assertJsonPath('in_queue', true);
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'selfie_check_passed']);
+
+        // Missing it: the next heartbeat after the 10 minutes takes the driver out of line.
+        $entry->refresh()->update(['next_selfie_check_at' => now()->subMinute()]);
+        $this->postJson('/api/v1/driver/queue/heartbeat', [...$this->at(5), 'is_mock_gps' => false])->assertOk();
+        $this->travel(11)->minutes();
+        $this->postJson('/api/v1/driver/queue/heartbeat', [...$this->at(5), 'is_mock_gps' => false])->assertOk()
+            ->assertJsonPath('in_queue', false)->assertJsonPath('removed_reason', 'SELFIE_CHECK_MISSED');
+    }
 }

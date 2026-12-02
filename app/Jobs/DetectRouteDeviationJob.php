@@ -8,6 +8,7 @@ use App\Models\Trip;
 use App\Models\TripLocationTrack;
 use App\Services\ActivityLoggerService;
 use App\Services\TerminalQueueService;
+use App\Services\TripSafetyService;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -43,11 +44,13 @@ class DetectRouteDeviationJob
     public const FRESH_FIX_SECONDS = 120;
 
     /** @return array{checked: int, deviation: int, stationary: int} */
-    public function handle(ActivityLoggerService $logger): array
+    public function handle(ActivityLoggerService $logger, TripSafetyService $safety): array
     {
         $summary = ['checked' => 0, 'deviation' => 0, 'stationary' => 0];
+        // Phase 19: ride checks nobody answered in time go to the command center.
+        $safety->expireRideChecks();
 
-        Trip::where('status', 'IN_PROGRESS')->with('terminal')->get()->each(function (Trip $trip) use ($logger, &$summary) {
+        Trip::where('status', 'IN_PROGRESS')->with('terminal')->get()->each(function (Trip $trip) use ($logger, $safety, &$summary) {
             $here = $this->currentLocation($trip);
             if (! $here) {
                 return;
@@ -60,12 +63,14 @@ class DetectRouteDeviationJob
                 if ($offset > self::MAX_OFFSET_METERS
                     && $this->alert($trip, TripSafetyAlert::ROUTE_DEVIATION, sprintf('Driver is %d m off the expected route.', (int) round($offset)), $here, $logger, ['offset_meters' => round($offset, 1)])) {
                     $summary['deviation']++;
+                    $safety->openRideCheck($trip, 'ROUTE_DEVIATION', $here);
                 }
             }
 
             if ($this->isStationaryAwayFromStops($trip, $here)
                 && $this->alert($trip, TripSafetyAlert::STATIONARY, 'Tricycle has not moved for over 7 minutes away from any stop.', $here, $logger)) {
                 $summary['stationary']++;
+                $safety->openRideCheck($trip, 'STATIONARY', $here);
             }
         });
 

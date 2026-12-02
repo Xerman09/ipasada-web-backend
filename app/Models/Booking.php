@@ -32,6 +32,7 @@ class Booking extends Model
             'has_baggage' => 'boolean',
             'driver_arrived_at' => 'datetime',
             'boarded_at' => 'datetime',
+            'trip_shared_at' => 'datetime',
             'dropped_off_at' => 'datetime',
             'pickup_location' => Point::class,
             'dropoff_location' => Point::class,

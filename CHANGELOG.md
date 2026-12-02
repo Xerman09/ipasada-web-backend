@@ -5,6 +5,27 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-02
 
+- **Safer rides (Phase 19)**:
+  - **Ride check:**
+    - When the route watchdog sees a trip stop for over 7 minutes away from a stop, or go more
+      than 500 m off its route, everyone on it gets "Is everything OK?" by push and in the app.
+    - `POST /api/v1/ride-checks/{id}/answer` takes OK or HELP. HELP raises an SOS at once, and
+      the check closes once every passenger on board says OK.
+    - If no passenger answers within 3 minutes, a new "No answer" panel on the SOS command center
+      shows the driver, the passengers, their numbers and where it happened, with "Mark checked".
+  - **Trip chat:** `GET` and `POST /api/v1/bookings/{id}/messages` between a passenger and their
+    driver while the ride is on, and for 30 minutes after drop-off. It is pushed over Reverb, so
+    no phone numbers are shared. Chat pushes do not fill the notifications inbox. Messages are
+    removed after 30 days (new Privacy setting "Ride chat") and when an account is erased.
+  - **Auto-share:** a new passenger preference, `auto_share_trips`, texts the emergency contacts
+    a live tracking link when each ride starts, once per ride.
+  - **Mid-shift selfie check:**
+    - 3 to 4 hours after joining a terminal line, at a random time, a waiting driver is asked for
+      a new selfie and has 10 minutes to send it (`POST /api/v1/driver/queue/selfie-check`).
+    - It is compared with the verified license photo, like the pre-shift selfie.
+    - Missing it takes the driver out of line. It is never asked during an offer or a trip.
+  - Masked phone calls need an outside calling provider. The chat covers pickup coordination
+    until one is chosen.
 - **The driver is told when a passenger cancels during an offer:** a new `DispatchOfferWithdrawn`
   event on the driver's private channel, so the rider app closes the offer at once.
 - **Content Security Policy for the portal**:

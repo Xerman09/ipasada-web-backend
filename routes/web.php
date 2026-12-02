@@ -156,6 +156,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('sos', [Admin\LiveSosCommandCenterController::class, 'index'])->name('sos.index');
         Route::get('sos/feed', [Admin\LiveSosCommandCenterController::class, 'feed'])->name('sos.feed');
         Route::post('sos/{incident}/status', [Admin\LiveSosCommandCenterController::class, 'updateStatus'])->name('sos.status');
+        Route::post('sos/ride-checks/{check}', [Admin\LiveSosCommandCenterController::class, 'checkRide'])->whereUuid('check')->name('sos.ride-check');
 
         Route::get('config', [Admin\SystemConfigController::class, 'index'])->name('config.index');
         Route::put('config', [Admin\SystemConfigController::class, 'update'])->name('config.update');

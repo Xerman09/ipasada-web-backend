@@ -21,9 +21,12 @@ class PushNotificationService
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
     /** @return bool true when FCM accepted the message */
-    public function send(User $user, string $title, string $body, array $data = []): bool
+    public function send(User $user, string $title, string $body, array $data = [], bool $saveToInbox = true): bool
     {
-        $this->saveToInbox($user, $title, $body, $data);
+        // Chat messages are not copied to the inbox; they live in the ride's chat.
+        if ($saveToInbox) {
+            $this->saveToInbox($user, $title, $body, $data);
+        }
 
         if (! $user->fcm_token) {
             return false;

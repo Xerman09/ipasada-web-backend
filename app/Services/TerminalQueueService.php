@@ -14,6 +14,7 @@ use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -51,6 +52,17 @@ class TerminalQueueService
      * proves presence, so GPS only has to be within this many metres (or the geofence, if larger).
      */
     public const QR_CHECKIN_MAX_DRIFT_METERS = 300;
+
+    /**
+     * Mid-shift selfie check (Phase 19): at a random time 3 to 4 hours after joining (or after the
+     * last check), a driver waiting in line is asked for a new selfie and has 10 minutes to send it,
+     * or they leave the line. Proves the approved driver is still the one driving.
+     */
+    public const SELFIE_CHECK_MIN_MINUTES = 180;
+
+    public const SELFIE_CHECK_MAX_MINUTES = 240;
+
+    public const SELFIE_CHECK_WINDOW_MINUTES = 10;
 
     public function __construct(
         private readonly KycProvider $kyc,
@@ -98,6 +110,7 @@ class TerminalQueueService
         }
 
         TerminalQueueUpdated::safeDispatch($terminal->id, 'joined');
+        $entry->update(['next_selfie_check_at' => self::nextSelfieCheck(), 'selfie_check_due_at' => null]);
 
         return $entry;
     }
@@ -215,6 +228,55 @@ class TerminalQueueService
     {
         $entry->update(['last_heartbeat_at' => now()]);
         $this->rememberLocation($entry->driver, $location);
+        $this->checkSelfieDue($entry);
+    }
+
+    public static function nextSelfieCheck(): Carbon
+    {
+        return now()->addMinutes(random_int(self::SELFIE_CHECK_MIN_MINUTES, self::SELFIE_CHECK_MAX_MINUTES));
+    }
+
+    /**
+     * Asks for the mid-shift selfie when it is time, or takes the driver out of line when the
+     * 10 minutes ran out. Only while WAITING: never during an offer or a trip.
+     *
+     * @return 'REQUESTED'|'MISSED'|null
+     */
+    public function checkSelfieDue(TerminalQueue $entry): ?string
+    {
+        if ($entry->status !== 'WAITING') {
+            return null;
+        }
+        if ($entry->selfie_check_due_at && $entry->selfie_check_due_at->isPast()) {
+            $this->removeFromQueue($entry, 'SELFIE_CHECK_MISSED', 'Did not send the mid-shift selfie within '.self::SELFIE_CHECK_WINDOW_MINUTES.' minutes.');
+            $this->logger->log('selfie_check_missed', $entry, null, ['driver_id' => $entry->driver_id]);
+            TerminalQueueUpdated::safeDispatch($entry->terminal_id, 'selfie_check_missed');
+
+            return 'MISSED';
+        }
+        if (! $entry->selfie_check_due_at && $entry->next_selfie_check_at && $entry->next_selfie_check_at->isPast()) {
+            $entry->update(['selfie_check_due_at' => now()->addMinutes(self::SELFIE_CHECK_WINDOW_MINUTES)]);
+            rescue(fn () => app(PushNotificationService::class)->send($entry->driver, 'Quick selfie check',
+                'Take a selfie in the app within '.self::SELFIE_CHECK_WINDOW_MINUTES.' minutes to keep your place in line.', ['type' => 'SELFIE_CHECK']), report: true);
+
+            return 'REQUESTED';
+        }
+
+        return null;
+    }
+
+    /**
+     * The mid-shift selfie: compared with the verified license photo like the pre-shift one. On a
+     * match the next check is set 3 to 4 hours later.
+     *
+     * @throws QueueJoinException on a mismatch (the driver can try again until the time runs out)
+     */
+    public function completeSelfieCheck(TerminalQueue $entry, string $selfiePath): void
+    {
+        abort_unless($entry->selfie_check_due_at, 409, 'No selfie check is needed right now.');
+        $this->assertFaceMatches($entry->driver, $entry->terminal, $selfiePath);
+        $entry->update(['selfie_check_due_at' => null, 'next_selfie_check_at' => self::nextSelfieCheck()]);
+        $this->logger->log('selfie_check_passed', $entry, null, ['driver_id' => $entry->driver_id]);
     }
 
     /** Metres from the terminal using the checklist's ST_Distance_Sphere query (MySQL 8). */

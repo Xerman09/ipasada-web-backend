@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Events\SosStatusChanged;
 use App\Http\Controllers\Controller;
+use App\Models\RideCheck;
 use App\Models\SosIncident;
 use App\Services\ActivityLoggerService;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,21 @@ class LiveSosCommandCenterController extends Controller
             'recent' => SosIncident::with('reporter:id,full_name')
                 ->whereIn('status', ['RESOLVED', 'FALSE_ALARM'])
                 ->latest('updated_at')->limit(10)->get(),
+            // Phase 19: passengers who did not answer "Is everything OK?" in time.
+            'rideChecks' => RideCheck::with(['trip:id,driver_id,toda_id', 'trip.driver:id,full_name,phone_number', 'trip.toda:id,code',
+                'trip.bookings' => fn ($q) => $q->where('status', 'BOARDED'), 'trip.bookings.passenger:id,full_name,phone_number'])
+                ->where('status', 'NO_ANSWER')->where('asked_at', '>=', now()->subHours(12))->latest('asked_at')->get(),
         ]);
+    }
+
+    /** The command center checked on a ride nobody answered for (called the driver or passenger). */
+    public function checkRide(Request $request, RideCheck $check, ActivityLoggerService $logger): RedirectResponse
+    {
+        abort_unless($check->status === 'NO_ANSWER', 409, 'This check is already closed.');
+        $check->update(['status' => 'CHECKED', 'checked_by' => $request->user()->id, 'closed_at' => now()]);
+        $logger->log('ride_check_checked', $check);
+
+        return back()->with('status', 'Marked as checked.');
     }
 
     public function feed(): JsonResponse

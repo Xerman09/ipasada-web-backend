@@ -5,6 +5,33 @@
 @section('breadcrumb', 'Overview')
 
 @section('content')
+@if ($rideChecks->isNotEmpty())
+    <section class="card mb-6 overflow-hidden border-2 border-amber-300" aria-labelledby="ride-checks-title">
+        <div class="p-6">
+            <h2 id="ride-checks-title" class="heading-6 text-brand-navy"><i class="ph-fill ph-warning text-amber-600" aria-hidden="true"></i> No answer to “Is everything OK?”</h2>
+            <p class="caption-5 text-slate-500">The trip stopped or left its route, and a passenger did not answer within 3 minutes. Call them, then mark it checked.</p>
+        </div>
+        <ul class="divide-y divide-slate-100 border-t border-slate-100">
+            @foreach ($rideChecks as $rc)
+                <li class="flex flex-wrap items-center gap-3 px-6 py-4">
+                    <div class="min-w-0 flex-1">
+                        <p class="body-5 text-brand-navy">{{ \App\Models\RideCheck::REASONS[$rc->reason] ?? $rc->reason }} <span class="caption-5 text-slate-500">· asked {{ $rc->asked_at->diffForHumans() }}{{ $rc->trip?->toda ? ' · '.$rc->trip->toda->code : '' }}</span></p>
+                        <p class="caption-5 text-slate-600">
+                            Driver: {{ $rc->trip?->driver?->full_name }} <a class="underline" href="tel:{{ $rc->trip?->driver?->phone_number }}">{{ $rc->trip?->driver?->phone_number }}</a>
+                            @foreach ($rc->trip?->bookings ?? [] as $b)
+                                · Passenger: {{ $b->passenger?->full_name }} <a class="underline" href="tel:{{ $b->passenger?->phone_number }}">{{ $b->passenger?->phone_number }}</a>
+                            @endforeach
+                        </p>
+                    </div>
+                    @if ($rc->latitude)
+                        <a class="btn-ghost" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ $rc->latitude }}&mlon={{ $rc->longitude }}#map=17/{{ $rc->latitude }}/{{ $rc->longitude }}"><i class="ph ph-map-pin" aria-hidden="true"></i> Where</a>
+                    @endif
+                    <form method="POST" action="{{ route('admin.sos.ride-check', $rc) }}">@csrf<button class="btn-primary">Mark checked</button></form>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+@endif
 <div x-data="sosCenter({ url: @js(route('admin.sos.feed')), initial: @js($incidents) })">
     <section class="card overflow-hidden" x-data="overviewMap({ sos: @js($incidents) })">
         <div class="flex flex-wrap items-center gap-3 p-6">

@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DriverProfile;
 use App\Models\RatingFeedback;
+use App\Models\TripMessage;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
+use App\Services\TripSafetyService;
 use App\Support\PassengerTripView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,7 +132,22 @@ class PassengerBookingController extends Controller
             'booking' => $this->bookingPayload($booking),
             'dispatch' => $this->dispatch->dispatchSummary($booking),
             'trip' => PassengerTripView::make($booking),
+            'safety' => $this->safetyPayload($booking),
         ]);
+    }
+
+    /** Phase 19: an open "Is everything OK?" check, and the ride chat. */
+    private function safetyPayload(Booking $booking): array
+    {
+        $user = auth()->user();
+        $safety = app(TripSafetyService::class);
+        $check = $booking->trip ? $safety->openCheckFor($booking->trip, $user) : null;
+
+        return [
+            'ride_check' => $check?->toApi($user),
+            'can_chat' => (bool) $booking->trip_id && $safety->canChat($booking),
+            'unread_messages' => TripMessage::where('booking_id', $booking->id)->where('sender_role', 'DRIVER')->whereNull('read_at')->count(),
+        ];
     }
 
     /**

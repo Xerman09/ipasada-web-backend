@@ -40,6 +40,7 @@ class User extends Authenticatable
         'fcm_token',
         'locale',
         'notify_promos',
+        'auto_share_trips',
         'default_payment_method',
         'is_active',
     ];
@@ -60,6 +61,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'notify_promos' => 'boolean',
+            'auto_share_trips' => 'boolean',
         ];
     }
 
