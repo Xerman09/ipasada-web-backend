@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\BookingDispatchUpdated;
 use App\Events\DispatchOfferSent;
+use App\Events\DispatchOfferWithdrawn;
 use App\Events\PassengerJoinedTrip;
 use App\Events\TerminalQueueUpdated;
 use App\Exceptions\DispatchException;
@@ -344,6 +345,7 @@ class DispatchService
         });
 
         foreach ($closed as $offer) {
+            DispatchOfferWithdrawn::safeDispatch($offer->driver_id, $offer->id);
             $slot = TerminalQueue::where('driver_id', $offer->driver_id)->where('status', 'OFFERED')->first();
             if ($slot) {
                 $this->restoreAfterCancel($slot);

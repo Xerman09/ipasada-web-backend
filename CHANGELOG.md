@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-02
 
+- **The driver is told when a passenger cancels during an offer:** a new `DispatchOfferWithdrawn`
+  event on the driver's private channel, so the rider app closes the offer at once.
 - **Content Security Policy for the portal**:
   - **Fonts and icons are served by the portal itself.** Geist and Phosphor (regular, fill and
     bold) are now npm packages bundled into the CSS, so nothing is loaded from Google Fonts or

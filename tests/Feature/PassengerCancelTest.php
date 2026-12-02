@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Events\BookingDispatchUpdated;
 use App\Events\DispatchOfferSent;
+use App\Events\DispatchOfferWithdrawn;
 use App\Events\TerminalQueueUpdated;
 use App\Models\Booking;
 use App\Models\DispatchLog;
@@ -40,7 +41,7 @@ class PassengerCancelTest extends TestCase
     {
         parent::setUp();
         $this->travelTo(Carbon::parse('2026-01-27 14:00:00', 'Asia/Manila'));
-        Event::fake([DispatchOfferSent::class, TerminalQueueUpdated::class, BookingDispatchUpdated::class]);
+        Event::fake([DispatchOfferSent::class, DispatchOfferWithdrawn::class, TerminalQueueUpdated::class, BookingDispatchUpdated::class]);
         $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
         $this->terminal = Terminal::firstOrFail();
     }
@@ -107,6 +108,10 @@ class PassengerCancelTest extends TestCase
         // Ana keeps her place at the front of the line.
         $this->assertSame(['WAITING', 1], [TerminalQueue::where('driver_id', $ana->id)->value('status'), TerminalQueue::where('driver_id', $ana->id)->value('queue_position')]);
         Event::assertDispatched(BookingDispatchUpdated::class);
+        // Ana's phone is told at once, so the offer closes instead of counting down.
+        Event::assertDispatched(DispatchOfferWithdrawn::class, fn (DispatchOfferWithdrawn $e) => $e->driverId === $ana->id
+            && $e->broadcastWith() === ['offer_id' => $offer->id, 'reason' => 'PASSENGER_CANCELLED']
+            && $e->broadcastOn()[0]->name === 'private-driver.'.$ana->id);
 
         // Ana's accept tap arriving late is refused, and the passenger can book again.
         $this->app['auth']->forgetGuards();
