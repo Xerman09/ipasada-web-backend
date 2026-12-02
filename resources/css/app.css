@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 @import 'leaflet/dist/leaflet.css';
+/* Fonts and icons are served from this server (no Google Fonts or unpkg), so the CSP can stay 'self'. */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@phosphor-icons/web/regular';
+@import '@phosphor-icons/web/fill';
+@import '@phosphor-icons/web/bold';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -7,8 +13,8 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
 
     /* iTrike shared brand tokens (keep in sync with iTrikeMobile/tailwind.config.js) */
     --color-brand-navy: #0F1E36;

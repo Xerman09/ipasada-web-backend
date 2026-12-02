@@ -3,6 +3,23 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-02
+
+- **Content Security Policy for the portal**:
+  - **Fonts and icons are served by the portal itself.** Geist and Phosphor (regular, fill and
+    bold) are now npm packages bundled into the CSS, so nothing is loaded from Google Fonts or
+    unpkg.
+  - **What the policy allows:** scripts, styles and fonts only from the portal, and map tiles
+    only from OpenStreetMap. Live updates may connect only to Reverb. Forms may post only to the
+    portal.
+  - **What it blocks:** plugins (`object-src 'none'`) and framing by other sites.
+  - **Two allowances remain:** Alpine.js expressions (`unsafe-eval`) and inline `onclick` and
+    `onchange` attributes.
+  - **`CSP_MODE`:** `enforce` (the default), `report` (browsers only report what would be
+    blocked) or `off`.
+  - **Checked in headless Chrome:** the sign-in page and the TODA application page with its map
+    load with no blocked resources.
+
 ## 2026-12-01
 
 - **Daily limit on wrong passwords per phone number:** 30 a day, from any IP, for both the portal

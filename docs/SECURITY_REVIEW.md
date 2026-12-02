@@ -51,9 +51,10 @@ Before launch, have someone outside the team try to break a staging copy.
 
 ## Still to do (recommendations)
 
-1. **Content Security Policy for the portal.** It is not set yet because the portal loads icons
-   from unpkg and fonts from Google. Host those on the server, then add a strict CSP
-   (`default-src 'self'`).
+1. ~~Content Security Policy for the portal.~~ Done (2026-12-02): fonts and icons are bundled,
+   and `SecurityHeaders` sends a `'self'` policy (`CSP_MODE`). To tighten it further, switch to
+   Alpine's CSP build, which drops `unsafe-eval`, and replace the inline `onclick`/`onchange`
+   attributes.
 2. ~~Per-account login limit.~~ Done: at most 30 wrong passwords per phone number a day, from
    any IP (`PasswordAttemptLimit`). App sign-in with a texted code still works.
 3. ~~Passengers cannot cancel a booking that is still looking for a driver.~~ Done: a free

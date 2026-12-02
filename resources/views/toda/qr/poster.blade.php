@@ -6,7 +6,6 @@
     <meta name="robots" content="noindex">
     <title>{{ $qr->landmark_name }} · QR poster</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css'])
     <style>@page { size: A4; margin: 16mm; } @media print { .no-print { display: none; } body { background: #fff; } }</style>
 </head>

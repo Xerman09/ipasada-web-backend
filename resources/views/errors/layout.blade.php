@@ -6,8 +6,6 @@
     <meta name="robots" content="noindex">
     <title>@yield('title') · iTrike</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@600&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
     @vite(['resources/css/app.css'])
 </head>
 <body class="flex h-full items-center justify-center bg-brand-canvas px-4 font-sans">

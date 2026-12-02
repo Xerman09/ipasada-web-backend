@@ -29,4 +29,10 @@ return [
 
     // Comma-separated proxy IPs in front of the app (a load balancer); "*" trusts all.
     'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+     * Content Security Policy for the portal: "enforce" (default), "report" (browsers only report
+     * what would be blocked) or "off". Scripts, fonts and icons all come from this server.
+     */
+    'csp' => env('CSP_MODE', 'enforce'),
 ];

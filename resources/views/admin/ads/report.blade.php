@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Ad report · {{ $campaign->name }} · iPasada</title>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
     @vite(['resources/css/app.css'])
     <style>@media print { .no-print { display: none } body { background: #fff } .card { box-shadow: none } }</style>
 </head>

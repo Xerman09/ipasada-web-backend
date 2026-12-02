@@ -30,4 +30,22 @@ class SecurityHardeningTest extends TestCase
         $this->artisan('itrike:loadtest:tokens 3')->assertFailed();
         $this->assertSame(0, User::where('phone_number', 'like', '+63999%')->count());
     }
+
+    public function test_the_portal_sends_a_content_security_policy_and_loads_nothing_from_outside(): void
+    {
+        $this->withoutVite();
+        $res = $this->get('/login')->assertOk();
+        $csp = $res->headers->get('Content-Security-Policy');
+        foreach (["default-src 'self'", "object-src 'none'", "form-action 'self'", "frame-ancestors 'self'", "font-src 'self' data:"] as $rule) {
+            $this->assertStringContainsString($rule, $csp);
+        }
+        $this->assertStringNotContainsString('unpkg.com', $csp);
+        $this->assertStringNotContainsString('googleapis', $res->getContent());
+        $this->assertStringNotContainsString('unpkg.com', $res->getContent());
+
+        config(['operations.csp' => 'report']);
+        $this->get('/login')->assertHeaderMissing('Content-Security-Policy')->assertHeader('Content-Security-Policy-Report-Only');
+        config(['operations.csp' => 'off']);
+        $this->get('/login')->assertHeaderMissing('Content-Security-Policy')->assertHeaderMissing('Content-Security-Policy-Report-Only');
+    }
 }
