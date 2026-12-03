@@ -10,6 +10,7 @@ use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\QueueBoardService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -31,8 +32,12 @@ class DashboardController extends Controller
         return null;
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Phase 25: a town official starts on the town overview.
+        if ($request->user()->hasRole('LGU')) {
+            return redirect()->route('lgu.overview');
+        }
         $todaId = $this->scopeToda($request);
 
         $activeQueue = TerminalQueue::whereIn('status', ['WAITING', 'OFFERED'])
@@ -74,6 +79,8 @@ class DashboardController extends Controller
 
     public function queue(Request $request): JsonResponse
     {
+        abort_if($request->user()->hasRole('LGU'), 403);
+
         return response()->json(['rows' => $this->board->rows($this->scopeToda($request))]);
     }
 

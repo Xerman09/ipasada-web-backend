@@ -317,8 +317,8 @@ export function registerMapComponents(Alpine) {
         },
     }));
 
-    /** TODA boundary editor: click to add vertices, undo and clear. Emits [[lat,lng],...]. */
-    Alpine.data('polygonPicker', ({ points = [] } = {}) => ({
+    /** Boundary / restriction editor: click to add vertices, undo and clear. Emits [[lat,lng],...]. `others` are drawn grey for context. */
+    Alpine.data('polygonPicker', ({ points = [], others = [] } = {}) => ({
         points,
         map: null,
         shape: null,
@@ -326,7 +326,10 @@ export function registerMapComponents(Alpine) {
             return JSON.stringify(this.points);
         },
         init() {
-            this.map = baseMap(this.$refs.map, points[0] ?? DEFAULT_CENTER, 15);
+            this.map = baseMap(this.$refs.map, points[0] ?? others[0]?.points?.[0] ?? DEFAULT_CENTER, 15);
+            others.forEach((o) =>
+                L.polygon(o.points, { color: '#94A3B8', weight: 1, fillOpacity: 0.15, interactive: false }).bindTooltip(esc(o.name)).addTo(this.map),
+            );
             this.shape = L.polygon([], { color: BRAND.sky, weight: 2, fillOpacity: 0.12 }).addTo(this.map);
             this.vertexLayer = L.layerGroup().addTo(this.map);
             this.map.on('click', (e) => {
@@ -350,6 +353,28 @@ export function registerMapComponents(Alpine) {
             this.points.forEach((p) =>
                 L.circleMarker(p, { radius: 4, color: BRAND.navy, fillColor: '#FFFFFF', fillOpacity: 1, weight: 2 }).addTo(this.vertexLayer),
             );
+        },
+    }));
+
+    /** Phase 25: read-only town map of road restrictions (red when in force) over the TODA service areas. */
+    Alpine.data('areasMap', ({ restrictions = [], boundaries = [] } = {}) => ({
+        init() {
+            const map = baseMap(this.$refs.map, DEFAULT_CENTER, 14);
+            const bounds = [];
+            boundaries.forEach((b) => {
+                if (b.points.length < 3) return;
+                L.polygon(b.points, { color: BRAND.sky, weight: 2, fillOpacity: 0.04 }).bindTooltip(esc(b.name)).addTo(map);
+                bounds.push(...b.points);
+            });
+            restrictions.forEach((r) => {
+                if (r.points.length < 3) return;
+                const color = r.in_force ? BRAND.crimson : '#94A3B8';
+                L.polygon(r.points, { color, weight: 2, fillColor: color, fillOpacity: 0.35 })
+                    .bindTooltip(`${esc(r.name)}${r.reason ? ' · ' + esc(r.reason) : ''}${r.in_force ? '' : ' (not in force)'}`)
+                    .addTo(map);
+                bounds.push(...r.points);
+            });
+            if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
         },
     }));
 

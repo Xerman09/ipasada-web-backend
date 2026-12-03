@@ -95,6 +95,12 @@ class DemoDataSeeder extends Seeder
         }
 
         $this->tripsAndSos($todaA, $terminalA, $approved);
+
+        // Phase 25: a town official who reads every TODA in the sample town.
+        User::updateOrCreate(['phone_number' => '+639000000004'], [
+            'full_name' => 'Engr. Ramon Villanueva', 'password' => $this->password, 'role' => UserRole::LGU,
+            'lgu_municipality' => 'Sample Municipality', 'phone_verified_at' => now(),
+        ]);
     }
 
     private function secondToda(): array

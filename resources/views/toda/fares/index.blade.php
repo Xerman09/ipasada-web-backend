@@ -25,6 +25,19 @@
         </ul>
     </section>
 @endif
+@if (collect($ordinances)->filter()->isNotEmpty())
+    <section class="card mb-6 p-6">
+        <h2 class="heading-6 text-brand-navy">{{ $currentToda->lgu_municipality }} fare ordinance</h2>
+        <p class="caption-5 text-slate-500">Your fares may not go above these. A request above them is refused.</p>
+        <ul class="body-6 mt-3 space-y-1 text-slate-700">
+            @foreach ($ordinances as $type => $o)
+                @if ($o)
+                    <li><span class="font-semibold">{{ $tripTypes[$type] }}</span> (Ord. {{ $o->ordinance_number }}): ₱{{ number_format((float) $o->base_fare, 2) }} for the first {{ number_format($o->base_distance_meters) }} m, then ₱{{ number_format((float) $o->per_km_rate, 2) }}/km, night fee up to ₱{{ number_format((float) $o->night_differential_fee, 2) }}, {{ (float) $o->max_peak_multiplier > 1 ? 'peak pricing up to '.number_format((float) $o->max_peak_multiplier, 2).'×' : 'no peak pricing' }}.</li>
+                @endif
+            @endforeach
+        </ul>
+    </section>
+@endif
 <form method="POST" action="{{ route('toda.fares.update') }}">
     @csrf @method('PUT')
     <div class="grid gap-6 xl:grid-cols-2">

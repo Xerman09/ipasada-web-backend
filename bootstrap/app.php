@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureDriverIsApproved;
+use App\Http\Middleware\EnsureLguScope;
 use App\Http\Middleware\EnsureStaffArea;
 use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'toda.scope' => EnsureTodaScope::class,
             'driver.approved' => EnsureDriverIsApproved::class,
             'staff.area' => EnsureStaffArea::class,
+            'lgu.scope' => EnsureLguScope::class,
         ]);
 
         // Behind a load balancer or Cloudflare, so HTTPS and client IPs are seen correctly.

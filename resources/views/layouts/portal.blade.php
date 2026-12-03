@@ -1,7 +1,18 @@
 @php
     $user = auth()->user();
     $isAdmin = $user->hasRole('SUPER_ADMIN', 'ADMIN');
-    $nav = $isAdmin
+    $isLgu = $user->hasRole('LGU');
+    $lguNav = [
+        ['Town', [
+            ['Town overview', 'lgu.overview', 'lgu.overview', 'ph-buildings'],
+            ['Franchise registry', 'lgu.registry', 'lgu.registry*', 'ph-identification-card'],
+            ['Fares and ordinance', 'lgu.fares', 'lgu.fares', 'ph-currency-circle-dollar'],
+            ['SOS and complaints', 'lgu.safety', 'lgu.safety', 'ph-siren'],
+            ['Road restrictions', 'lgu.restrictions', 'lgu.restrictions', 'ph-traffic-cone'],
+            ['Monthly report', 'lgu.reports.monthly', 'lgu.reports.monthly*', 'ph-file-text'],
+        ]],
+    ];
+    $nav = $isLgu ? $lguNav : ($isAdmin
         ? [
             ['Overview', [
                 ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
@@ -15,6 +26,8 @@
                 ['TODAs', 'admin.todas.index', 'admin.todas.*', 'ph-users-three'],
                 ['TODA applications', 'admin.toda-applications.index', 'admin.toda-applications.*', 'ph-tray', \App\Models\TodaApplication::where('status', 'PENDING')->count()],
                 ['Terminals', 'admin.terminals.index', 'admin.terminals.*', 'ph-map-pin-area'],
+                ['Road restrictions', 'admin.restrictions.index', 'admin.restrictions.*', 'ph-traffic-cone'],
+                ['Town view (LGU)', 'lgu.overview', 'lgu.*', 'ph-buildings'],
             ]],
             ['People', [
                 ['Passengers', 'admin.passengers.index', 'admin.passengers.*', 'ph-users'],
@@ -25,6 +38,7 @@
                 ['Earnings', 'admin.earnings.index', 'admin.earnings.*', 'ph-chart-line-up'],
                 ['Demand and service', 'admin.reports.service', 'admin.reports.service', 'ph-chart-bar'],
                 ['TODA monthly summary', 'admin.reports.monthly', 'admin.reports.monthly', 'ph-file-text'],
+                ['Fare ordinances', 'admin.ordinances.index', 'admin.ordinances.*', 'ph-scales'],
                 ['Fare changes', 'admin.fare-changes.index', 'admin.fare-changes.*', 'ph-currency-circle-dollar', \App\Models\FareChangeRequest::where('status', 'PENDING')->count()],
                 ['Driver bonuses', 'admin.incentives.index', 'admin.incentives.*', 'ph-coins'],
                 ['Promos and rewards', 'admin.promos.index', 'admin.promos.*', 'ph-ticket'],
@@ -75,7 +89,7 @@
                 ['Demand and service', 'toda.reports.service', 'toda.reports.service', 'ph-chart-bar'],
                 ['Monthly summary', 'toda.reports.monthly', 'toda.reports.monthly', 'ph-file-text'],
             ]],
-        ];
+        ]);
     if ($isAdmin) {
         // Staff roles (support, finance, compliance, marketing) only see their own pages.
         $nav = collect($nav)->map(fn ($g) => [$g[0], array_values(array_filter($g[1], fn ($i) => \App\Support\StaffAccess::allows($user, $i[1])))])
@@ -111,7 +125,7 @@
             </span>
             <div>
                 <p class="title-2 text-white">iTrike</p>
-                <p class="caption-5 text-slate-400">{{ $isAdmin ? 'Command center' : ($currentToda->name ?? $user->toda?->name ?? 'TODA portal') }}</p>
+                <p class="caption-5 text-slate-400">{{ $isLgu ? ($user->lgu_municipality ?? 'Town view') : ($isAdmin ? 'Command center' : ($currentToda->name ?? $user->toda?->name ?? 'TODA portal')) }}</p>
             </div>
         </div>
 

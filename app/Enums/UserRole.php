@@ -9,4 +9,6 @@ enum UserRole: string
     case TODA_PRESIDENT = 'TODA_PRESIDENT';
     case DRIVER = 'DRIVER';
     case PASSENGER = 'PASSENGER';
+    /** Phase 25: a town official who reads every TODA in one municipality and changes nothing. */
+    case LGU = 'LGU';
 }

@@ -10,6 +10,7 @@ use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
 use App\Services\ErrandService;
 use App\Services\FareCalculatorService;
+use App\Services\RoadRestrictionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,9 @@ class FareEstimateController extends Controller
         $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
         $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
         $payment = $data['payment_method'] ?? 'CASH';
+
+        // Phase 25: refused up front, like at booking, when a pin is on a road closed to tricycles.
+        app(RoadRestrictionService::class)->assertAllowed($pickup, $dropoff);
 
         // Same refusal as booking (BookingOriginException renders a 422 with a reason).
         $assessment = $this->origin->assess($passenger, ($data['errand_kind'] ?? null) === 'PABILI' ? $dropoff : $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);

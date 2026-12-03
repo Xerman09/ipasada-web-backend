@@ -23,7 +23,7 @@ class LoginController extends Controller
      * Only these roles may sign in to the web portal. Drivers and passengers use the app.
      * Sign-in has two steps: the password, then a 6-digit code texted to the account's phone.
      */
-    private const PORTAL_ROLES = [UserRole::SUPER_ADMIN, UserRole::ADMIN, UserRole::TODA_PRESIDENT];
+    private const PORTAL_ROLES = [UserRole::SUPER_ADMIN, UserRole::ADMIN, UserRole::TODA_PRESIDENT, UserRole::LGU];
 
     /** Session key for an account that passed the password and still needs the texted code. */
     private const PENDING = 'login.pending';

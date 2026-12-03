@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\FareChangeRequest;
 use App\Models\FareRule;
 use App\Models\PeakHourSchedule;
+use App\Models\Toda;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,7 @@ class FareChangeService
         if (! $proposed) {
             return null;
         }
+        $this->assertWithinOrdinance(Toda::findOrFail($president->toda_id), $proposed);
 
         return DB::transaction(function () use ($president, $proposed, $current, $note) {
             FareChangeRequest::where('toda_id', $president->toda_id)->where('kind', 'FARE_RULES')->where('status', 'PENDING')
@@ -55,6 +57,7 @@ class FareChangeService
 
     public function proposePeak(User $president, array $window, ?string $note): FareChangeRequest
     {
+        $this->assertWithinOrdinance(Toda::findOrFail($president->toda_id), null, (float) $window['multiplier']);
         $request = FareChangeRequest::create([
             'toda_id' => $president->toda_id, 'kind' => 'PEAK_WINDOW', 'proposed' => $window, 'note' => $note, 'requested_by' => $president->id,
         ]);
@@ -70,6 +73,11 @@ class FareChangeService
             if ($request->status !== 'PENDING') {
                 throw new \DomainException('This request was already decided.');
             }
+            // Phase 25: the ordinance may have changed since the TODA asked.
+            $toda = Toda::findOrFail($request->toda_id);
+            $request->kind === 'FARE_RULES'
+                ? $this->assertWithinOrdinance($toda, $request->proposed)
+                : $this->assertWithinOrdinance($toda, null, (float) $request->proposed['multiplier']);
 
             if ($request->kind === 'FARE_RULES') {
                 foreach ($request->proposed as $type => $values) {
@@ -104,6 +112,19 @@ class FareChangeService
         }
         $request->update(['status' => 'WITHDRAWN', 'reviewed_at' => now(), 'review_note' => 'Withdrawn by the TODA.']);
         $this->logger->log('fare_change_withdrawn', $request);
+    }
+
+    /** Phase 25: fares may not go above the town's fare ordinance. */
+    private function assertWithinOrdinance(Toda $toda, ?array $rules, ?float $peak = null): void
+    {
+        $ordinance = app(FareOrdinanceService::class);
+        $problems = $rules ? $ordinance->problemsForRules($toda, $rules) : [];
+        if ($peak !== null && ($p = $ordinance->peakProblem($toda, $peak))) {
+            $problems[] = $p;
+        }
+        if ($problems) {
+            throw new \DomainException('Above the '.$toda->lgu_municipality.' fare ordinance: '.implode('; ', $problems).'.');
+        }
     }
 
     /** Same shape and types whether it came from a form or the database, so changes compare cleanly. */

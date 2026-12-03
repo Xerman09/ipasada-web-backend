@@ -21,8 +21,20 @@
                 <option value="{{ $r->value }}" @selected(old('role', $user->role?->value) === $r->value)>{{ ucwords(strtolower(str_replace('_', ' ', $r->value))) }}</option>
             @endforeach
         </select>
-        <p class="caption-5 mt-1 text-slate-500">Attach a TODA president to their TODA from the TODA edit page.</p>
+        <p class="caption-5 mt-1 text-slate-500">Attach a TODA president to their TODA from the TODA edit page. An LGU account reads every TODA in its town and changes nothing.</p>
     </div>
+    @if ($canSetStaffRole)
+        <div>
+            <label for="lgu_municipality" class="label">Town (LGU accounts only)</label>
+            <select id="lgu_municipality" name="lgu_municipality" class="input">
+                <option value="">Not an LGU account</option>
+                @foreach ($towns as $t)
+                    <option value="{{ $t }}" @selected(old('lgu_municipality', $user->lgu_municipality) === $t)>{{ $t }}</option>
+                @endforeach
+            </select>
+            @error('lgu_municipality')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
+    @endif
     @if ($canSetStaffRole)
         <fieldset>
             <legend class="label">Staff role (admins only)</legend>

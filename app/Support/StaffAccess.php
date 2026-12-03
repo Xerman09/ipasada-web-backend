@@ -21,8 +21,8 @@ final class StaffAccess
 
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
-        'FINANCE' => 'Earnings, demand reports, fare changes, driver bonuses, promo codes, wallet adjustments and refunds, rides and passengers.',
-        'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals and the audit trail.',
+        'FINANCE' => 'Earnings, demand reports, fare changes and fare ordinances, driver bonuses, promo codes, wallet adjustments and refunds, rides and passengers.',
+        'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals, fare ordinances, road restrictions and the audit trail.',
         'MARKETING' => 'Advertisers and ad campaigns, including approving another admin’s ads, and promo codes.',
     ];
 
@@ -32,12 +32,12 @@ final class StaffAccess
             'admin.ratings.*', 'admin.sos.*', 'admin.live-map.*', 'admin.announcements.*',
         ],
         'FINANCE' => [
-            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*',
+            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.ordinances.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*',
             'admin.passengers.index', 'admin.passengers.show', 'admin.passengers.settle-penalty',
         ],
         'COMPLIANCE' => [
             'admin.drivers.*', 'admin.conduct.*', 'admin.renewals.*', 'admin.discounts.*', 'admin.blacklist.*', 'admin.fraud.*',
-            'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.rides.index', 'admin.rides.show',
+            'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.ordinances.*', 'admin.restrictions.*', 'admin.rides.index', 'admin.rides.show',
         ],
         'MARKETING' => ['admin.ads.*', 'admin.promos.*'],
     ];
@@ -58,6 +58,10 @@ final class StaffAccess
     {
         if ($user->hasRole('ADMIN') && $user->staff_role) {
             return self::ROLES[$user->staff_role] ?? 'Admin';
+        }
+
+        if ($user->hasRole('LGU')) {
+            return 'LGU · '.($user->lgu_municipality ?? 'no town set');
         }
 
         return ucwords(strtolower(str_replace('_', ' ', $user->role->value)));

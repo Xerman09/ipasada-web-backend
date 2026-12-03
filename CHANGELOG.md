@@ -5,6 +5,26 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-03
 
+- **LGU dashboard (Phase 25)**: the town gets its own read-only view of every TODA in it, and
+  the town's rules now reach the app.
+  - **LGU accounts:** a new `LGU` role, tied to one town (`users.lgu_municipality`). Only a super
+    admin creates them. They sign in to the portal like anyone else and land on `/town`. They
+    can only read; every admin and TODA page is closed to them. Admins can open the same pages
+    and pick a town.
+  - **Town pages:** an overview of each TODA (drivers, rides this month, rating, open complaints,
+    SOS, expired papers, accreditation, fares); a franchise registry of every member's tricycle,
+    plate, MTOP and the license, NBI and MTOP expiry dates, with filters and a CSV download; SOS
+    alerts and complaints without passenger names or messages; and a monthly report for the
+    Sangguniang Bayan (print or PDF, plus CSV).
+  - **Fare ordinance:** admins record each town's ordinance (`/admin/ordinances`). The newest one
+    in effect is the ceiling: a TODA fare request above it, or a peak window above its limit, is
+    refused, and an admin can't approve one either. Fares set before the ordinance are flagged on
+    the town and admin pages rather than changed.
+  - **Road restrictions:** admins draw roads or areas where tricycles may not stop
+    (`/admin/restrictions`), optionally with a start and end for closures. A fare estimate or
+    booking with the pickup or drop-off inside one is refused (`ROAD_RESTRICTED`, 422) with the
+    road's name and reason. The town sees them on a map.
+
 - **Pabili and padala (Phase 24)**: passengers can send a parcel or ask a driver to buy
   something, using the same terminal queue, dispatch, commission and wallet as a solo ride.
   - **Booking:** `POST /passenger/bookings` takes an `errand` (`kind` PABILI or PADALA, `items`;

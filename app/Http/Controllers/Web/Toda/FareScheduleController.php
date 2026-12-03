@@ -8,6 +8,7 @@ use App\Models\FareRule;
 use App\Models\PeakHourSchedule;
 use App\Services\ActivityLoggerService;
 use App\Services\FareChangeService;
+use App\Services\FareOrdinanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -35,6 +36,8 @@ class FareScheduleController extends Controller
             'rules' => $rules, 'peaks' => $peaks, 'days' => self::DAYS,
             'pending' => $requests->where('status', 'PENDING')->values(),
             'history' => $requests->where('status', '!=', 'PENDING')->values(),
+            // Phase 25: the town's fare ordinance, the ceiling for these fares.
+            'ordinances' => app(FareOrdinanceService::class)->currentForTown($request->attributes->get('currentToda')->lgu_municipality),
         ]);
     }
 
@@ -59,7 +62,11 @@ class FareScheduleController extends Controller
             }
         }
 
-        $sent = $this->fares->proposeRules($request->user(), $rules, $data['note'] ?? null);
+        try {
+            $sent = $this->fares->proposeRules($request->user(), $rules, $data['note'] ?? null);
+        } catch (\DomainException $e) {
+            return back()->withInput()->withErrors(['fare' => $e->getMessage()]);
+        }
 
         return back()->with('status', $sent
             ? 'Fare change sent to the admin. Current fares stay until it is approved.'
@@ -75,7 +82,11 @@ class FareScheduleController extends Controller
             'multiplier' => ['required', 'numeric', 'between:1,3'],
         ], ['end_time.after' => 'The window must end after it starts.']);
 
-        $this->fares->proposePeak($request->user(), [...$data, 'day_of_week' => (int) $data['day_of_week'], 'multiplier' => round((float) $data['multiplier'], 2)], null);
+        try {
+            $this->fares->proposePeak($request->user(), [...$data, 'day_of_week' => (int) $data['day_of_week'], 'multiplier' => round((float) $data['multiplier'], 2)], null);
+        } catch (\DomainException $e) {
+            return back()->withInput()->withErrors(['fare' => $e->getMessage()]);
+        }
 
         return back()->with('status', 'Peak hour window for '.self::DAYS[$data['day_of_week']].' sent to the admin for approval.');
     }

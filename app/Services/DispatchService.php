@@ -120,6 +120,9 @@ class DispatchService
         $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
         $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
 
+        // Phase 25: no pickups or drop-offs on roads the town closed to tricycles.
+        app(RoadRestrictionService::class)->assertAllowed($pickup, $dropoff);
+
         // Phase 23: points or a voucher, checked before anything is dispatched.
         $reward = array_filter(['points' => (bool) ($data['use_points'] ?? false), 'voucher_id' => $data['voucher_id'] ?? null]);
         if ($reward) {

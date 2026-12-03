@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DriverConductController;
 use App\Http\Controllers\Web\EarningsReportController;
 use App\Http\Controllers\Web\IncentiveManagerController;
+use App\Http\Controllers\Web\Lgu;
 use App\Http\Controllers\Web\LiveMapController;
 use App\Http\Controllers\Web\LostItemController;
 use App\Http\Controllers\Web\PublicTrackingController;
@@ -66,7 +67,7 @@ Route::get('/earnings-summary/{driver}/{year}', [DriverInsightsController::class
     ->whereUuid('driver')->whereNumber('year')->middleware(['signed', 'throttle:30,1'])->name('earnings.summary');
 
 /* ---------- Portal ---------- */
-Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(function () {
+Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/queue', [DashboardController::class, 'queue'])->name('dashboard.queue');
 
@@ -206,9 +207,27 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
             Route::post("ads/{campaign}/{$step}", [Admin\AdCampaignController::class, $step])->whereUuid('campaign')->name("ads.{$step}");
         }
 
+        // Phase 25: town fare ordinances and roads closed to tricycles.
+        Route::get('ordinances', [Admin\FareOrdinanceController::class, 'index'])->name('ordinances.index');
+        Route::post('ordinances', [Admin\FareOrdinanceController::class, 'store'])->name('ordinances.store');
+        Route::delete('ordinances/{ordinance}', [Admin\FareOrdinanceController::class, 'destroy'])->whereUuid('ordinance')->name('ordinances.destroy');
+        Route::resource('restrictions', Admin\RoadRestrictionController::class)->except('show')->whereUuid('restriction');
+
         Route::get('releases', [Admin\AppReleaseManagerController::class, 'index'])->name('releases.index');
         Route::post('releases', [Admin\AppReleaseManagerController::class, 'store'])->name('releases.store');
         Route::patch('releases/{release}', [Admin\AppReleaseManagerController::class, 'update'])->name('releases.update');
+    });
+
+    /* Phase 25: the town's read-only view (an LGU account, or an admin picking a town) */
+    Route::middleware(['role:SUPER_ADMIN,ADMIN,LGU', 'lgu.scope'])->prefix('town')->name('lgu.')->group(function () {
+        Route::get('/', [Lgu\LguController::class, 'overview'])->name('overview');
+        Route::get('registry', [Lgu\LguController::class, 'registry'])->name('registry');
+        Route::get('registry.csv', [Lgu\LguController::class, 'registryCsv'])->name('registry.csv');
+        Route::get('fares', [Lgu\LguController::class, 'fares'])->name('fares');
+        Route::get('safety', [Lgu\LguController::class, 'safety'])->name('safety');
+        Route::get('reports/monthly', [Lgu\LguController::class, 'monthly'])->name('reports.monthly');
+        Route::get('reports/monthly.csv', [Lgu\LguController::class, 'monthlyCsv'])->name('reports.monthly.csv');
+        Route::get('restrictions', [Lgu\LguController::class, 'restrictions'])->name('restrictions');
     });
 
     /* TODA President (hard-scoped to users.toda_id) */

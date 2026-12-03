@@ -25,7 +25,7 @@
     <section class="flex items-center justify-center px-4 py-12 sm:px-8">
         <div class="w-full max-w-sm">
             <h1 class="heading-5 text-brand-navy">Sign in to the portal</h1>
-            <p class="body-6 mt-1 text-slate-500">For administrators and TODA presidents. Drivers and passengers use the mobile app.</p>
+            <p class="body-6 mt-1 text-slate-500">For administrators, TODA presidents and LGU officials. Drivers and passengers use the mobile app.</p>
 
             <form method="POST" action="{{ route('login.store') }}" class="mt-8 space-y-4" novalidate
                   x-data="{ phone: @js(old('phone_number', '+639')), password: '', submitting: false,

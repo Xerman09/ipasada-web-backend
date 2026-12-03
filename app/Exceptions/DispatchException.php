@@ -27,6 +27,9 @@ class DispatchException extends RuntimeException
     /** Phase 24: a pabili or padala request that is missing something. */
     public const ERRAND_INVALID = 'ERRAND_INVALID';
 
+    /** Phase 25: a pin on a road or area where the town does not allow tricycles to stop. */
+    public const ROAD_RESTRICTED = 'ROAD_RESTRICTED';
+
     public function __construct(public readonly string $reason, string $message, public readonly int $status = 409)
     {
         parent::__construct($message);

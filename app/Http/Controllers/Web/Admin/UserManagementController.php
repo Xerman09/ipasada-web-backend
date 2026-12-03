@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\Toda;
 use App\Models\User;
 use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,8 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Portal accounts (ADMIN, TODA_PRESIDENT). Drivers and passengers register through the app.
+ * Portal accounts (ADMIN, TODA_PRESIDENT, LGU). Drivers and passengers register through the app.
+ * Phase 25: only a super admin creates LGU accounts, each fixed to one town.
  */
 class UserManagementController extends Controller
 {
@@ -33,7 +35,7 @@ class UserManagementController extends Controller
 
     public function create(Request $request): View
     {
-        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN')]);
+        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -47,16 +49,16 @@ class UserManagementController extends Controller
 
     public function edit(Request $request, User $user): View
     {
-        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
-        abort_if($user->hasRole('ADMIN') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin account.');
+        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT', 'LGU'), 403, 'Only portal accounts are edited here.');
+        abort_if($user->hasRole('ADMIN', 'LGU') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin or LGU account.');
 
-        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN')]);
+        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns()]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT'), 403, 'Only portal accounts are edited here.');
-        abort_if($user->hasRole('ADMIN') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin account.');
+        abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT', 'LGU'), 403, 'Only portal accounts are edited here.');
+        abort_if($user->hasRole('ADMIN', 'LGU') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin or LGU account.');
 
         $data = $this->withStaffRole($request, $request->validate($this->rules($request, $user)));
         if (blank($data['password'] ?? null)) {
@@ -78,6 +80,7 @@ class UserManagementController extends Controller
             'role' => ['required', Rule::in(array_map(fn ($r) => $r->value, $this->assignableRoles($request)))],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(10)->letters()->numbers()],
             'staff_role' => ['nullable', Rule::in(array_keys(StaffAccess::ROLES))],
+            'lgu_municipality' => ['nullable', 'required_if:role,'.UserRole::LGU->value, Rule::in($this->towns()->all())],
         ];
     }
 
@@ -85,11 +88,12 @@ class UserManagementController extends Controller
     private function withStaffRole(Request $request, array $data): array
     {
         if (! $request->user()->hasRole('SUPER_ADMIN')) {
-            unset($data['staff_role']);
+            unset($data['staff_role'], $data['lgu_municipality']);
 
             return $data;
         }
         $data['staff_role'] = ($data['role'] ?? null) === UserRole::ADMIN->value ? ($data['staff_role'] ?? null) : null;
+        $data['lgu_municipality'] = ($data['role'] ?? null) === UserRole::LGU->value ? ($data['lgu_municipality'] ?? null) : null;
 
         return $data;
     }
@@ -98,7 +102,13 @@ class UserManagementController extends Controller
     private function assignableRoles(Request $request): array
     {
         return $request->user()->hasRole('SUPER_ADMIN')
-            ? [UserRole::ADMIN, UserRole::TODA_PRESIDENT]
+            ? [UserRole::ADMIN, UserRole::TODA_PRESIDENT, UserRole::LGU]
             : [UserRole::TODA_PRESIDENT];
+    }
+
+    /** Towns that have a TODA, for LGU accounts. */
+    private function towns()
+    {
+        return Toda::query()->distinct()->orderBy('lgu_municipality')->pluck('lgu_municipality')->filter()->values();
     }
 }
