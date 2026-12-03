@@ -140,6 +140,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT'])->group(func
         Route::get('incentives', [IncentiveManagerController::class, 'index'])->name('incentives.index');
         Route::post('incentives', [IncentiveManagerController::class, 'store'])->name('incentives.store');
         Route::post('incentives/{incentiveId}/toggle', [IncentiveManagerController::class, 'toggle'])->whereUuid('incentiveId')->name('incentives.toggle');
+        Route::get('promos', [Admin\PromoCodeController::class, 'index'])->name('promos.index');
+        Route::post('promos', [Admin\PromoCodeController::class, 'store'])->name('promos.store');
+        Route::post('promos/{promoId}/toggle', [Admin\PromoCodeController::class, 'toggle'])->whereUuid('promoId')->name('promos.toggle');
         Route::get('adjustments', [Admin\MoneyAdjustmentController::class, 'index'])->name('adjustments.index');
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');

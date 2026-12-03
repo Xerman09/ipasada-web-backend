@@ -21,9 +21,9 @@ final class StaffAccess
 
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
-        'FINANCE' => 'Earnings, demand reports, fare changes, driver bonuses, wallet adjustments and refunds, rides and passengers.',
+        'FINANCE' => 'Earnings, demand reports, fare changes, driver bonuses, promo codes, wallet adjustments and refunds, rides and passengers.',
         'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals and the audit trail.',
-        'MARKETING' => 'Advertisers and ad campaigns only, including approving another admin’s ads.',
+        'MARKETING' => 'Advertisers and ad campaigns, including approving another admin’s ads, and promo codes.',
     ];
 
     private const PAGES = [
@@ -32,14 +32,14 @@ final class StaffAccess
             'admin.ratings.*', 'admin.sos.*', 'admin.live-map.*', 'admin.announcements.*',
         ],
         'FINANCE' => [
-            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.rides.*',
+            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*',
             'admin.passengers.index', 'admin.passengers.show', 'admin.passengers.settle-penalty',
         ],
         'COMPLIANCE' => [
             'admin.drivers.*', 'admin.conduct.*', 'admin.renewals.*', 'admin.discounts.*', 'admin.blacklist.*', 'admin.fraud.*',
             'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.rides.index', 'admin.rides.show',
         ],
-        'MARKETING' => ['admin.ads.*'],
+        'MARKETING' => ['admin.ads.*', 'admin.promos.*'],
     ];
 
     public static function allows(?User $user, string $routeName): bool

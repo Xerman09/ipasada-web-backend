@@ -3,6 +3,32 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-03
+
+- **Passenger rewards and referrals (Phase 23)**:
+  - **Points:** each completed ride booked in the app earns 10 points; every 100 points take
+    ₱10 off a fare. Walk-in, hotline and text bookings earn nothing (they share one account).
+  - **Promo codes:** portal → **Promos and rewards** (`/admin/promos`) makes codes for ₱ off or
+    % off up to a cap, with an optional minimum fare, one TODA, first-ride-only, a limit on how
+    many people, and how many days a code is good for after it is added. Passengers add a code
+    once (`POST /passenger/rewards/promo`) and it becomes a voucher. The page also shows this
+    month's discounts, points and referrals. Finance and Marketing staff can open it.
+  - **Referrals:** every passenger has an invite code. A new passenger adds a friend's code in
+    their first 14 days, before their first ride (`POST /passenger/rewards/referral`); after that
+    first completed ride both get ₱10 off one ride (60 days to use it). An inviter earns at most
+    10 rewards a month; past that, only the friend gets one.
+  - **Using them:** one reward per ride, chosen when booking (`use_points` or `voucher_id` on
+    `POST /passenger/bookings`). The fare and payment are after the reward. A cancelled or missed
+    ride gives the points or voucher back. When the ride is completed, iPasada pays the discount
+    into the driver's wallet (new wallet transaction type `REWARD_CREDIT`), commission is on the
+    full fare, and the driver's earnings count the full fare, so drivers never lose the discount.
+  - `GET /passenger/rewards` returns points (with history), usable vouchers and the invite code.
+    The amounts are settings in Configuration (`REWARD_POINTS_PER_RIDE`,
+    `REWARD_POINTS_PER_BLOCK`, `REWARD_BLOCK_PESOS`, `REFERRAL_REWARD_PESOS`,
+    `REFERRAL_MONTHLY_CAP`); 0 turns points or referral rewards off.
+  - Why: a reason to keep booking in the app and to invite friends, and a way to run town
+    promos (fiesta, school opening) without drivers paying for them.
+
 ## 2026-12-02
 
 - **Driver earnings and incentives (Phase 22)**:

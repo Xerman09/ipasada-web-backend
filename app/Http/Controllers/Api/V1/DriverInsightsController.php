@@ -148,7 +148,7 @@ class DriverInsightsController extends Controller
                 ->where('bookings.status', 'COMPLETED')->where('bookings.is_delete', false)->where('trips.is_delete', false)
                 ->whereBetween(DB::raw('COALESCE(bookings.dropped_off_at, bookings.updated_at)'), $between)
                 ->groupByRaw($dropped)
-                ->get([DB::raw("{$dropped} AS k"), DB::raw('COUNT(*) AS passengers'), DB::raw('SUM(bookings.calculated_fare) AS fares')])
+                ->get([DB::raw("{$dropped} AS k"), DB::raw('COUNT(*) AS passengers'), DB::raw('SUM(bookings.calculated_fare + bookings.reward_discount) AS fares')])
                 ->keyBy('k'),
             'commission' => DB::table('commission_records')
                 ->where('driver_id', $driverId)->where('is_delete', false)->whereBetween('created_at', $between)

@@ -49,8 +49,9 @@ class SettlementService
                 return $existing;
             }
 
-            $completed = $trip->bookings()->where('status', 'COMPLETED')->get(['id', 'calculated_fare']);
-            $gross = round((float) $completed->sum('calculated_fare'), 2);
+            // Commission is on the full fare: a reward discount is paid to the driver by iPasada (Phase 23).
+            $completed = $trip->bookings()->where('status', 'COMPLETED')->get(['id', 'calculated_fare', 'reward_discount']);
+            $gross = round((float) $completed->sum(fn ($b) => (float) $b->calculated_fare + (float) $b->reward_discount), 2);
 
             // The driver collected cash fares in hand.
             Payment::whereIn('booking_id', $completed->pluck('id'))->where('payment_method', 'CASH')->where('status', 'PENDING')

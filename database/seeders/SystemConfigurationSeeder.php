@@ -21,6 +21,11 @@ class SystemConfigurationSeeder extends Seeder
             'RETENTION_NOTIFICATION_DAYS' => ['90', 'Days to keep notifications inbox entries; the apps show 30 (0 keeps forever).'],
             'RETENTION_TRIP_CHAT_DAYS' => ['30', 'Days to keep ride chat messages between passengers and drivers (0 keeps forever).'],
             'RETENTION_BOOKING_CONTACT_DAYS' => ['30', 'Days to keep the name and phone number of riders booked by a dispatcher, the hotline or text (0 keeps forever).'],
+            'REWARD_POINTS_PER_RIDE' => ['10', 'Points a passenger earns for each completed ride booked in the app (0 turns points off).'],
+            'REWARD_POINTS_PER_BLOCK' => ['100', 'Points needed for one block of fare discount.'],
+            'REWARD_BLOCK_PESOS' => ['10', 'Pesos off the fare for each block of points. iPasada pays it to the driver.'],
+            'REFERRAL_REWARD_PESOS' => ['10', 'Pesos off one ride for both the passenger who invited and the friend, after the friend’s first ride (0 turns rewards off).'],
+            'REFERRAL_MONTHLY_CAP' => ['10', 'Most referral rewards one passenger can earn for inviting friends in a month.'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 

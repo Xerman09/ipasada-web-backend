@@ -20,6 +20,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Services\Fare\FareQuote;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -117,6 +118,12 @@ class DispatchService
         $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
         $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
 
+        // Phase 23: points or a voucher, checked before anything is dispatched.
+        $reward = array_filter(['points' => (bool) ($data['use_points'] ?? false), 'voucher_id' => $data['voucher_id'] ?? null]);
+        if ($reward) {
+            app(RewardService::class)->assertUsable($passenger, $reward);
+        }
+
         $assessment = $this->origin->assess($passenger, $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
         $this->origin->enforcePaymentRequirement($passenger, $assessment, $data['payment_method']);
 
@@ -132,6 +139,7 @@ class DispatchService
             ...collect($assessment->toArray())->except('risk_factors')->all(),
             'boarding_pin' => self::boardingPin(),
             'share_token' => Str::random(64),
+            'reward' => $reward ?: null,
         ];
 
         // Pooled rides first try to join a trip that has a free seat.
@@ -475,14 +483,26 @@ class DispatchService
     /** @return array{0: Booking, 1: FareQuote} */
     private function createPricedBooking(string $todaId, array $attributes, User $passenger, string $paymentMethod): array
     {
+        $reward = Arr::pull($attributes, 'reward');
         $quote = $this->fares->calculateFare($todaId, $attributes['trip_type'], $attributes['pickup_location'], $attributes['dropoff_location'], now(), $passenger);
+        $rewards = app(RewardService::class);
+        [$off, $points, $voucher] = $reward ? $rewards->price($passenger, $reward, $quote->total, $todaId) : [0.0, 0, null];
+        $pay = round($quote->total - $off, 2);
 
-        $booking = Booking::create($attributes + [
-            'calculated_fare' => $quote->total,
-            'discount_type' => $quote->discountType,
-            'discount_amount_applied' => $quote->discountAmount,
-        ]);
-        Payment::create(['booking_id' => $booking->id, 'passenger_id' => $passenger->id, 'amount' => $quote->total, 'payment_method' => $paymentMethod, 'status' => 'PENDING']);
+        $booking = DB::transaction(function () use ($attributes, $quote, $off, $points, $voucher, $pay, $passenger, $paymentMethod, $rewards) {
+            $booking = Booking::create($attributes + [
+                'calculated_fare' => $pay,
+                'discount_type' => $quote->discountType,
+                'discount_amount_applied' => $quote->discountAmount,
+                'reward_discount' => $off,
+                'reward_points' => $points,
+                'voucher_id' => $voucher?->id,
+            ]);
+            $rewards->hold($booking, $points, $voucher);
+            Payment::create(['booking_id' => $booking->id, 'passenger_id' => $passenger->id, 'amount' => $pay, 'payment_method' => $paymentMethod, 'status' => 'PENDING']);
+
+            return $booking;
+        });
 
         return [$booking, $quote];
     }

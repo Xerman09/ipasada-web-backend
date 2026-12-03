@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Observers\AuditObserver;
+use App\Services\RewardService;
 use App\Traits\HasCustomSoftDeletes;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -22,11 +23,23 @@ class Booking extends Model
 
     protected $hidden = ['boarding_pin'];
 
+    protected static function booted(): void
+    {
+        // Phase 23: points earned, rewards paid to the driver, or given back when a ride does not happen.
+        static::updated(function (Booking $booking) {
+            if ($booking->wasChanged('status')) {
+                app(RewardService::class)->onStatusChanged($booking);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'calculated_fare' => 'decimal:2',
             'discount_amount_applied' => 'decimal:2',
+            'reward_discount' => 'decimal:2',
+            'reward_points' => 'integer',
             'pickup_distance_offset_meters' => 'decimal:2',
             'origin_risk_score' => 'integer',
             'has_baggage' => 'boolean',

@@ -110,6 +110,9 @@ class PassengerBookingController extends Controller
             'has_baggage' => ['sometimes', 'boolean'],
             // A landmark or instruction for the driver, e.g. "blue gate beside the sari-sari store".
             'pickup_note' => ['nullable', 'string', 'max:200'],
+            // Phase 23: one reward per ride, points or a voucher.
+            'use_points' => ['sometimes', 'boolean'],
+            'voucher_id' => ['nullable', 'uuid', 'prohibited_if:use_points,true,1'],
         ]);
 
         $result = $this->dispatch->createBooking($request->user(), $data, $key);
@@ -214,6 +217,8 @@ class PassengerBookingController extends Controller
             'calculated_fare' => (float) $booking->calculated_fare,
             'discount_type' => $booking->discount_type,
             'discount_amount_applied' => (float) $booking->discount_amount_applied,
+            'reward_discount' => (float) $booking->reward_discount,
+            'reward_points' => (int) $booking->reward_points,
             'origin_risk_score' => $booking->origin_risk_score,
             'created_at' => $booking->created_at,
         ];

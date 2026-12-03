@@ -27,6 +27,7 @@
                 ['TODA monthly summary', 'admin.reports.monthly', 'admin.reports.monthly', 'ph-file-text'],
                 ['Fare changes', 'admin.fare-changes.index', 'admin.fare-changes.*', 'ph-currency-circle-dollar', \App\Models\FareChangeRequest::where('status', 'PENDING')->count()],
                 ['Driver bonuses', 'admin.incentives.index', 'admin.incentives.*', 'ph-coins'],
+                ['Promos and rewards', 'admin.promos.index', 'admin.promos.*', 'ph-ticket'],
                 ['Adjustments and refunds', 'admin.adjustments.index', 'admin.adjustments.*', 'ph-arrows-left-right', \App\Models\MoneyAdjustment::where('status', 'PENDING')->where('requested_by', '!=', $user->id)->count()],
             ]],
             ['Compliance', [
