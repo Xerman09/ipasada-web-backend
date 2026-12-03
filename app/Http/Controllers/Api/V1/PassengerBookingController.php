@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DriverProfile;
+use App\Models\Errand;
 use App\Models\RatingFeedback;
 use App\Models\TripMessage;
 use App\Services\BookingOriginTrackerService;
@@ -113,7 +114,14 @@ class PassengerBookingController extends Controller
             // Phase 23: one reward per ride, points or a voucher.
             'use_points' => ['sometimes', 'boolean'],
             'voucher_id' => ['nullable', 'uuid', 'prohibited_if:use_points,true,1'],
-        ]);
+            // Phase 24: pabili (buy and bring) or padala (carry a parcel); always a solo trip.
+            'errand' => ['sometimes', 'array'],
+            'errand.kind' => ['required_with:errand', Rule::in(Errand::KINDS)],
+            'errand.items' => ['required_with:errand', 'string', 'min:3', 'max:500'],
+            'errand.budget' => ['nullable', 'numeric', 'min:1', 'max:100000'],
+            'errand.recipient_name' => ['nullable', 'string', 'max:120'],
+            'errand.recipient_phone' => ['nullable', 'string', 'regex:/^(\+?63|0)9\d{9}$/'],
+        ], ['errand.recipient_phone.regex' => 'Enter a mobile number like 09171234567.']);
 
         $result = $this->dispatch->createBooking($request->user(), $data, $key);
         $booking = $result['booking'];
@@ -219,6 +227,7 @@ class PassengerBookingController extends Controller
             'discount_amount_applied' => (float) $booking->discount_amount_applied,
             'reward_discount' => (float) $booking->reward_discount,
             'reward_points' => (int) $booking->reward_points,
+            'errand' => $booking->errand?->toApi($booking),
             'origin_risk_score' => $booking->origin_risk_score,
             'created_at' => $booking->created_at,
         ];

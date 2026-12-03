@@ -47,6 +47,8 @@ class DispatchOfferSent implements ShouldBroadcastNow
             'fare' => (float) $b->calculated_fare,
             'has_baggage' => (bool) $b->has_baggage,
             'pickup_note' => $b->pickup_note,
+            // Phase 24: a pabili or padala, so the driver knows before accepting.
+            'errand' => $b->errand ? ['kind' => $b->errand->kind, 'items' => $b->errand->items, 'budget' => $b->errand->budget !== null ? (float) $b->errand->budget : null, 'errand_fee' => (float) $b->errand->errand_fee] : null,
             'pickup_distance_meters' => $terminal ? (int) round($fares->distanceMeters($terminal->location, $b->pickup_location)) : null,
             'ride_distance_meters' => (int) round($fares->distanceMeters($b->pickup_location, $b->dropoff_location)),
             'expires_in' => self::OFFER_SECONDS,

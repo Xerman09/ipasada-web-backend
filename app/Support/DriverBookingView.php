@@ -41,9 +41,11 @@ final class DriverBookingView
             'dropped_off_at' => $booking->dropped_off_at?->toIso8601String(),
             'area' => $booking->origin_municipality,
         ];
+        // Phase 24: what to buy or carry, and the photos taken so far.
+        $errand = $booking->errand;
 
         if (self::isAnonymised($booking)) {
-            return $base + ['anonymised' => true, 'passenger' => ['name' => 'Passenger'], 'pickup' => null, 'dropoff' => null];
+            return $base + ['errand' => $errand?->toApi($booking, true), 'anonymised' => true, 'passenger' => ['name' => 'Passenger'], 'pickup' => null, 'dropoff' => null];
         }
 
         // A rider booked by a dispatcher is shown by the name the dispatcher typed.
@@ -51,6 +53,7 @@ final class DriverBookingView
         $first = trim(strtok((string) $name, ' ') ?: '');
 
         return $base + [
+            'errand' => $errand?->toApi($booking),
             'anonymised' => false,
             'passenger' => ['name' => $first !== '' ? $first : 'Passenger'],
             // The 5-minute boarding wait (Task 6.4): the no-show button opens at wait_ends_at.

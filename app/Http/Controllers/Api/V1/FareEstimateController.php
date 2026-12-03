@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\FareUnavailableException;
 use App\Exceptions\PaymentUpgradeRequiredException;
 use App\Http\Controllers\Controller;
+use App\Models\Errand;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
+use App\Services\ErrandService;
 use App\Services\FareCalculatorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,6 +43,8 @@ class FareEstimateController extends Controller
             'gps_accuracy_meters' => ['required', 'numeric', 'min:0'],
             'is_mock_gps' => ['required', 'boolean'],
             'payment_method' => ['sometimes', Rule::in(BookingOriginTrackerService::PAYMENT_METHODS)],
+            // Phase 24: for a pabili the pickup is the store and the passenger waits at the drop-off.
+            'errand_kind' => ['nullable', Rule::in(Errand::KINDS)],
         ]);
 
         $passenger = $request->user();
@@ -50,7 +54,7 @@ class FareEstimateController extends Controller
         $payment = $data['payment_method'] ?? 'CASH';
 
         // Same refusal as booking (BookingOriginException renders a 422 with a reason).
-        $assessment = $this->origin->assess($passenger, $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
+        $assessment = $this->origin->assess($passenger, ($data['errand_kind'] ?? null) === 'PABILI' ? $dropoff : $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
 
         $terminal = DB::table('terminals')
             ->join('todas', 'todas.id', '=', 'terminals.toda_id')
@@ -84,6 +88,11 @@ class FareEstimateController extends Controller
             'distance_meters' => (int) round($this->fares->distanceMeters($pickup, $dropoff)),
             'options' => $options,
             'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
+            // Phase 24: pabili and padala ride as an iRide plus this fee.
+            'errands' => [
+                'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI'), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA')],
+                'max_budget' => (float) ErrandService::setting('ERRAND_MAX_BUDGET'),
+            ],
             'payment' => [
                 'method' => $payment,
                 'kyc_tier' => $passenger->passengerProfile?->kyc_tier ?? 'TIER_1_BASIC',

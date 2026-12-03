@@ -26,6 +26,9 @@ class SystemConfigurationSeeder extends Seeder
             'REWARD_BLOCK_PESOS' => ['10', 'Pesos off the fare for each block of points. iPasada pays it to the driver.'],
             'REFERRAL_REWARD_PESOS' => ['10', 'Pesos off one ride for both the passenger who invited and the friend, after the friend’s first ride (0 turns rewards off).'],
             'REFERRAL_MONTHLY_CAP' => ['10', 'Most referral rewards one passenger can earn for inviting friends in a month.'],
+            'ERRAND_FEE_PABILI' => ['25', 'Pesos added to the fare for a pabili (the driver buys and brings items).'],
+            'ERRAND_FEE_PADALA' => ['15', 'Pesos added to the fare for a padala (the driver carries a parcel).'],
+            'ERRAND_MAX_BUDGET' => ['1000', 'Most a passenger can ask a driver to spend on pabili items; the driver pays first.'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 

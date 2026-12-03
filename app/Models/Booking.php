@@ -76,4 +76,10 @@ class Booking extends Model
     {
         return $this->hasOne(RatingFeedback::class, 'booking_id');
     }
+
+    /** Phase 24: set when this booking is a pabili or padala. */
+    public function errand(): HasOne
+    {
+        return $this->hasOne(Errand::class, 'booking_id');
+    }
 }

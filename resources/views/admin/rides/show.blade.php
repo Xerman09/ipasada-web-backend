@@ -40,6 +40,36 @@
             </dl>
         </section>
 
+        @if ($ride->errand)
+            @php $e = $ride->errand; @endphp
+            <section class="card p-6 lg:col-span-2">
+                <h2 class="heading-6 text-brand-navy">{{ $e->kind === 'PABILI' ? 'Pabili (buy and bring)' : 'Padala (parcel)' }}</h2>
+                <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="sm:col-span-2 lg:col-span-4"><dt class="caption-4 text-slate-500">{{ $e->kind === 'PABILI' ? 'Items to buy' : 'Parcel' }}</dt><dd class="body-5 mt-1 whitespace-pre-line text-brand-navy">{{ $e->items }}</dd></div>
+                    <div><dt class="caption-4 text-slate-500">Errand fee (in the fare)</dt><dd class="body-5 mt-1 text-brand-navy">₱{{ number_format($e->errand_fee, 2) }}</dd></div>
+                    @if ($e->kind === 'PABILI')
+                        <div><dt class="caption-4 text-slate-500">Item budget</dt><dd class="body-5 mt-1 text-brand-navy">₱{{ number_format($e->budget, 2) }}</dd></div>
+                        <div><dt class="caption-4 text-slate-500">Items cost (receipt)</dt><dd class="body-5 mt-1 text-brand-navy">{{ $e->item_cost !== null ? '₱'.number_format($e->item_cost, 2) : 'Not bought yet' }}</dd></div>
+                        <div><dt class="caption-4 text-slate-500">Passenger pays at delivery</dt><dd class="body-5 mt-1 text-brand-navy">₱{{ number_format($e->amountDue($ride), 2) }}</dd></div>
+                    @else
+                        <div><dt class="caption-4 text-slate-500">Receiver</dt><dd class="body-5 mt-1 text-brand-navy">{{ $e->recipient_name }}<span class="caption-5 block text-slate-500">{{ $e->recipient_phone }}</span></dd></div>
+                    @endif
+                </dl>
+                <div class="mt-6 grid gap-4 sm:grid-cols-2">
+                    @foreach (['pickup' => ['Pickup photo', $e->picked_up_at], 'delivery' => ['Delivery photo', $e->delivered_at]] as $which => [$label, $at])
+                        <figure>
+                            <figcaption class="caption-4 text-slate-500">{{ $label }}{{ $at ? ' · '.$at->timezone('Asia/Manila')->format('M j, g:i A') : '' }}</figcaption>
+                            @if ($url = $e->photoUrl($which))
+                                <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="{{ $label }}" class="mt-2 max-h-72 w-full rounded-lg border border-slate-200 object-contain bg-slate-50"></a>
+                            @else
+                                <p class="body-5 mt-2 rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Not taken yet</p>
+                            @endif
+                        </figure>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         <section class="card p-6">
             <h2 class="heading-6 text-brand-navy">People</h2>
             <dl class="mt-4 grid grid-cols-2 gap-4">

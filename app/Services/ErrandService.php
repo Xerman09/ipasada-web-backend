@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\DispatchException;
+use App\Models\Booking;
+use App\Models\Errand;
+use App\Models\SystemConfiguration;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Phase 24: pabili and padala. An errand is a solo (iRide) booking that goes through the same
+ * terminal queue, dispatch, commission and wallet as a ride. The passenger pays the ride fare
+ * plus an errand fee; for pabili they also pay back what the items cost, in cash, at delivery.
+ */
+class ErrandService
+{
+    public const SETTINGS = [
+        'ERRAND_FEE_PABILI' => 25,
+        'ERRAND_FEE_PADALA' => 15,
+        'ERRAND_MAX_BUDGET' => 1000,
+    ];
+
+    public static function setting(string $key): int
+    {
+        $v = SystemConfiguration::where('key', $key)->value('value');
+
+        return is_numeric($v) ? max(0, (int) $v) : self::SETTINGS[$key];
+    }
+
+    public function fee(string $kind): float
+    {
+        return (float) self::setting($kind === 'PABILI' ? 'ERRAND_FEE_PABILI' : 'ERRAND_FEE_PADALA');
+    }
+
+    /**
+     * Checks an errand request before anything is dispatched, and returns the cleaned errand.
+     *
+     * @param  array{kind: string, items: string, budget?: ?float, recipient_name?: ?string, recipient_phone?: ?string}  $errand
+     */
+    public function prepare(array $errand, string $paymentMethod): array
+    {
+        $kind = $errand['kind'];
+        $clean = fn ($v) => filled($v) ? trim(preg_replace('/\s+/u', ' ', (string) $v)) : null;
+
+        if ($kind === 'PABILI') {
+            // The driver pays the store with their own money, so they are paid back in cash.
+            if ($paymentMethod !== 'CASH') {
+                throw new DispatchException(DispatchException::ERRAND_INVALID, 'Pabili is paid in cash, so the driver gets back what they paid for your items.', 422);
+            }
+            $max = self::setting('ERRAND_MAX_BUDGET');
+            $budget = (float) ($errand['budget'] ?? 0);
+            if ($budget <= 0 || $budget > $max) {
+                throw new DispatchException(DispatchException::ERRAND_INVALID, "Set an item budget from ₱1 to ₱{$max}.", 422);
+            }
+        } elseif (! filled($errand['recipient_name'] ?? null) || ! filled($errand['recipient_phone'] ?? null)) {
+            throw new DispatchException(DispatchException::ERRAND_INVALID, 'Add the name and number of the person who will receive the parcel.', 422);
+        }
+
+        return [
+            'kind' => $kind,
+            'items' => $clean($errand['items']),
+            'budget' => $kind === 'PABILI' ? round((float) $errand['budget'], 2) : null,
+            'errand_fee' => $this->fee($kind),
+            'recipient_name' => $kind === 'PADALA' ? $clean($errand['recipient_name']) : null,
+            'recipient_phone' => $kind === 'PADALA' ? $clean($errand['recipient_phone']) : null,
+        ];
+    }
+
+    /** Saves the errand with its booking (inside the booking's transaction). */
+    public function attach(Booking $booking, array $errand): Errand
+    {
+        return Errand::create($errand + ['booking_id' => $booking->id]);
+    }
+
+    /**
+     * The driver has the parcel, or has bought the items: a photo (of the parcel, or of the items
+     * with the receipt) and, for pabili, what the items cost. The errand is then on its way.
+     */
+    public function pickUp(Booking $booking, UploadedFile $photo, ?float $itemCost): Errand
+    {
+        $errand = $booking->errand;
+        if ($errand->kind === 'PABILI') {
+            if ($itemCost === null) {
+                abort(422, 'Enter what the items cost, from the receipt.');
+            }
+            if ($itemCost > (float) $errand->budget) {
+                abort(422, 'That is more than the passenger’s budget of ₱'.number_format((float) $errand->budget, 2).'. Message the passenger before buying.');
+            }
+        }
+
+        $path = $this->storePhoto($errand, 'pickup', $photo);
+        DB::transaction(function () use ($booking, $errand, $path, $itemCost) {
+            $errand->update([
+                'pickup_photo_path' => $path,
+                'picked_up_at' => now(),
+                'item_cost' => $errand->kind === 'PABILI' ? round((float) $itemCost, 2) : null,
+            ]);
+            $booking->update(['status' => 'BOARDED', 'boarded_at' => now()]);
+            $trip = $booking->trip;
+            if ($trip->status !== 'IN_PROGRESS') {
+                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? now()]);
+            }
+        });
+
+        return $errand->fresh();
+    }
+
+    /** The photo at the drop-off: the parcel or items with the receiver. */
+    public function deliver(Booking $booking, UploadedFile $photo): Errand
+    {
+        $errand = $booking->errand;
+        $errand->update(['delivery_photo_path' => $this->storePhoto($errand, 'delivery', $photo), 'delivered_at' => now()]);
+
+        return $errand;
+    }
+
+    private function storePhoto(Errand $errand, string $which, UploadedFile $photo): string
+    {
+        $key = "errands/{$errand->id}/{$which}-".Str::lower(Str::random(16)).'.'.($photo->guessExtension() ?: 'jpg');
+        Storage::disk('private_vault')->putFileAs(dirname($key), $photo, basename($key), ['visibility' => 'private']);
+
+        return $key;
+    }
+}

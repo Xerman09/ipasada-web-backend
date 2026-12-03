@@ -113,7 +113,9 @@ class DispatchService
             throw new DispatchException(DispatchException::ACTIVE_BOOKING, 'You already have a ride in progress. Finish or cancel it first.');
         }
 
-        $type = $data['trip_type'];
+        // Phase 24: a pabili or padala is always a solo trip.
+        $errand = isset($data['errand']) ? app(ErrandService::class)->prepare($data['errand'], $data['payment_method']) : null;
+        $type = $errand ? 'IRIDE' : $data['trip_type'];
         $pickup = new Point((float) $data['pickup_latitude'], (float) $data['pickup_longitude'], 4326);
         $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
         $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
@@ -124,7 +126,8 @@ class DispatchService
             app(RewardService::class)->assertUsable($passenger, $reward);
         }
 
-        $assessment = $this->origin->assess($passenger, $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
+        // For pabili the passenger waits at home (the drop-off), not at the store.
+        $assessment = $this->origin->assess($passenger, $errand && $errand['kind'] === 'PABILI' ? $dropoff : $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
         $this->origin->enforcePaymentRequirement($passenger, $assessment, $data['payment_method']);
 
         $base = [
@@ -140,6 +143,7 @@ class DispatchService
             'boarding_pin' => self::boardingPin(),
             'share_token' => Str::random(64),
             'reward' => $reward ?: null,
+            'errand' => $errand,
         ];
 
         // Pooled rides first try to join a trip that has a free seat.
@@ -484,12 +488,14 @@ class DispatchService
     private function createPricedBooking(string $todaId, array $attributes, User $passenger, string $paymentMethod): array
     {
         $reward = Arr::pull($attributes, 'reward');
+        $errand = Arr::pull($attributes, 'errand');
         $quote = $this->fares->calculateFare($todaId, $attributes['trip_type'], $attributes['pickup_location'], $attributes['dropoff_location'], now(), $passenger);
         $rewards = app(RewardService::class);
         [$off, $points, $voucher] = $reward ? $rewards->price($passenger, $reward, $quote->total, $todaId) : [0.0, 0, null];
-        $pay = round($quote->total - $off, 2);
+        // Phase 24: the errand fee is added to the fare (rewards come off the ride part only).
+        $pay = round($quote->total - $off + (float) ($errand['errand_fee'] ?? 0), 2);
 
-        $booking = DB::transaction(function () use ($attributes, $quote, $off, $points, $voucher, $pay, $passenger, $paymentMethod, $rewards) {
+        $booking = DB::transaction(function () use ($attributes, $quote, $off, $points, $voucher, $pay, $passenger, $paymentMethod, $rewards, $errand) {
             $booking = Booking::create($attributes + [
                 'calculated_fare' => $pay,
                 'discount_type' => $quote->discountType,
@@ -499,6 +505,9 @@ class DispatchService
                 'voucher_id' => $voucher?->id,
             ]);
             $rewards->hold($booking, $points, $voucher);
+            if ($errand) {
+                app(ErrandService::class)->attach($booking, $errand);
+            }
             Payment::create(['booking_id' => $booking->id, 'passenger_id' => $passenger->id, 'amount' => $pay, 'payment_method' => $paymentMethod, 'status' => 'PENDING']);
 
             return $booking;

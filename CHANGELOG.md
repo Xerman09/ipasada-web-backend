@@ -5,6 +5,28 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-03
 
+- **Pabili and padala (Phase 24)**: passengers can send a parcel or ask a driver to buy
+  something, using the same terminal queue, dispatch, commission and wallet as a solo ride.
+  - **Booking:** `POST /passenger/bookings` takes an `errand` (`kind` PABILI or PADALA, `items`;
+    `budget` for pabili; `recipient_name` and `recipient_phone` for padala). An errand is always
+    an iRide. The fare is the ride fare plus an errand fee (₱25 pabili, ₱15 padala), and
+    commission works as for any ride. For pabili the pickup is the store and the passenger's
+    location check is done at the drop-off (home). Pabili is cash only, with a budget up to ₱1,000:
+    the driver pays the store and is paid back at delivery. The fare estimate returns the fees and
+    the budget limit, and takes `errand_kind`.
+  - **Proof:** nobody boards, so there is no PIN. The driver sends a photo at pickup
+    (`POST /driver/bookings/{id}/errand-pickup`, with the receipt total for pabili, refused if
+    over the budget) and another at delivery (the drop-off now needs a `photo` for errands; it
+    returns `amount_due`, the fare plus the items). Photos are kept in the private vault and
+    shown through 30-minute links.
+  - Offers, the driver's trip and the passenger's booking now carry the errand. The passenger gets
+    a notification when the items are bought or the parcel is picked up.
+  - **Portal:** the rides log can filter Pabili and Padala, and a ride's page shows the errand,
+    the receipt total, what the passenger paid and both photos.
+  - Settings in Configuration: `ERRAND_FEE_PABILI`, `ERRAND_FEE_PADALA`, `ERRAND_MAX_BUDGET`.
+  - Why: medicine, groceries and forgotten items are a daily need in town, and they keep drivers
+    earning between rides.
+
 - **Passenger rewards and referrals (Phase 23)**:
   - **Points:** each completed ride booked in the app earns 10 points; every 100 points take
     ₱10 off a fare. Walk-in, hotline and text bookings earn nothing (they share one account).

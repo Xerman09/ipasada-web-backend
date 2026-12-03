@@ -60,6 +60,7 @@ class DriverOfferController extends Controller
                 'fare' => (float) $booking->calculated_fare,
                 'has_baggage' => (bool) $booking->has_baggage,
                 'pickup_note' => $booking->pickup_note,
+                'errand' => $booking->errand?->toApi($booking),
             ],
         ]);
     }

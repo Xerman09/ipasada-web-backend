@@ -23,7 +23,7 @@ class DriverTripHistoryController extends Controller
     {
         $trip = Trip::where('driver_id', $request->user()->id)
             ->whereIn('status', DriverLocationService::ACTIVE_TRIP_STATUSES)
-            ->with(['bookings' => fn ($q) => $q->where('status', '!=', 'CANCELLED')->orderBy('created_at'), 'bookings.passenger:id,full_name', 'terminal:id,name'])
+            ->with(['bookings' => fn ($q) => $q->where('status', '!=', 'CANCELLED')->orderBy('created_at'), 'bookings.passenger:id,full_name', 'bookings.errand', 'terminal:id,name'])
             ->latest()->first();
 
         if (! $trip) {

@@ -2,7 +2,7 @@
 
 @php
     $statuses = ['PENDING' => 'Finding a driver', 'ACCEPTED' => 'Driver on the way', 'BOARDED' => 'On the ride', 'COMPLETED' => 'Completed', 'CANCELLED' => 'Cancelled', 'NO_SHOW' => 'Missed pickup'];
-    $types = ['IRIDE' => 'iRide', 'WERIDE' => 'weRide', 'WERIDE_SHARED' => 'weRide shared'];
+    $types = ['IRIDE' => 'iRide', 'WERIDE' => 'weRide', 'WERIDE_SHARED' => 'weRide shared', 'PABILI' => 'Pabili', 'PADALA' => 'Padala'];
 @endphp
 @section('title', 'Rides log')
 @section('heading', 'Rides log')
@@ -73,7 +73,7 @@
                         @foreach ($rides as $r)
                             <tr class="hover:bg-slate-50">
                                 <td class="table-cell caption-5 text-slate-500">{{ $r->created_at->format('M j, Y') }}<span class="block">{{ $r->created_at->format('g:i A') }}</span></td>
-                                <td class="table-cell"><x-status-badge :status="$r->trip_type" /></td>
+                                <td class="table-cell"><x-status-badge :status="$r->errand?->kind ?? $r->trip_type" /></td>
                                 <td class="table-cell"><span class="body-5 text-brand-navy">{{ $r->passenger?->full_name ?? 'Deleted passenger' }}</span>@if ($isAdmin)<span class="caption-5 block text-slate-500">{{ $r->passenger?->phone_number }}</span>@endif</td>
                                 <td class="table-cell max-w-[220px] truncate">{{ $r->dropoff_address ?? 'Pinned drop-off' }}</td>
                                 <td class="table-cell">{{ $r->trip?->driver?->full_name ?? '—' }}<span class="caption-5 block text-slate-500">{{ $r->trip?->vehicle?->plate_number }}</span></td>

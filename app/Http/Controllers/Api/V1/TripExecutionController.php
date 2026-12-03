@@ -10,8 +10,10 @@ use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\ActivityLoggerService;
+use App\Services\ErrandService;
 use App\Services\IncentiveService;
 use App\Services\NoShowService;
+use App\Services\PushNotificationService;
 use App\Services\SettlementService;
 use App\Services\TripSafetyService;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +79,7 @@ class TripExecutionController extends Controller
             ['boarding_pin.regex' => 'The boarding PIN is 4 digits.'],
         );
         abort_unless($booking->status === 'ACCEPTED', 409, $booking->status === 'BOARDED' ? 'This passenger is already on board.' : 'This booking cannot be picked up.');
+        abort_if($booking->errand()->exists(), 422, 'This is a pabili or padala. Take a photo at pickup instead of asking for a PIN.');
 
         $limiterKey = 'boarding-pin:'.$booking->id;
         if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_PIN_ATTEMPTS)) {
@@ -110,11 +113,40 @@ class TripExecutionController extends Controller
         return response()->json(['message' => 'PIN confirmed. Passenger on board.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS']);
     }
 
-    /** POST /driver/bookings/{booking}/dropoff */
-    public function dropoff(Request $request, Booking $booking): JsonResponse
+    /**
+     * POST /driver/bookings/{booking}/errand-pickup {photo, item_cost?} (Phase 24): a photo of the
+     * parcel, or of the items bought with the receipt, and for pabili what they cost.
+     */
+    public function errandPickup(Request $request, Booking $booking, ErrandService $errands): JsonResponse
+    {
+        $trip = $this->tripOf($request, $booking);
+        abort_unless($booking->errand, 404, 'This booking is not a pabili or padala.');
+        abort_unless($booking->status === 'ACCEPTED', 409, $booking->status === 'BOARDED' ? 'This errand is already picked up.' : 'This errand cannot be picked up.');
+        $data = $request->validate([
+            'photo' => ['required', 'image', 'max:8192'],
+            'item_cost' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+        ], ['photo.required' => 'Take a photo of the items or parcel first.']);
+
+        $errand = $errands->pickUp($booking, $request->file('photo'), isset($data['item_cost']) ? (float) $data['item_cost'] : null);
+        $this->logger->log('errand_picked_up', $booking, null, ['kind' => $errand->kind, 'item_cost' => $errand->item_cost]);
+        TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
+        rescue(fn () => app(PushNotificationService::class)->send($booking->passenger, $errand->kind === 'PABILI' ? 'Your items are bought' : 'Your parcel is picked up',
+            $errand->kind === 'PABILI' ? 'Items cost ₱'.number_format((float) $errand->item_cost, 2).'. Your driver is on the way.' : 'Your driver is on the way to '.($booking->dropoff_address ?? 'the drop-off').'.',
+            ['type' => 'ERRAND', 'booking_id' => $booking->id]), report: true);
+
+        return response()->json(['message' => 'Pickup photo saved. Errand on the way.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS', 'errand' => $errand->toApi($booking->fresh())]);
+    }
+
+    /** POST /driver/bookings/{booking}/dropoff {photo?}: an errand needs a delivery photo (Phase 24). */
+    public function dropoff(Request $request, Booking $booking, ErrandService $errands): JsonResponse
     {
         $trip = $this->tripOf($request, $booking);
         abort_unless($booking->status === 'BOARDED', 409, 'Only a passenger on board can be dropped off.');
+        $errand = $booking->errand;
+        if ($errand) {
+            $request->validate(['photo' => ['required', 'image', 'max:8192']], ['photo.required' => 'Take a photo of the delivery first.']);
+            $errand = $errands->deliver($booking, $request->file('photo'));
+        }
 
         $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => now()]);
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
@@ -125,6 +157,8 @@ class TripExecutionController extends Controller
             'message' => 'Passenger dropped off.',
             'booking_status' => 'COMPLETED',
             'fare' => (float) $booking->calculated_fare,
+            // Phase 24: for pabili, collect the fare and the items' cost.
+            'amount_due' => $errand ? $errand->amountDue($booking) : (float) $booking->calculated_fare,
             'bonus' => round((float) $bonuses->sum('amount'), 2),
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
         ]);

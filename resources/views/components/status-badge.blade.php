@@ -12,7 +12,7 @@
         'TRIGGERED' => 'bg-brand-crimson text-white', 'RESPONDED' => 'bg-amber-100 text-amber-800',
         'RESOLVED' => 'bg-emerald-100 text-emerald-800', 'FALSE_ALARM' => 'bg-slate-100 text-slate-700',
         // trip types / roles
-        'IRIDE' => 'bg-brand-amber text-brand-navy', 'WERIDE' => 'bg-brand-sky text-white', 'WERIDE_SHARED' => 'bg-brand-sky text-white',
+        'IRIDE' => 'bg-brand-amber text-brand-navy', 'WERIDE' => 'bg-brand-sky text-white', 'WERIDE_SHARED' => 'bg-brand-sky text-white', 'PABILI' => 'bg-emerald-100 text-emerald-800', 'PADALA' => 'bg-emerald-100 text-emerald-800',
         'SUPER_ADMIN' => 'bg-brand-navy text-white', 'ADMIN' => 'bg-brand-slate text-white',
         'TODA_PRESIDENT' => 'bg-amber-100 text-amber-800', 'DRIVER' => 'bg-emerald-100 text-emerald-800',
         'PASSENGER' => 'bg-sky-100 text-sky-800',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\Errand;
 use App\Models\SosIncident;
 use App\Models\SupportTicket;
 use App\Models\Toda;
@@ -24,7 +25,7 @@ class RideLogController extends Controller
 {
     public const STATUSES = ['PENDING', 'ACCEPTED', 'BOARDED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 
-    public const TYPES = ['IRIDE', 'WERIDE', 'WERIDE_SHARED'];
+    public const TYPES = ['IRIDE', 'WERIDE', 'WERIDE_SHARED', 'PABILI', 'PADALA'];
 
     public function index(Request $request): View
     {
@@ -37,7 +38,7 @@ class RideLogController extends Controller
             ->first();
 
         return view('admin.rides.index', [
-            'rides' => $query->with(['passenger:id,full_name,phone_number', 'trip.driver:id,full_name', 'trip.vehicle:id,plate_number', 'trip.toda:id,code'])
+            'rides' => $query->with(['passenger:id,full_name,phone_number', 'trip.driver:id,full_name', 'trip.vehicle:id,plate_number', 'trip.toda:id,code', 'errand:id,booking_id,kind'])
                 ->latest('bookings.created_at')->paginate(30)->withQueryString(),
             'summary' => $summary,
             'filters' => $f,
@@ -56,7 +57,7 @@ class RideLogController extends Controller
             'passenger:id,full_name,phone_number',
             'trip.driver:id,full_name,phone_number', 'trip.vehicle:id,plate_number,make_model', 'trip.toda:id,name,code', 'trip.terminal:id,name',
             'trip.commissionRecord', 'trip.bookings.passenger:id,full_name',
-            'dispatchLogs.driver:id,full_name', 'payments', 'rating',
+            'dispatchLogs.driver:id,full_name', 'payments', 'rating', 'errand',
         ]);
         $logger->log('ride_viewed', $ride);
 
@@ -64,7 +65,7 @@ class RideLogController extends Controller
             ['Booked', $ride->created_at],
             ['Driver accepted', $ride->dispatchLogs->firstWhere('outcome', 'ACCEPTED')?->responded_at],
             ['Driver arrived at pickup', $ride->driver_arrived_at],
-            ['Passenger boarded (PIN checked)', $ride->boarded_at],
+            [$ride->errand ? 'Errand picked up (photo)' : 'Passenger boarded (PIN checked)', $ride->boarded_at],
             ['Dropped off', $ride->dropped_off_at],
             ['Trip completed', $ride->trip?->completed_at],
         ])->filter(fn ($step) => $step[1] !== null)->sortBy(fn ($step) => $step[1])->values();
@@ -114,7 +115,10 @@ class RideLogController extends Controller
             ->whereBetween('bookings.created_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
             ->when($f['toda'], fn ($q, $toda) => $q->whereHas('trip', fn ($t) => $t->where('toda_id', $toda)))
             ->when($f['status'], fn ($q, $status) => $q->where('bookings.status', $status))
-            ->when($f['type'], fn ($q, $type) => $q->where('bookings.trip_type', $type))
+            // Phase 24: pabili and padala are filtered by their errand, not the trip type.
+            ->when($f['type'], fn ($q, $type) => in_array($type, Errand::KINDS, true)
+                ? $q->whereHas('errand', fn ($e) => $e->where('kind', $type))
+                : $q->where('bookings.trip_type', $type))
             ->when($f['q'] !== '', function ($q) use ($f) {
                 $term = '%'.$f['q'].'%';
                 $digits = preg_replace('/\D/', '', $f['q']);
