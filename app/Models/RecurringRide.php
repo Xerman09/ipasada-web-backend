@@ -21,6 +21,7 @@ class RecurringRide extends Model
     {
         return [
             'days' => 'array',
+            'assistance' => 'array',
             'ends_on' => 'date',
             'is_active' => 'boolean',
             'has_baggage' => 'boolean',
@@ -48,6 +49,7 @@ class RecurringRide extends Model
             'pickup_time' => substr((string) $this->pickup_time, 0, 5),
             'pickup' => ['latitude' => (float) $this->pickup_latitude, 'longitude' => (float) $this->pickup_longitude, 'address' => $this->pickup_address],
             'dropoff' => ['latitude' => (float) $this->dropoff_latitude, 'longitude' => (float) $this->dropoff_longitude, 'address' => $this->dropoff_address],
+            'assistance' => $this->assistance ?? [],
             'ends_on' => $this->ends_on?->toDateString(),
             'is_active' => $this->is_active,
         ];

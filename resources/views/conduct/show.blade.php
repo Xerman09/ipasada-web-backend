@@ -38,6 +38,22 @@
         </div>
     @endforeach
 
+    {{-- Phase 27: help this driver can give; riders who need it are offered to tagged drivers first. --}}
+    <section class="card mb-6 p-6">
+        <h2 class="heading-6 text-brand-navy">Help this driver can give</h2>
+        <p class="body-6 mt-1 text-slate-600">Tick only what you checked in person. Passengers who ask for this help are offered to a tagged driver in the line first.</p>
+        <form method="POST" action="{{ route($routes.'.assistance', $driver) }}" class="mt-4 space-y-3">
+            @csrf
+            @foreach (\App\Support\Assistance::TAGS as $key => $label)
+                <label class="flex min-h-11 items-center gap-3 body-5 text-slate-700">
+                    <input type="checkbox" name="tags[]" value="{{ $key }}" class="size-5 rounded border-slate-300" @checked(in_array($key, $driver->assistance_tags ?? [], true))>
+                    {{ $label }}
+                </label>
+            @endforeach
+            <button class="btn-secondary">Save</button>
+        </form>
+    </section>
+
     @if ($complaints->isNotEmpty())
         <section class="card mb-6 overflow-hidden">
             <div class="p-6"><h2 class="heading-6 text-brand-navy">Complaints about this driver</h2></div>

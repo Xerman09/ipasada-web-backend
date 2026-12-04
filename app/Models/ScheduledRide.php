@@ -22,6 +22,7 @@ class ScheduledRide extends Model
             'claimed_at' => 'datetime',
             'reminded_at' => 'datetime',
             'has_baggage' => 'boolean',
+            'assistance' => 'array',
             'estimated_fare' => 'float',
         ];
     }
@@ -96,6 +97,7 @@ class ScheduledRide extends Model
             'dropoff' => ['latitude' => (float) $this->dropoff_latitude, 'longitude' => (float) $this->dropoff_longitude, 'address' => $this->dropoff_address],
             'pickup_note' => $this->pickup_note,
             'has_baggage' => $this->has_baggage,
+            'assistance' => $this->assistance ?? [],
             'estimated_fare' => $this->estimated_fare,
             'accepted' => (bool) $this->driver_id,
         ];

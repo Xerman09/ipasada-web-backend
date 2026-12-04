@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
 use App\Services\AccountErasureService;
+use App\Support\Assistance;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,8 +86,11 @@ class PassengerAccountController extends Controller
         ]);
     }
 
-    /** Languages the apps can show. */
-    public const LOCALES = ['en', 'fil'];
+    /** Languages the apps can show (Phase 27 adds Cebuano and Ilocano). */
+    public const LOCALES = ['en', 'fil', 'ceb', 'ilo'];
+
+    /** Phase 27: how big the app's text is. */
+    public const TEXT_SIZES = ['NORMAL', 'LARGE', 'XLARGE'];
 
     /** The passenger's app preferences, as /auth/me and PATCH /me/preferences return them. */
     public static function preferences(User $user): array
@@ -100,6 +104,10 @@ class PassengerAccountController extends Controller
             'auto_share_trips' => (bool) $user->auto_share_trips,
             // Picked first on the fare screen; can still be changed per ride.
             'default_payment_method' => $user->default_payment_method ?? 'CASH',
+            // Phase 27: help picked first on the fare screen, and display settings.
+            'assistance_needs' => Assistance::normalize($user->assistance_needs) ?? [],
+            'text_size' => in_array($user->text_size, self::TEXT_SIZES, true) ? $user->text_size : 'NORMAL',
+            'simple_mode' => (bool) $user->simple_mode,
         ];
     }
 
@@ -111,7 +119,14 @@ class PassengerAccountController extends Controller
             'notify_promos' => ['sometimes', 'boolean'],
             'auto_share_trips' => ['sometimes', 'boolean'],
             'default_payment_method' => ['sometimes', Rule::in(['CASH', 'GCASH', 'MAYA'])],
+            'assistance_needs' => ['sometimes', 'array'],
+            'assistance_needs.*' => [Rule::in(array_keys(Assistance::NEEDS))],
+            'text_size' => ['sometimes', Rule::in(self::TEXT_SIZES)],
+            'simple_mode' => ['sometimes', 'boolean'],
         ]);
+        if (array_key_exists('assistance_needs', $data)) {
+            $data['assistance_needs'] = Assistance::normalize($data['assistance_needs']);
+        }
         $user = $request->user();
         $user->update($data);
 

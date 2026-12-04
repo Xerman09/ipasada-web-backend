@@ -5,6 +5,21 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-04
 
+- **More languages and inclusion (Phase 27)**: passengers who need help on a ride can say so,
+  and dispatch tries to send a driver who can give it.
+  - **Help on rides:** a passenger can ask for room for a folded wheelchair, a hand for a senior,
+    or space for a lot of baggage, on the account (as a default) and on each booking, booking
+    ahead and regular ride. A wheelchair needs a tricycle to yourself (iRide only); a lot of
+    baggage also marks the ride as having bags.
+  - **Driver tags:** TODA presidents and admins tick what each driver can help with on the
+    driver's conduct page. When a ride needs help, the offer goes to the first driver in line
+    who has every matching tag; if no one does, it goes to the first in line as before.
+  - **Shown to the driver:** offers and the trip now list the help asked for. TODAs can also add
+    it when booking a ride for a walk-in or caller, and admins see it on the ride page.
+  - **Languages and text size:** the apps can now save Cebuano and Ilocano as well as English
+    and Filipino, a text size (normal, large, extra large) for passengers and drivers, and a
+    simple mode for passengers.
+
 - **Complaints with deadlines (Phase 26)**: every request to support now has someone who owns it
   and a time it must be resolved by, so nothing sits unanswered.
   - **Owner and deadline:** a problem with a TODA ride goes to that TODA's president; safety,

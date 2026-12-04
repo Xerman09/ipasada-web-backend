@@ -19,12 +19,15 @@ use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\Fare\FareQuote;
+use App\Support\Assistance;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 use Throwable;
 
@@ -120,6 +123,12 @@ class DispatchService
         $dropoff = new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326);
         $booker = new Point((float) $data['booker_latitude'], (float) $data['booker_longitude'], 4326);
 
+        // Phase 27: help the passenger needs. A wheelchair takes the tricycle's room, so it rides solo.
+        $assistance = Assistance::normalize($data['assistance'] ?? null);
+        if ($assistance && array_intersect($assistance, Assistance::SOLO_ONLY) && $type !== 'IRIDE') {
+            throw ValidationException::withMessages(['trip_type' => 'A wheelchair needs a tricycle to yourself. Choose iRide.']);
+        }
+
         // Phase 25: no pickups or drop-offs on roads the town closed to tricycles.
         app(RoadRestrictionService::class)->assertAllowed($pickup, $dropoff);
 
@@ -140,7 +149,8 @@ class DispatchService
             'dropoff_location' => $dropoff,
             'pickup_address' => $data['pickup_address'] ?? null,
             'dropoff_address' => $data['dropoff_address'] ?? null,
-            'has_baggage' => (bool) ($data['has_baggage'] ?? false),
+            'has_baggage' => (bool) ($data['has_baggage'] ?? false) || in_array('BAGGAGE', $assistance ?? [], true),
+            'assistance' => $assistance,
             'pickup_note' => filled($data['pickup_note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $data['pickup_note'])) : null,
             ...collect($assessment->toArray())->except('risk_factors')->all(),
             'boarding_pin' => self::boardingPin(),
@@ -191,6 +201,7 @@ class DispatchService
             'pickup_address' => $ride->pickup_address,
             'dropoff_address' => $ride->dropoff_address,
             'has_baggage' => $ride->has_baggage,
+            'assistance' => Assistance::normalize($ride->assistance),
             'pickup_note' => $ride->pickup_note,
             'origin_risk_score' => 0,
             'boarding_pin' => self::boardingPin(),
@@ -256,8 +267,7 @@ class DispatchService
     {
         try {
             [$booking, $quote, $offer] = Cache::lock("lock:terminal_queue:{$terminal->id}", 10)->block(5, fn () => DB::transaction(function () use ($terminal, $base, $passenger, $paymentMethod) {
-                $slot = TerminalQueue::where('terminal_id', $terminal->id)->where('status', 'WAITING')
-                    ->orderBy('queue_position')->lockForUpdate()->first()
+                $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $terminal->id)->where('status', 'WAITING'), $base['assistance'] ?? null)
                     ?? throw new DispatchException(DispatchException::NO_DRIVER, "No tricycle is waiting at {$terminal->name} right now. Try again in a few minutes.");
 
                 [$booking, $quote] = $this->createPricedBooking($terminal->toda_id, $base + ['status' => 'PENDING'], $passenger, $paymentMethod);
@@ -273,6 +283,22 @@ class DispatchService
         $this->announceOffer($offer->setRelation('booking', $booking), $terminal->id);
 
         return ['booking' => $booking, 'quote' => $quote, 'dispatch' => $this->dispatchSummary($booking)];
+    }
+
+    /**
+     * The driver to offer a ride to: first in line, except that a passenger who needs help
+     * (Phase 27) goes to the first driver in line whose TODA tagged them as able to give it.
+     * With no such driver, the first in line still gets it and sees what is needed.
+     */
+    private function nextSlot(Builder $waiting, ?array $needs): ?TerminalQueue
+    {
+        if (! $needs) {
+            return $waiting->orderBy('queue_position')->lockForUpdate()->first();
+        }
+        $slots = $waiting->orderBy('queue_position')->lockForUpdate()->get();
+        $match = Assistance::firstMatchingDriver($slots->pluck('driver_id'), $needs);
+
+        return $match ? $slots->firstWhere('driver_id', $match) : $slots->first();
     }
 
     /** Sends the offer to the driver and starts its 20-second clock. */
@@ -392,8 +418,7 @@ class DispatchService
         foreach ($terminals as $id) {
             try {
                 $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried) {
-                    $slot = TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried)
-                        ->orderBy('queue_position')->lockForUpdate()->first();
+                    $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried), $booking->assistance);
                     if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING') {
                         return null;
                     }

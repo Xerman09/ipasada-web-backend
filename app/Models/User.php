@@ -43,6 +43,9 @@ class User extends Authenticatable
         'notify_promos',
         'auto_share_trips',
         'default_payment_method',
+        'assistance_needs',
+        'text_size',
+        'simple_mode',
         'is_active',
     ];
 
@@ -63,6 +66,8 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'notify_promos' => 'boolean',
             'auto_share_trips' => 'boolean',
+            'assistance_needs' => 'array',
+            'simple_mode' => 'boolean',
         ];
     }
 

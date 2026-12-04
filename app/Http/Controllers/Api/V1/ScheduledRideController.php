@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\RecurringRide;
 use App\Models\ScheduledRide;
 use App\Services\ScheduledRideService;
+use App\Support\Assistance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 
 /** Book ahead and regular rides (Phase 20): the passenger's side and the driver's side. */
 class ScheduledRideController extends Controller
@@ -108,6 +110,9 @@ class ScheduledRideController extends Controller
             'dropoff_address' => ['nullable', 'string', 'max:255'],
             'pickup_note' => ['nullable', 'string', 'max:200'],
             'has_baggage' => ['nullable', 'boolean'],
+            // Phase 27: help needed on the ride.
+            'assistance' => ['sometimes', 'array'],
+            'assistance.*' => [Rule::in(array_keys(Assistance::NEEDS))],
         ];
     }
 }

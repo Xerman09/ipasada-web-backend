@@ -8,6 +8,7 @@ use App\Models\DestinationQrCode;
 use App\Models\Terminal;
 use App\Models\Toda;
 use App\Models\User;
+use App\Support\Assistance;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -101,7 +102,8 @@ class AssistedBookingService
             'dropoff_location' => new Point((float) $data['dropoff_latitude'], (float) $data['dropoff_longitude'], 4326),
             'pickup_address' => $pickupAddress,
             'dropoff_address' => $data['dropoff_address'] ?? null,
-            'has_baggage' => (bool) ($data['has_baggage'] ?? false),
+            'has_baggage' => (bool) ($data['has_baggage'] ?? false) || in_array('BAGGAGE', $data['assistance'] ?? [], true),
+            'assistance' => Assistance::normalize($data['assistance'] ?? null),
             'pickup_note' => filled($data['pickup_note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $data['pickup_note'])) : null,
         ], $terminal);
 

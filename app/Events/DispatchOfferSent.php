@@ -6,6 +6,7 @@ use App\Models\DispatchLog;
 use App\Models\TerminalQueue;
 use App\Services\FareCalculatorService;
 use App\Services\TerminalQueueService;
+use App\Support\Assistance;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -46,6 +47,7 @@ class DispatchOfferSent implements ShouldBroadcastNow
             'dropoff' => ['latitude' => $b->dropoff_location->latitude, 'longitude' => $b->dropoff_location->longitude, 'address' => $b->dropoff_address],
             'fare' => (float) $b->calculated_fare,
             'has_baggage' => (bool) $b->has_baggage,
+            'assistance' => Assistance::forDriver($b->assistance),
             'pickup_note' => $b->pickup_note,
             // Phase 24: a pabili or padala, so the driver knows before accepting.
             'errand' => $b->errand ? ['kind' => $b->errand->kind, 'items' => $b->errand->items, 'budget' => $b->errand->budget !== null ? (float) $b->errand->budget : null, 'errand_fee' => (float) $b->errand->errand_fee] : null,

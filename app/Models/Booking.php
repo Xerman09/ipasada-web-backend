@@ -37,6 +37,7 @@ class Booking extends Model
     {
         return [
             'calculated_fare' => 'decimal:2',
+            'assistance' => 'array',
             'discount_amount_applied' => 'decimal:2',
             'reward_discount' => 'decimal:2',
             'reward_points' => 'integer',

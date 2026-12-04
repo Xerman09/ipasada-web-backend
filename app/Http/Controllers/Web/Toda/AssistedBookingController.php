@@ -11,6 +11,7 @@ use App\Models\Toda;
 use App\Services\ActivityLoggerService;
 use App\Services\AssistedBookingService;
 use App\Services\FareCalculatorService;
+use App\Support\Assistance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,8 @@ class AssistedBookingController extends Controller
                 }
             }],
             'has_baggage' => ['sometimes', 'boolean'],
+            'assistance' => ['sometimes', 'array'],
+            'assistance.*' => [Rule::in(array_keys(Assistance::NEEDS))],
             'pickup_note' => ['nullable', 'string', 'max:120'],
         ], [
             'terminal_id.required_if' => 'Pick the terminal the rider is at.',

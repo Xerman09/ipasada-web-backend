@@ -23,6 +23,7 @@ class DriverProfile extends Model
             'rejected_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'total_trips' => 'integer',
+            'assistance_tags' => 'array',
         ];
     }
 

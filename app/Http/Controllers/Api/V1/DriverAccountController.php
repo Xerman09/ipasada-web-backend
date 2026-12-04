@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\LostItem;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,15 +35,26 @@ class DriverAccountController extends Controller
     /** GET /driver/preferences */
     public function preferences(Request $request): JsonResponse
     {
-        return response()->json(['locale' => $request->user()->locale ?? 'en']);
+        return response()->json(self::preferencesOf($request->user()));
     }
 
-    /** PATCH /driver/preferences {locale}: English or Filipino. */
+    /** PATCH /driver/preferences {locale?, text_size?}: the app's language and text size. */
     public function updatePreferences(Request $request): JsonResponse
     {
-        $data = $request->validate(['locale' => ['required', Rule::in(PassengerAccountController::LOCALES)]]);
+        $data = $request->validate([
+            'locale' => ['required_without:text_size', Rule::in(PassengerAccountController::LOCALES)],
+            'text_size' => ['sometimes', Rule::in(PassengerAccountController::TEXT_SIZES)],
+        ]);
         $request->user()->update($data);
 
-        return response()->json(['locale' => $data['locale']]);
+        return response()->json(self::preferencesOf($request->user()->refresh()));
+    }
+
+    private static function preferencesOf(User $user): array
+    {
+        return [
+            'locale' => in_array($user->locale, PassengerAccountController::LOCALES, true) ? $user->locale : 'en',
+            'text_size' => in_array($user->text_size, PassengerAccountController::TEXT_SIZES, true) ? $user->text_size : 'NORMAL',
+        ];
     }
 }

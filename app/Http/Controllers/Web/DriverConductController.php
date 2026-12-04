@@ -9,8 +9,10 @@ use App\Models\DriverConductAction;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\SupportTicket;
+use App\Services\ActivityLoggerService;
 use App\Services\ComplaintService;
 use App\Services\DriverConductService;
+use App\Support\Assistance;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -90,6 +92,21 @@ class DriverConductController extends Controller
         abort_unless($complaints->closeReviews($driver->user_id, $request->user(), 'No action: '.$data['outcome']), 422, 'There is no open review for this driver.');
 
         return redirect()->route(($isAdmin ? 'admin' : 'toda').'.conduct.show', $driver)->with('status', 'Review closed with no action.');
+    }
+
+    /**
+     * Phase 27: the help this driver's tricycle can give (room for a wheelchair, help for seniors,
+     * a rack for big loads). Riders who need it are offered to tagged drivers first.
+     */
+    public function assistance(Request $request, DriverProfile $driver): RedirectResponse
+    {
+        $isAdmin = $this->authorizeDriver($request, $driver);
+        $data = $request->validate(['tags' => ['nullable', 'array'], 'tags.*' => [Rule::in(array_keys(Assistance::TAGS))]]);
+        $old = $driver->assistance_tags;
+        $driver->update(['assistance_tags' => Assistance::normalize($data['tags'] ?? [])]);
+        app(ActivityLoggerService::class)->log('driver_assistance_tags_updated', $driver, ['tags' => $old], ['tags' => $driver->assistance_tags]);
+
+        return redirect()->route(($isAdmin ? 'admin' : 'toda').'.conduct.show', $driver)->with('status', 'Saved the help this driver can give.');
     }
 
     /** Admins only: end a suspension early, or withdraw a warning. */

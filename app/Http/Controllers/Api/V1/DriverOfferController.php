@@ -6,6 +6,7 @@ use App\Events\DispatchOfferSent;
 use App\Http\Controllers\Controller;
 use App\Models\DispatchLog;
 use App\Services\DispatchService;
+use App\Support\Assistance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,6 +60,7 @@ class DriverOfferController extends Controller
                 'dropoff' => ['latitude' => $booking->dropoff_location->latitude, 'longitude' => $booking->dropoff_location->longitude, 'address' => $booking->dropoff_address],
                 'fare' => (float) $booking->calculated_fare,
                 'has_baggage' => (bool) $booking->has_baggage,
+                'assistance' => Assistance::forDriver($booking->assistance),
                 'pickup_note' => $booking->pickup_note,
                 'errand' => $booking->errand?->toApi($booking),
             ],

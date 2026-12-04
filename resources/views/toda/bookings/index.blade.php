@@ -90,6 +90,14 @@
                 <input type="hidden" name="has_baggage" value="0">
                 <input type="checkbox" name="has_baggage" value="1" class="rounded border-slate-300" @checked(old('has_baggage'))> Has bags or a big load
             </label>
+            <fieldset class="space-y-1">
+                <legend class="body-6 text-slate-700">Needs help (offered to a driver who can give it first)</legend>
+                @foreach (\App\Support\Assistance::NEEDS as $key => $label)
+                    <label class="flex items-center gap-2 body-6 text-slate-700">
+                        <input type="checkbox" name="assistance[]" value="{{ $key }}" class="rounded border-slate-300" @checked(in_array($key, old('assistance', []), true))> {{ $label }}
+                    </label>
+                @endforeach
+            </fieldset>
 
             <div class="flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4">
                 <p class="body-6 flex-1 text-slate-600">

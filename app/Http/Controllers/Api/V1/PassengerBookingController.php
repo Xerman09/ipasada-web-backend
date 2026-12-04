@@ -11,6 +11,7 @@ use App\Models\TripMessage;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
 use App\Services\TripSafetyService;
+use App\Support\Assistance;
 use App\Support\PassengerTripView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -109,6 +110,9 @@ class PassengerBookingController extends Controller
             'gps_accuracy_meters' => ['required', 'numeric', 'min:0'],
             'is_mock_gps' => ['required', 'boolean'],
             'has_baggage' => ['sometimes', 'boolean'],
+            // Phase 27: help needed (wheelchair, senior, a lot of baggage); a wheelchair needs a solo ride.
+            'assistance' => ['sometimes', 'array'],
+            'assistance.*' => [Rule::in(array_keys(Assistance::NEEDS))],
             // A landmark or instruction for the driver, e.g. "blue gate beside the sari-sari store".
             'pickup_note' => ['nullable', 'string', 'max:200'],
             // Phase 23: one reward per ride, points or a voucher.
@@ -218,6 +222,7 @@ class PassengerBookingController extends Controller
             'trip_type' => $booking->trip_type,
             'trip_id' => $booking->trip_id,
             'has_baggage' => (bool) $booking->has_baggage,
+            'assistance' => $booking->assistance ?? [],
             'pickup_note' => $booking->pickup_note,
             // Shown to the passenger only; the driver must ask for it at pickup.
             'boarding_pin' => $booking->boarding_pin,

@@ -7,6 +7,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\RecurringRide;
 use App\Models\ScheduledRide;
 use App\Models\User;
+use App\Support\Assistance;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -226,7 +227,7 @@ class ScheduledRideService
                 continue;
             }
             try {
-                $this->book($rule->passenger, $rule->only(['pickup_latitude', 'pickup_longitude', 'pickup_address', 'dropoff_latitude', 'dropoff_longitude', 'dropoff_address', 'pickup_note', 'has_baggage']), $at, $rule);
+                $this->book($rule->passenger, $rule->only(['pickup_latitude', 'pickup_longitude', 'pickup_address', 'dropoff_latitude', 'dropoff_longitude', 'dropoff_address', 'pickup_note', 'has_baggage', 'assistance']), $at, $rule);
                 $made++;
             } catch (ValidationException) {
                 // For example the passenger is no longer verified; try again next time.
@@ -262,7 +263,8 @@ class ScheduledRideService
             'pickup_latitude' => $data['pickup_latitude'], 'pickup_longitude' => $data['pickup_longitude'], 'pickup_address' => $data['pickup_address'] ?? null,
             'dropoff_latitude' => $data['dropoff_latitude'], 'dropoff_longitude' => $data['dropoff_longitude'], 'dropoff_address' => $data['dropoff_address'] ?? null,
             'pickup_note' => filled($data['pickup_note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $data['pickup_note'])) : null,
-            'has_baggage' => (bool) ($data['has_baggage'] ?? false),
+            'has_baggage' => (bool) ($data['has_baggage'] ?? false) || in_array('BAGGAGE', $data['assistance'] ?? [], true),
+            'assistance' => Assistance::normalize($data['assistance'] ?? null),
         ];
     }
 
