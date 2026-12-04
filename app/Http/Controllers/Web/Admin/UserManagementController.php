@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Toda;
+use App\Models\Town;
 use App\Models\User;
 use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
@@ -109,6 +110,6 @@ class UserManagementController extends Controller
     /** Towns that have a TODA, for LGU accounts. */
     private function towns()
     {
-        return Toda::query()->distinct()->orderBy('lgu_municipality')->pluck('lgu_municipality')->filter()->values();
+        return Town::names();
     }
 }

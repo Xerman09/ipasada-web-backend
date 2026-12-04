@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\RoadRestriction;
-use App\Models\Toda;
+use App\Models\Town;
 use App\Services\ActivityLoggerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +70,7 @@ class RoadRestrictionController extends Controller
         return view('admin.restrictions.form', [
             'restriction' => $restriction,
             'points' => $restriction->exists ? $restriction->points() : [],
-            'towns' => Toda::query()->distinct()->orderBy('lgu_municipality')->pluck('lgu_municipality')->filter()->values(),
+            'towns' => Town::names(),
             // The others, drawn faintly so a new one is placed in context.
             'others' => RoadRestriction::whereKeyNot($restriction->id)->get()->map->toMap()->values(),
         ]);
@@ -79,7 +79,7 @@ class RoadRestrictionController extends Controller
     private function validated(Request $request): array
     {
         $data = $request->validate([
-            'lgu_municipality' => ['required', 'string', Rule::exists('todas', 'lgu_municipality')->where('is_delete', 0)],
+            'lgu_municipality' => ['required', 'string', Rule::exists('towns', 'name')->where('is_delete', 0)],
             'name' => ['required', 'string', 'max:150'],
             'reason' => ['nullable', 'string', 'max:500'],
             'ordinance_number' => ['nullable', 'string', 'max:60'],

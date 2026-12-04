@@ -7,6 +7,7 @@ use App\Models\AdCampaign;
 use App\Models\Advertiser;
 use App\Models\SystemActivityLog;
 use App\Models\Toda;
+use App\Models\Town;
 use App\Services\AdAnalyticsService;
 use App\Services\AdCampaignService;
 use Closure;
@@ -185,7 +186,7 @@ class AdCampaignController extends Controller
 
     private function towns(): array
     {
-        return Toda::query()->distinct()->orderBy('lgu_municipality')->pluck('lgu_municipality')->filter()->values()->all();
+        return Town::names()->all();
     }
 
     private function validated(Request $request): array

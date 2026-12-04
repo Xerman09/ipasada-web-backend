@@ -16,6 +16,7 @@ use App\Models\ScheduledRide;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
+use App\Models\Town;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\Fare\FareQuote;
@@ -517,6 +518,14 @@ class DispatchService
     {
         $reward = Arr::pull($attributes, 'reward');
         $errand = Arr::pull($attributes, 'errand');
+        // Phase 28: no bookings in a town still being set up or paused; errand fees follow the town.
+        $town = DB::table('todas')->where('id', $todaId)->value('lgu_municipality');
+        if (! Town::isOpen($town)) {
+            throw new DispatchException(DispatchException::TOWN_NOT_OPEN, Town::closedMessage($town), 422);
+        }
+        if ($errand) {
+            $errand['errand_fee'] = app(ErrandService::class)->fee($errand['kind'], $town);
+        }
         $quote = $this->fares->calculateFare($todaId, $attributes['trip_type'], $attributes['pickup_location'], $attributes['dropoff_location'], now(), $passenger);
         $rewards = app(RewardService::class);
         [$off, $points, $voucher] = $reward ? $rewards->price($passenger, $reward, $quote->total, $todaId) : [0.0, 0, null];

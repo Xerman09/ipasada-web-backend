@@ -16,7 +16,8 @@
         <x-field name="name" label="TODA name" :value="$toda->name" required maxlength="150" placeholder="Poblacion Public Market TODA" />
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="code" label="Code" :value="$toda->code" required maxlength="20" placeholder="SPL-POB-01" help="Letters, numbers and dashes." />
-            <x-field name="lgu_municipality" label="LGU municipality" :value="$toda->lgu_municipality" required maxlength="100" />
+            <x-field name="lgu_municipality" label="Town" :value="$toda->lgu_municipality" required maxlength="100" list="town-names" autocomplete="off" help="Pick a town from Towns. A new name is added as an open town." />
+            <datalist id="town-names">@foreach (\App\Models\Town::names() as $t)<option value="{{ $t }}"></option>@endforeach</datalist>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="accreditation_number" label="LGU accreditation no." :value="$toda->accreditation_number" maxlength="60" />

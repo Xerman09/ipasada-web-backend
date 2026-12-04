@@ -1,0 +1,206 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Events\BookingDispatchUpdated;
+use App\Events\DispatchOfferSent;
+use App\Events\TerminalQueueUpdated;
+use App\Models\DriverProfile;
+use App\Models\DriverTodaMembership;
+use App\Models\FareOrdinance;
+use App\Models\PassengerProfile;
+use App\Models\SystemActivityLog;
+use App\Models\Terminal;
+use App\Models\TerminalQueue;
+use App\Models\Toda;
+use App\Models\Town;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\ErrandService;
+use App\Services\SettlementService;
+use Database\Seeders\SampleTodaAndFareSeeder;
+use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** Phase 28: several towns on one system, each with its own status and settings. */
+class TownsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const TOWN = 'Sample Municipality';
+
+    private Terminal $terminal;
+
+    private User $admin;
+
+    /** @var list<string> */
+    private array $redisKeys = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2026-12-06 10:00:00', 'Asia/Manila'));
+        Event::fake([DispatchOfferSent::class, TerminalQueueUpdated::class, BookingDispatchUpdated::class]);
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        $this->terminal = Terminal::firstOrFail();
+        $this->admin = User::factory()->role(UserRole::ADMIN)->create();
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->redisKeys as $k) {
+            Redis::del($k);
+        }
+        parent::tearDown();
+    }
+
+    private function waitingDriver(): User
+    {
+        $d = User::create(['full_name' => 'Driver Uno', 'phone_number' => '+639008000001', 'password' => 'unused-password', 'role' => UserRole::DRIVER]);
+        DriverProfile::create(['user_id' => $d->id, 'license_number' => 'TW1', 'verification_status' => 'APPROVED']);
+        DriverTodaMembership::create(['driver_id' => $d->id, 'toda_id' => $this->terminal->toda_id, 'body_number' => 'TW-1', 'is_active' => true, 'endorsed_at' => now(), 'approved_at' => now()]);
+        Vehicle::create(['driver_id' => $d->id, 'plate_number' => '801-TWN', 'mtop_number' => 'M1', 'mtop_expiration_date' => now()->addYear(), 'chassis_number' => 'C1', 'engine_number' => 'E1', 'is_active' => true]);
+        TerminalQueue::create(['terminal_id' => $this->terminal->id, 'driver_id' => $d->id, 'queue_position' => 1, 'status' => 'WAITING', 'joined_at' => now(), 'last_heartbeat_at' => now()]);
+
+        return $d;
+    }
+
+    private function passenger(): User
+    {
+        $p = User::create(['full_name' => 'Ana Reyes', 'phone_number' => '+639008000002', 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        PassengerProfile::create(['user_id' => $p->id, 'kyc_tier' => 'TIER_2_VERIFIED']);
+
+        return $p;
+    }
+
+    private function trip(): array
+    {
+        $t = $this->terminal->location;
+
+        return [
+            'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
+            'dropoff_latitude' => $t->latitude + 0.03, 'dropoff_longitude' => $t->longitude,
+            'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
+        ];
+    }
+
+    private function book(User $passenger): TestResponse
+    {
+        $key = (string) Str::uuid();
+        $this->redisKeys[] = 'idempotency:booking:'.$passenger->id.':'.hash('sha256', $key);
+        $this->app['auth']->forgetGuards();
+
+        return $this->actingAs($passenger, 'sanctum')->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/passenger/bookings', $this->trip() + ['trip_type' => 'IRIDE', 'payment_method' => 'CASH']);
+    }
+
+    public function test_towns_are_listed_and_a_toda_in_a_new_town_adds_it(): void
+    {
+        $this->assertSame([self::TOWN], Town::names()->all());
+        $this->assertSame('ACTIVE', Town::where('name', self::TOWN)->value('status'));
+
+        $toda = Toda::firstOrFail()->replicate(['code']);
+        $toda->fill(['code' => 'BAY-01', 'name' => 'Bay TODA', 'lgu_municipality' => 'Bay'])->save();
+        $this->assertTrue(Town::where('name', 'Bay')->where('status', 'ACTIVE')->exists());
+
+        $this->actingAs($this->admin)->get('/admin/towns')->assertOk()->assertSee(self::TOWN)->assertSee('Bay')->assertSee('Copy setup');
+        $this->get('/admin/todas/create')->assertOk()->assertSee('town-names', false);
+    }
+
+    public function test_a_new_town_can_start_from_another_towns_setup(): void
+    {
+        $source = Town::where('name', self::TOWN)->sole();
+        $source->update(['settings' => ['DEFAULT_COMMISSION_RATE' => '0.12', 'ERRAND_FEE_PABILI' => '30']]);
+        FareOrdinance::create([
+            'lgu_municipality' => self::TOWN, 'ordinance_number' => '2026-014', 'trip_type' => 'IRIDE', 'base_fare' => 20,
+            'base_distance_meters' => 1000, 'per_km_rate' => 5, 'night_differential_fee' => 5, 'max_peak_multiplier' => 1.2, 'effective_from' => '2026-01-01',
+        ]);
+
+        $this->actingAs($this->admin)->get("/admin/towns/create?from={$source->id}")->assertOk()->assertSee('Copy setup from');
+        $this->post('/admin/towns', [
+            'name' => 'Calauan', 'province' => 'Laguna', 'status' => 'SETUP', 'copy_from' => $source->id, 'copy_ads' => '1',
+            'settings' => ['DEFAULT_COMMISSION_RATE' => '', 'ERRAND_FEE_PABILI' => '', 'ERRAND_FEE_PADALA' => ''],
+        ])->assertRedirect('/admin/towns')->assertSessionHas('status', fn ($s) => str_contains($s, 'Copied from '.self::TOWN.': settings, 1 fare ordinance'));
+
+        $town = Town::where('name', 'Calauan')->sole();
+        $this->assertSame('SETUP', $town->status);
+        $this->assertSame($source->id, $town->copied_from_id);
+        $this->assertEqualsCanonicalizing(['DEFAULT_COMMISSION_RATE' => '0.12', 'ERRAND_FEE_PABILI' => '30'], $town->settings);
+        $copy = FareOrdinance::where('lgu_municipality', 'Calauan')->sole();
+        $this->assertSame('2026-12-06', $copy->effective_from->toDateString());
+        $this->assertStringContainsString('Copied from '.self::TOWN, $copy->notes);
+        $this->assertTrue(SystemActivityLog::where('action', 'town_created')->exists());
+
+        // A town's own settings win over the system ones; blank means the system setting.
+        $this->assertSame(0.12, SettlementService::commissionRate('Calauan'));
+        $this->assertSame(30, ErrandService::setting('ERRAND_FEE_PABILI', 'Calauan'));
+        $this->assertSame(15, ErrandService::setting('ERRAND_FEE_PADALA', 'Calauan'));
+        $this->assertSame(0.10, SettlementService::commissionRate());
+
+        $this->post('/admin/towns', ['name' => 'Calauan', 'status' => 'ACTIVE'])->assertSessionHasErrors('name');
+        $this->post('/admin/towns', ['name' => 'Pila', 'status' => 'OPEN', 'settings' => ['DEFAULT_COMMISSION_RATE' => '0.9']])
+            ->assertSessionHasErrors(['status', 'settings.DEFAULT_COMMISSION_RATE']);
+    }
+
+    public function test_passengers_cannot_book_in_a_town_being_set_up_or_paused(): void
+    {
+        $town = Town::where('name', self::TOWN)->sole();
+        $town->update(['status' => 'SETUP']);
+        $this->waitingDriver();
+        $passenger = $this->passenger();
+
+        $this->actingAs($passenger, 'sanctum')->postJson('/api/v1/passenger/fare-estimate', $this->trip())
+            ->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN')->assertJsonPath('message', 'iPasada is not open in '.self::TOWN.' yet. We will let you know when it starts.');
+        $this->book($passenger)->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN');
+        $this->assertSame('WAITING', TerminalQueue::value('status'), 'the driver keeps their place');
+
+        $town->update(['status' => 'PAUSED']);
+        $this->book($passenger)->assertStatus(422)->assertJsonPath('message', 'iPasada is paused in '.self::TOWN.' for now. Please try again later.');
+
+        $town->update(['status' => 'ACTIVE', 'settings' => ['ERRAND_FEE_PADALA' => '40']]);
+        $this->actingAs($passenger, 'sanctum')->postJson('/api/v1/passenger/fare-estimate', $this->trip())->assertOk()
+            ->assertJsonPath('errands.fees.PADALA', 40);
+        $this->book($passenger)->assertCreated();
+    }
+
+    public function test_renaming_a_town_updates_everything_that_names_it(): void
+    {
+        $town = Town::where('name', self::TOWN)->sole();
+        $lgu = User::factory()->role(UserRole::LGU)->create(['lgu_municipality' => self::TOWN]);
+
+        $this->actingAs($this->admin)->get("/admin/towns/{$town->id}/edit")->assertOk()->assertSee('Renaming updates');
+        $this->put("/admin/towns/{$town->id}", ['name' => 'San Pablo City', 'status' => 'ACTIVE', 'hotline_phone' => '0917 000 0000'])
+            ->assertRedirect('/admin/towns');
+
+        $this->assertSame('San Pablo City', $town->fresh()->name);
+        $this->assertSame('0917 000 0000', $town->fresh()->hotline_phone);
+        $this->assertSame(0, Toda::where('lgu_municipality', self::TOWN)->count());
+        $this->assertSame('San Pablo City', $lgu->fresh()->lgu_municipality);
+        $this->assertSame(['San Pablo City'], Town::names()->all());
+
+        $this->actingAs($lgu)->get('/town')->assertOk()->assertSee('San Pablo City');
+    }
+
+    public function test_towns_are_compared_side_by_side(): void
+    {
+        Town::create(['name' => 'Calauan', 'status' => 'SETUP']);
+
+        $this->actingAs($this->admin)->get('/admin/towns/compare')->assertOk()
+            ->assertSee(self::TOWN)->assertSee('Calauan')->assertSee('Being set up')
+            ->assertSee('Completed rides')->assertSee('Commission rate')->assertSee('Fare ordinance')->assertSee('Missing');
+
+        $only = Town::where('name', 'Calauan')->value('id');
+        $this->get('/admin/towns/compare?towns[]='.$only)->assertOk()->assertSee('Calauan');
+
+        // Staff with a narrower role do not see the towns pages.
+        $support = User::factory()->role(UserRole::ADMIN)->create(['staff_role' => 'SUPPORT']);
+        $this->actingAs($support)->get('/admin/towns')->assertForbidden();
+    }
+}

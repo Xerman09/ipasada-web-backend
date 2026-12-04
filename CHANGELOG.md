@@ -5,6 +5,23 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-04
 
+- **More towns (Phase 28)**: iPasada can now run several towns on one system, each with its own
+  TODAs, fares, ads and reports.
+  - **Towns page:** a new Network → Towns page lists every town with a status (open, being set
+    up, or paused), a hotline and support email. Towns already in use were added as open.
+  - **Not open yet:** passengers can only book in open towns. In a town being set up or paused,
+    the fare estimate and booking say so, and no driver is offered the ride.
+  - **Settings per town:** each town can set its own commission rate and pabili and padala fees;
+    if left blank, the system setting is used.
+  - **Start from another town:** a new town can copy another town's settings and its fare
+    ordinances in effect (marked to be replaced), and can take on its town-wide ads. Renaming a
+    town updates its TODAs, ordinances, roads, LGU accounts and ads.
+  - **Compare towns:** a side-by-side page for up to six towns this month: size, rides, fares and
+    commission, rating, complaints, SOS alerts and fare compliance.
+  - **Town pickers:** the LGU view, fare ordinances, road restrictions, ads and portal accounts now
+    use the towns list, so a town being set up can get its ordinance and LGU account before it has
+    any TODAs.
+
 - **More languages and inclusion (Phase 27)**: passengers who need help on a ride can say so,
   and dispatch tries to send a driver who can give it.
   - **Help on rides:** a passenger can ask for room for a folded wheelchair, a hand for a senior,

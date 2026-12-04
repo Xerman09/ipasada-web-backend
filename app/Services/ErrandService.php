@@ -6,6 +6,7 @@ use App\Exceptions\DispatchException;
 use App\Models\Booking;
 use App\Models\Errand;
 use App\Models\SystemConfiguration;
+use App\Models\Town;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -24,16 +25,17 @@ class ErrandService
         'ERRAND_MAX_BUDGET' => 1000,
     ];
 
-    public static function setting(string $key): int
+    /** A setting, or the town's own value when it has one (Phase 28). */
+    public static function setting(string $key, ?string $town = null): int
     {
-        $v = SystemConfiguration::where('key', $key)->value('value');
+        $v = Town::setting($town, $key) ?? SystemConfiguration::where('key', $key)->value('value');
 
         return is_numeric($v) ? max(0, (int) $v) : self::SETTINGS[$key];
     }
 
-    public function fee(string $kind): float
+    public function fee(string $kind, ?string $town = null): float
     {
-        return (float) self::setting($kind === 'PABILI' ? 'ERRAND_FEE_PABILI' : 'ERRAND_FEE_PADALA');
+        return (float) self::setting($kind === 'PABILI' ? 'ERRAND_FEE_PABILI' : 'ERRAND_FEE_PADALA', $town);
     }
 
     /**

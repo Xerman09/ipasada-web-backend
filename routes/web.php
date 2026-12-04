@@ -210,6 +210,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
             Route::post("ads/{campaign}/{$step}", [Admin\AdCampaignController::class, $step])->whereUuid('campaign')->name("ads.{$step}");
         }
 
+        // Phase 28: the towns iPasada runs in, set up from another town and compared side by side.
+        Route::get('towns/compare', [Admin\TownController::class, 'compare'])->name('towns.compare');
+        Route::resource('towns', Admin\TownController::class)->except(['show', 'destroy'])->whereUuid('town');
+
         // Phase 25: town fare ordinances and roads closed to tricycles.
         Route::get('ordinances', [Admin\FareOrdinanceController::class, 'index'])->name('ordinances.index');
         Route::post('ordinances', [Admin\FareOrdinanceController::class, 'store'])->name('ordinances.store');

@@ -6,6 +6,7 @@ use App\Exceptions\FareUnavailableException;
 use App\Exceptions\PaymentUpgradeRequiredException;
 use App\Http\Controllers\Controller;
 use App\Models\Errand;
+use App\Models\Town;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
 use App\Services\ErrandService;
@@ -62,7 +63,7 @@ class FareEstimateController extends Controller
 
         $terminal = DB::table('terminals')
             ->join('todas', 'todas.id', '=', 'terminals.toda_id')
-            ->selectRaw('terminals.id, terminals.name, terminals.toda_id, todas.name AS toda_name, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
+            ->selectRaw('terminals.id, terminals.name, terminals.toda_id, todas.name AS toda_name, todas.lgu_municipality AS town, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
             ->havingRaw('meters <= ?', [DispatchService::MAX_DISPATCH_METERS])
             ->orderBy('meters')->first();
@@ -72,6 +73,11 @@ class FareEstimateController extends Controller
                 'message' => 'No iTrike TODA serves this pickup point yet. Move the pickup closer to a TODA terminal.',
                 'reason' => 'OUTSIDE_SERVICE_AREA',
             ], 422);
+        }
+
+        // Phase 28: a town still being set up, or paused, takes no bookings.
+        if (! Town::isOpen($terminal->town)) {
+            return response()->json(['message' => Town::closedMessage($terminal->town), 'reason' => 'TOWN_NOT_OPEN'], 422);
         }
 
         // weRide from a terminal pools at that terminal; anywhere else it joins a passing shared ride.
@@ -94,7 +100,7 @@ class FareEstimateController extends Controller
             'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
             // Phase 24: pabili and padala ride as an iRide plus this fee.
             'errands' => [
-                'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI'), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA')],
+                'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI', $terminal->town), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA', $terminal->town)],
                 'max_budget' => (float) ErrandService::setting('ERRAND_MAX_BUDGET'),
             ],
             'payment' => [

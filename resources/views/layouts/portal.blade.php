@@ -23,6 +23,7 @@
                 ['Lost and found', 'admin.lost-items.index', 'admin.lost-items.*', 'ph-backpack', \App\Models\LostItem::where('status', 'REPORTED')->count()],
             ]],
             ['Network', [
+                ['Towns', 'admin.towns.index', 'admin.towns.*', 'ph-city'],
                 ['TODAs', 'admin.todas.index', 'admin.todas.*', 'ph-users-three'],
                 ['TODA applications', 'admin.toda-applications.index', 'admin.toda-applications.*', 'ph-tray', \App\Models\TodaApplication::where('status', 'PENDING')->count()],
                 ['Terminals', 'admin.terminals.index', 'admin.terminals.*', 'ph-map-pin-area'],

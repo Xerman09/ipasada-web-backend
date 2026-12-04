@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Toda;
+use App\Models\Town;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +19,7 @@ class EnsureLguScope
         $user = $request->user();
         abort_unless($request->isMethodSafe(), 403, 'The town view is read-only.');
 
-        $towns = Toda::query()->distinct()->orderBy('lgu_municipality')->pluck('lgu_municipality')->filter()->values();
+        $towns = Town::names();
 
         if ($user->hasRole('LGU')) {
             $town = $user->lgu_municipality;

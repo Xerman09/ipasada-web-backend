@@ -6,6 +6,7 @@ use App\Models\CommissionRecord;
 use App\Models\DriverWallet;
 use App\Models\Payment;
 use App\Models\SystemConfiguration;
+use App\Models\Town;
 use App\Models\Trip;
 use App\Models\WalletTransaction;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,9 +27,10 @@ class SettlementService
 
     public function __construct(private readonly ActivityLoggerService $logger) {}
 
-    public static function commissionRate(): float
+    /** The commission rate, or the town's own rate when it has one (Phase 28). */
+    public static function commissionRate(?string $town = null): float
     {
-        $rate = SystemConfiguration::where('key', 'DEFAULT_COMMISSION_RATE')->value('value');
+        $rate = Town::setting($town, 'DEFAULT_COMMISSION_RATE') ?? SystemConfiguration::where('key', 'DEFAULT_COMMISSION_RATE')->value('value');
 
         return is_numeric($rate) ? max(0.0, min(0.5, (float) $rate)) : self::DEFAULT_COMMISSION_RATE;
     }
@@ -61,7 +63,7 @@ class SettlementService
                 return null;   // nobody rode (for example every passenger was a no-show)
             }
 
-            $rate = self::commissionRate();
+            $rate = self::commissionRate(DB::table('todas')->where('id', $trip->toda_id)->value('lgu_municipality'));
             $commission = round($gross * $rate, 2);
 
             $record = CommissionRecord::create([

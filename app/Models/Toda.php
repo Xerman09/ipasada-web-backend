@@ -16,6 +16,12 @@ class Toda extends Model
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
 
+    /** Phase 28: a TODA in a town not listed yet adds the town (as open). */
+    protected static function booted(): void
+    {
+        static::saving(fn (Toda $toda) => Town::ensure($toda->lgu_municipality));
+    }
+
     protected function casts(): array
     {
         return [
