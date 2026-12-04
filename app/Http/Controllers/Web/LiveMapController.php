@@ -12,6 +12,7 @@ use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\DriverLocationService;
+use App\Support\TownScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redis;
@@ -30,7 +31,7 @@ class LiveMapController extends Controller
 
         return view('live-map.index', [
             'isAdmin' => $isAdmin,
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? TownScope::whereTown(Toda::query(), $request->user())->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'feedUrl' => route($isAdmin ? 'admin.live-map.feed' : 'toda.live-map.feed'),
             'routes' => $isAdmin ? 'admin' : 'toda',
             'initial' => $this->feed($request)->getData(true),
@@ -41,19 +42,20 @@ class LiveMapController extends Controller
     public function feed(Request $request): JsonResponse
     {
         $user = $request->user();
-        $todaId = $user->isAdmin() ? Toda::whereKey((string) $request->query('toda'))->value('id') : $user->toda_id;
+        // One TODA, an admin's towns' TODAs (a list), or null for everything.
+        $todaId = $user->isAdmin() ? (TownScope::pickToda($user, $request->query('toda')) ?? TownScope::todaFilter($user)) : $user->toda_id;
 
-        $driverTodas = DriverTodaMembership::where('is_active', true)->when($todaId, fn ($q) => $q->where('toda_id', $todaId))
+        $driverTodas = DriverTodaMembership::where('is_active', true)->when($todaId, fn ($q) => $q->whereIn('toda_id', (array) $todaId))
             ->with('toda:id,code')->get()->keyBy('driver_id');
 
-        $terminals = Terminal::when($todaId, fn ($q) => $q->where('toda_id', $todaId))->with('toda:id,code')->get();
+        $terminals = Terminal::when($todaId, fn ($q) => $q->whereIn('toda_id', (array) $todaId))->with('toda:id,code')->get();
         $queueCounts = TerminalQueue::whereIn('terminal_id', $terminals->pluck('id'))->whereIn('status', ['WAITING', 'OFFERED'])
             ->selectRaw('terminal_id, COUNT(*) AS total')->groupBy('terminal_id')->pluck('total', 'terminal_id');
         $inQueue = TerminalQueue::whereIn('terminal_id', $terminals->pluck('id'))->whereIn('status', ['WAITING', 'OFFERED'])
             ->pluck('terminal_id', 'driver_id');
 
         $trips = Trip::whereIn('status', DriverLocationService::ACTIVE_TRIP_STATUSES)
-            ->when($todaId, fn ($q) => $q->where('toda_id', $todaId))
+            ->when($todaId, fn ($q) => $q->whereIn('toda_id', (array) $todaId))
             ->with(['driver:id,full_name', 'toda:id,code', 'vehicle:id,plate_number', 'bookings' => fn ($q) => $q->whereIn('status', ['ACCEPTED', 'BOARDED'])])
             ->get();
         $onTrip = $trips->pluck('id', 'driver_id');
@@ -77,7 +79,7 @@ class LiveMapController extends Controller
             ])->values();
 
         $sos = SosIncident::whereIn('status', ['TRIGGERED', 'RESPONDED'])
-            ->when($todaId, fn ($q) => $q->whereHas('trip', fn ($t) => $t->where('toda_id', $todaId)))
+            ->when($todaId, fn ($q) => $q->whereHas('trip', fn ($t) => $t->whereIn('toda_id', (array) $todaId)))
             ->with('reporter:id,full_name')->latest()->get()
             ->filter(fn ($s) => $s->location)
             ->map(fn ($s) => [

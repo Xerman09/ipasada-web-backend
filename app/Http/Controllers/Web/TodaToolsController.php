@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
 use App\Services\TodaMonthlyReportService;
+use App\Support\TownScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,7 +23,7 @@ class TodaToolsController extends Controller
     {
         $user = $request->user();
         $isAdmin = $user->isAdmin();
-        $todas = $isAdmin ? Toda::orderBy('code')->get(['id', 'code', 'name']) : collect();
+        $todas = $isAdmin ? TownScope::whereTown(Toda::query(), $user)->orderBy('code')->get(['id', 'code', 'name']) : collect();
         $toda = $isAdmin
             ? ($todas->firstWhere('id', $request->query('toda')) ? Toda::find($request->query('toda')) : null)
             : Toda::findOrFail($user->toda_id);

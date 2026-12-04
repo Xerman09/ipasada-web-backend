@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -54,7 +55,7 @@ class EarningsReportController extends Controller
             return $this->csv($days, $f);
         }
 
-        $todaNames = Toda::pluck('code', 'id');
+        $todaNames = TownScope::whereTown(Toda::query(), $user)->pluck('code', 'id');
         $byToda = $isAdmin && ! $f['toda']
             ? $todaNames->map(fn ($code, $id) => [
                 'code' => $code,
@@ -79,7 +80,7 @@ class EarningsReportController extends Controller
             ],
             'topupSources' => $topups->groupBy('source')->map(fn ($rows) => (float) $rows->sum('amount')),
             'byToda' => $byToda,
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? TownScope::whereTown(Toda::query(), $user)->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'route' => $isAdmin ? 'admin.earnings.index' : 'toda.earnings.index',
         ]);
     }
@@ -93,7 +94,7 @@ class EarningsReportController extends Controller
             ->join('trips', 'trips.id', '=', 'bookings.trip_id')
             ->where('bookings.status', 'COMPLETED')->where('bookings.is_delete', false)->where('trips.is_delete', false)
             ->whereRaw("{$day} BETWEEN ? AND ?", [$f['from'], $f['to']])
-            ->when($f['toda'], fn ($q, $toda) => $q->where('trips.toda_id', $toda))
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereIn('trips.toda_id', (array) $toda))
             ->groupByRaw("{$day}, trips.toda_id")
             ->get([DB::raw("{$day} AS day"), 'trips.toda_id', DB::raw('COUNT(*) AS rides'), DB::raw('SUM(bookings.calculated_fare) AS fares'), DB::raw('SUM(bookings.discount_amount_applied) AS discounts')]);
     }
@@ -105,7 +106,7 @@ class EarningsReportController extends Controller
             ->join('trips', 'trips.id', '=', 'commission_records.trip_id')
             ->where('commission_records.is_delete', false)
             ->whereRaw('DATE(commission_records.created_at) BETWEEN ? AND ?', [$f['from'], $f['to']])
-            ->when($f['toda'], fn ($q, $toda) => $q->where('trips.toda_id', $toda))
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereIn('trips.toda_id', (array) $toda))
             ->groupByRaw('DATE(commission_records.created_at), trips.toda_id')
             ->get([DB::raw('DATE(commission_records.created_at) AS day'), 'trips.toda_id', DB::raw('SUM(commission_records.commission_amount) AS commission')]);
     }
@@ -118,7 +119,7 @@ class EarningsReportController extends Controller
             ->leftJoin('driver_toda_memberships as m', fn ($j) => $j->on('m.driver_id', '=', 'driver_wallets.driver_id')->where('m.is_active', true))
             ->where('wallet_transactions.type', 'TOP_UP')
             ->whereRaw('DATE(wallet_transactions.created_at) BETWEEN ? AND ?', [$f['from'], $f['to']])
-            ->when($f['toda'], fn ($q, $toda) => $q->where('m.toda_id', $toda))
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereIn('m.toda_id', (array) $toda))
             ->groupByRaw('DATE(wallet_transactions.created_at), m.toda_id, wallet_transactions.source')
             ->get([DB::raw('DATE(wallet_transactions.created_at) AS day'), 'm.toda_id', 'wallet_transactions.source', DB::raw('SUM(wallet_transactions.amount) AS amount')]);
     }
@@ -146,7 +147,9 @@ class EarningsReportController extends Controller
             'from' => $from->format('Y-m-d'),
             'to' => $to->format('Y-m-d'),
             // A president is always held to their own TODA, whatever the URL says.
-            'toda' => $presidentToda ?? Toda::whereKey((string) $request->query('toda'))->value('id'),
+            'toda' => $presidentToda ?? TownScope::pickToda($request->user(), $request->query('toda')),
+            // An admin with towns assigned only counts their towns' TODAs.
+            'todas' => $presidentToda ? null : TownScope::todaFilter($request->user()),
         ];
     }
 

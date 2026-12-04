@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-04
 
+- **Admins per town, across the portal**: an admin with towns assigned now sees only those towns
+  on the rest of the portal too.
+  - The command center, earnings, the service and monthly reports, ratings, live map and fare
+    change requests count only their towns' TODAs, and their TODA pickers list only those.
+    Picking another town's TODA in the address bar falls back to their own towns.
+  - The support inbox shows their towns' tickets and those not tied to a TODA. Paper renewals,
+    money adjustments and lost items show only their towns' drivers and TODAs.
+  - Passengers, discount checks, fraud flags, promo codes, driver bonuses, ads and announcements
+    stay shared, since they are not tied to one town.
+
 - **Admins per town**: a super admin can now pick which towns an admin looks after, on the
   admin's account page. Leaving every town unticked keeps the admin on all towns, as before.
   - An admin with towns ticked only sees the towns, TODAs, terminals, TODA applications, drivers,

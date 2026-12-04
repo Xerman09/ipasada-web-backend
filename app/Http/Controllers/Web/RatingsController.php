@@ -8,6 +8,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\RatingFeedback;
 use App\Models\Toda;
 use App\Models\User;
+use App\Support\TownScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -61,7 +62,7 @@ class RatingsController extends Controller
             'profiles' => DriverProfile::whereIn('user_id', $drivers->pluck('driver_id'))->pluck('id', 'user_id'),
             'bodies' => $bodies,
             'feedback' => $feedback,
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? TownScope::whereTown(Toda::query(), $user)->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'route' => $isAdmin ? 'admin.ratings.index' : 'toda.ratings.index',
         ]);
     }
@@ -86,7 +87,9 @@ class RatingsController extends Controller
             'from' => $from->format('Y-m-d'),
             'to' => $to->format('Y-m-d'),
             // A president is always held to their own TODA, whatever the URL says.
-            'toda' => $presidentToda ?? Toda::whereKey((string) $request->query('toda'))->value('id'),
+            'toda' => $presidentToda ?? TownScope::pickToda($request->user(), $request->query('toda')),
+            // An admin with towns assigned only counts their towns' TODAs.
+            'todas' => $presidentToda ? null : TownScope::todaFilter($request->user()),
             'stars' => in_array($request->query('stars'), ['1', '2', '3', '4', '5', 'LOW', 'COMMENTS'], true) ? $request->query('stars') : null,
             'q' => trim((string) $request->query('q')),
         ];
@@ -97,7 +100,7 @@ class RatingsController extends Controller
         return RatingFeedback::query()
             ->select('ratings_feedback.*')
             ->whereBetween('ratings_feedback.created_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
-            ->when($f['toda'], fn ($q, $toda) => $q->whereHas('booking.trip', fn ($t) => $t->where('toda_id', $toda)))
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereHas('booking.trip', fn ($t) => $t->whereIn('toda_id', (array) $toda)))
             ->when($f['stars'] === 'LOW', fn ($q) => $q->where('ratings_feedback.rating', '<=', 2))
             ->when($f['stars'] === 'COMMENTS', fn ($q) => $q->whereNotNull('ratings_feedback.feedback_text')->where('ratings_feedback.feedback_text', '<>', ''))
             ->when(ctype_digit((string) $f['stars']), fn ($q) => $q->where('ratings_feedback.rating', (int) $f['stars']))

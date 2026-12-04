@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\FareOrdinance;
+use App\Models\SupportTicket;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
 use App\Models\Toda;
@@ -127,6 +128,30 @@ class AdminTownsTest extends TestCase
         $this->post('/admin/terminals', [
             'toda_id' => $this->homeToda->id, 'name' => 'Sneaky', 'latitude' => 14.1, 'longitude' => 121.3, 'geofence_radius_meters' => 50,
         ])->assertSessionHasErrors('toda_id');
+    }
+
+    public function test_reports_queues_and_inbox_are_limited_to_the_admins_towns(): void
+    {
+        $asker = User::create(['full_name' => 'Ana Reyes', 'phone_number' => '+639007000010', 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        $homeTicket = SupportTicket::create(['user_id' => $asker->id, 'toda_id' => $this->homeToda->id, 'category' => 'ACCOUNT', 'message' => 'Home town question here']);
+        SupportTicket::create(['user_id' => $asker->id, 'toda_id' => $this->bayToda->id, 'category' => 'ACCOUNT', 'message' => 'Bay town question here']);
+        SupportTicket::create(['user_id' => $asker->id, 'category' => 'ACCOUNT', 'message' => 'General question here']);
+        $this->actingAs($this->bayAdmin());
+
+        $this->get('/dashboard')->assertOk();
+        $this->get('/dashboard/queue')->assertOk();
+        foreach (['/admin/earnings', '/admin/reports/service', '/admin/ratings', '/admin/reports/monthly', '/admin/live-map', '/admin/fare-changes'] as $page) {
+            $this->get($page)->assertOk()->assertSee('Bay Lakeside TODA')->assertDontSee('Sample Poblacion TODA');
+        }
+        // Asking for another town's TODA falls back to the admin's own towns.
+        $this->get('/admin/earnings?toda='.$this->homeToda->id)->assertOk()->assertViewHas('filters', fn ($f) => $f['toda'] === null && $f['todas'] === [$this->bayToda->id]);
+        $this->get('/admin/live-map/feed?toda='.$this->homeToda->id)->assertOk()->assertJsonMissing(['name' => 'Poblacion Public Market Terminal']);
+        foreach (['/admin/renewals', '/admin/adjustments', '/admin/lost-items'] as $page) {
+            $this->get($page)->assertOk();
+        }
+
+        $this->get('/admin/support')->assertOk()->assertSee('Bay town question')->assertSee('General question')->assertDontSee('Home town question');
+        $this->get("/admin/support/{$homeTicket->id}")->assertForbidden();
     }
 
     public function test_admins_without_towns_and_super_admins_still_see_every_town(): void

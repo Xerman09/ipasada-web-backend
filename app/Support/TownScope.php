@@ -58,6 +58,36 @@ final class TownScope
         return $towns === null ? null : Toda::whereIn('lgu_municipality', $towns)->pluck('id');
     }
 
+    /**
+     * For report filters: the TODA ids this admin is limited to (never empty, so a filter on it
+     * always applies), or null for every TODA.
+     *
+     * @return list<string>|null
+     */
+    public static function todaFilter(?User $user): ?array
+    {
+        $ids = self::todaIds($user);
+
+        return $ids === null ? null : ($ids->isEmpty() ? ['none'] : $ids->all());
+    }
+
+    /** A TODA picked in a filter, when it exists and this user may see it. */
+    public static function pickToda(?User $user, mixed $id): ?string
+    {
+        $id = is_string($id) && $id !== '' ? Toda::whereKey($id)->value('id') : null;
+        $ids = self::todaIds($user);
+
+        return $id && ($ids === null || $ids->contains($id)) ? $id : null;
+    }
+
+    /** Limit a query on a column that holds a driver's user id to drivers in this admin's towns. */
+    public static function whereDriver(Builder $query, ?User $user, string $column = 'driver_id'): Builder
+    {
+        $ids = self::todaIds($user);
+
+        return $ids === null ? $query : $query->whereIn($column, fn ($q) => $q->select('driver_id')->from('driver_toda_memberships')->whereIn('toda_id', $ids));
+    }
+
     /** Limit a query on a column that holds a town name. */
     public static function whereTown(Builder $query, ?User $user, string $column = 'lgu_municipality'): Builder
     {
@@ -111,6 +141,9 @@ final class TownScope
         }
         if (array_key_exists('terminal_id', $attributes)) {
             return $model->terminal_id && $model->terminal ? self::todaTowns([$model->terminal->toda_id]) : null;
+        }
+        if (array_key_exists('driver_id', $attributes)) {
+            return $model->driver_id ? self::driverTowns($model->driver_id) : null;
         }
         if (array_key_exists('trip_id', $attributes)) {
             $todaId = $model->trip_id ? Trip::whereKey($model->trip_id)->value('toda_id') : null;

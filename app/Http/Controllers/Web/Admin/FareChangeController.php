@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Toda\FareScheduleController;
 use App\Models\FareChangeRequest;
 use App\Models\Toda;
 use App\Services\FareChangeService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,14 +19,14 @@ class FareChangeController extends Controller
 
     public function index(Request $request): View
     {
-        $toda = Toda::whereKey((string) $request->query('toda'))->value('id');
+        $toda = TownScope::pickToda($request->user(), $request->query('toda'));
 
         return view('admin.fare-changes.index', [
-            'pending' => FareChangeRequest::with(['toda:id,name,code', 'requester:id,full_name'])->where('status', 'PENDING')->oldest()->get(),
-            'history' => FareChangeRequest::with(['toda:id,name,code', 'requester:id,full_name', 'reviewer:id,full_name'])
+            'pending' => TownScope::whereToda(FareChangeRequest::query(), $request->user())->with(['toda:id,name,code', 'requester:id,full_name'])->where('status', 'PENDING')->oldest()->get(),
+            'history' => TownScope::whereToda(FareChangeRequest::query(), $request->user())->with(['toda:id,name,code', 'requester:id,full_name', 'reviewer:id,full_name'])
                 ->where('status', '!=', 'PENDING')->when($toda, fn ($q) => $q->where('toda_id', $toda))
                 ->latest('reviewed_at')->paginate(20)->withQueryString(),
-            'todas' => Toda::orderBy('name')->get(['id', 'name', 'code']),
+            'todas' => TownScope::whereTown(Toda::query(), $request->user())->orderBy('name')->get(['id', 'name', 'code']),
             'toda' => $toda,
             'days' => FareScheduleController::DAYS,
         ]);

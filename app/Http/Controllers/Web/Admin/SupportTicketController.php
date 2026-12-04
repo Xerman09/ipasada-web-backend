@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\ComplaintService;
+use App\Support\TownScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,7 +35,7 @@ class SupportTicketController extends Controller
         $filter = in_array($request->query('status'), self::FILTERS, true) ? $request->query('status') : null;
 
         return view('admin.support.index', [
-            'tickets' => SupportTicket::with(['user:id,full_name,phone_number,role', 'toda:id,code,name'])
+            'tickets' => $this->inTowns(SupportTicket::query(), $request)->with(['user:id,full_name,phone_number,role', 'toda:id,code,name'])
                 ->when($filter === 'RESOLVED', fn ($q) => $q->where('status', 'RESOLVED'), fn ($q) => $q->where('status', '!=', 'RESOLVED'))
                 ->when($filter === 'IN_PROGRESS', fn ($q) => $q->where('status', 'IN_PROGRESS'))
                 ->when($filter === 'LATE', fn ($q) => $q->where('due_at', '<', now()))
@@ -42,10 +44,18 @@ class SupportTicketController extends Controller
                 ->paginate(25)->withQueryString(),
             'status' => $filter,
             'labels' => self::CATEGORY_LABELS,
-            'lateCount' => SupportTicket::where('status', '!=', 'RESOLVED')->where('due_at', '<', now())->count(),
+            'lateCount' => $this->inTowns(SupportTicket::query(), $request)->where('status', '!=', 'RESOLVED')->where('due_at', '<', now())->count(),
             'reviews' => $complaints->openReviews(),
             'handled' => $this->handled(),
         ]);
+    }
+
+    /** An admin with towns assigned sees their towns' tickets, and those not tied to a TODA. */
+    private function inTowns(Builder $query, Request $request): Builder
+    {
+        $ids = TownScope::todaIds($request->user());
+
+        return $ids === null ? $query : $query->where(fn ($q) => $q->whereNull('toda_id')->orWhereIn('toda_id', $ids));
     }
 
     public function show(SupportTicket $ticket): View

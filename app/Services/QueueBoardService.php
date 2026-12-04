@@ -16,16 +16,16 @@ class QueueBoardService
     public const STALE_AFTER_SECONDS = 90;
 
     /**
-     * @param  string|null  $todaId  null = all TODAs (admin view)
+     * @param  string|list<string>|null  $todaId  one TODA, a list (an admin's towns), or null = all TODAs
      * @return Collection<int, array<string, mixed>>
      */
-    public function rows(?string $todaId = null, ?string $terminalId = null): Collection
+    public function rows(string|array|null $todaId = null, ?string $terminalId = null): Collection
     {
         $entries = TerminalQueue::query()
             ->with(['driver:id,full_name,phone_number', 'terminal:id,name,toda_id', 'terminal.toda:id,code,name'])
             ->whereIn('status', ['WAITING', 'OFFERED'])
             ->when($terminalId, fn ($q) => $q->where('terminal_id', $terminalId))
-            ->when($todaId, fn ($q) => $q->whereHas('terminal', fn ($t) => $t->where('toda_id', $todaId)))
+            ->when($todaId, fn ($q) => $q->whereHas('terminal', fn ($t) => $t->whereIn('toda_id', (array) $todaId)))
             ->orderBy('terminal_id')
             ->orderBy('queue_position')
             ->get();
@@ -63,11 +63,11 @@ class QueueBoardService
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function terminalsForMap(?string $todaId = null): Collection
+    public function terminalsForMap(string|array|null $todaId = null): Collection
     {
         return Terminal::query()
             ->with('toda:id,code')
-            ->when($todaId, fn ($q) => $q->where('toda_id', $todaId))
+            ->when($todaId, fn ($q) => $q->whereIn('toda_id', (array) $todaId))
             ->get()
             ->map(fn (Terminal $t) => [
                 'id' => $t->id,

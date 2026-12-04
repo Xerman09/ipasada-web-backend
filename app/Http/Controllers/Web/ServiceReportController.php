@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -42,11 +43,11 @@ class ServiceReportController extends Controller
             'isAdmin' => $isAdmin,
             'filters' => $f,
             'route' => $isAdmin ? 'admin.reports.service' : 'toda.reports.service',
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? TownScope::whereTown(Toda::query(), $user)->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'heat' => $this->demandByHour($f),
             'spots' => $this->busiestSpots($f),
             'service' => $service,
-            'unassigned' => $f['toda'] ? null : $this->bookings($f)->whereNull('bookings.trip_id')->count(),
+            'unassigned' => ($f['toda'] ?? $f['todas']) ? null : $this->bookings($f)->whereNull('bookings.trip_id')->count(),
             'drivers' => $drivers,
             'trackingSince' => DB::table('driver_activity_days')->min('day'),
         ]);
@@ -58,7 +59,7 @@ class ServiceReportController extends Controller
         return DB::table('bookings')
             ->where('bookings.is_delete', false)
             ->whereBetween('bookings.created_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
-            ->when($f['toda'], fn ($q, $toda) => $q->join('trips as ft', 'ft.id', '=', 'bookings.trip_id')->where('ft.toda_id', $toda));
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->join('trips as ft', 'ft.id', '=', 'bookings.trip_id')->whereIn('ft.toda_id', (array) $toda));
     }
 
     /** @return array<int, array<int, int>> [weekday 1=Mon..7=Sun][hour 0..23] => bookings */
@@ -95,7 +96,7 @@ class ServiceReportController extends Controller
             ->join('trips', 'trips.id', '=', 'bookings.trip_id')
             ->where('bookings.is_delete', false)
             ->whereBetween('bookings.created_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
-            ->when($f['toda'], fn ($q, $toda) => $q->where('trips.toda_id', $toda))
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereIn('trips.toda_id', (array) $toda))
             ->selectRaw("trips.toda_id,
                 COUNT(*) AS bookings,
                 SUM(bookings.status = 'COMPLETED') AS completed,
@@ -127,7 +128,7 @@ class ServiceReportController extends Controller
         $completedTrips = fn () => DB::table('trips')
             ->where('trips.is_delete', false)->where('trips.status', 'COMPLETED')
             ->whereBetween('trips.completed_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
-            ->when($f['toda'], fn ($q, $toda) => $q->where('trips.toda_id', $toda));
+            ->when($f['toda'] ?? $f['todas'], fn ($q, $toda) => $q->whereIn('trips.toda_id', (array) $toda));
 
         $trips = $completedTrips()
             ->selectRaw('trips.driver_id, COUNT(*) AS trips, SUM(TIMESTAMPDIFF(SECOND, trips.started_at, trips.completed_at)) / 60 AS trip_minutes')
@@ -136,8 +137,8 @@ class ServiceReportController extends Controller
             ->selectRaw('trips.driver_id, COUNT(*) AS total')->groupBy('trips.driver_id')->pluck('total', 'driver_id');
 
         $ids = collect($online->keys())->merge($trips->keys())->unique();
-        if ($f['toda']) {
-            $ids = $ids->intersect(DB::table('driver_toda_memberships')->where('toda_id', $f['toda'])->where('is_active', true)->pluck('driver_id'));
+        if ($f['toda'] ?? $f['todas']) {
+            $ids = $ids->intersect(DB::table('driver_toda_memberships')->whereIn('toda_id', (array) ($f['toda'] ?? $f['todas']))->where('is_active', true)->pluck('driver_id'));
         }
         $names = DB::table('users')->whereIn('id', $ids)->pluck('full_name', 'id');
 
@@ -178,7 +179,9 @@ class ServiceReportController extends Controller
         return [
             'from' => $from->format('Y-m-d'),
             'to' => $to->format('Y-m-d'),
-            'toda' => $presidentToda ?? Toda::whereKey((string) $request->query('toda'))->value('id'),
+            'toda' => $presidentToda ?? TownScope::pickToda($request->user(), $request->query('toda')),
+            // An admin with towns assigned only counts their towns' TODAs.
+            'todas' => $presidentToda ? null : TownScope::todaFilter($request->user()),
         ];
     }
 

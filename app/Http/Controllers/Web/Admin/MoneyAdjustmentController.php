@@ -9,6 +9,8 @@ use App\Models\MoneyAdjustment;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\MoneyAdjustmentService;
+use App\Support\TownScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,18 +26,27 @@ class MoneyAdjustmentController extends Controller
         $with = ['driver:id,full_name', 'payment.passenger:id,full_name', 'requester:id,full_name', 'approver:id,full_name'];
 
         return view('admin.adjustments.index', [
-            'pending' => MoneyAdjustment::with($with)->where('status', 'PENDING')->oldest()->get(),
-            'history' => MoneyAdjustment::with($with)->where('status', '!=', 'PENDING')->latest('decided_at')->paginate(20),
-            'drivers' => User::where('role', UserRole::DRIVER)->whereHas('wallet')->with('wallet:id,driver_id,balance')->orderBy('full_name')->get(['id', 'full_name', 'phone_number']),
+            'pending' => $this->inTowns(MoneyAdjustment::query(), $request)->with($with)->where('status', 'PENDING')->oldest()->get(),
+            'history' => $this->inTowns(MoneyAdjustment::query(), $request)->with($with)->where('status', '!=', 'PENDING')->latest('decided_at')->paginate(20),
+            'drivers' => TownScope::whereDriver(User::query(), $request->user(), 'id')->where('role', UserRole::DRIVER)->whereHas('wallet')->with('wallet:id,driver_id,balance')->orderBy('full_name')->get(['id', 'full_name', 'phone_number']),
             'threshold' => MoneyAdjustmentService::threshold(),
             'me' => $request->user()->id,
         ]);
     }
 
+    /** An admin with towns assigned sees adjustments for their towns' drivers, and refunds not tied to a driver. */
+    private function inTowns(Builder $query, Request $request): Builder
+    {
+        $ids = TownScope::todaIds($request->user());
+
+        return $ids === null ? $query : $query->where(fn ($q) => $q->whereNull('driver_id')
+            ->orWhereIn('driver_id', fn ($m) => $m->select('driver_id')->from('driver_toda_memberships')->whereIn('toda_id', $ids)));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'driver_id' => ['required', Rule::exists('users', 'id')->where('role', UserRole::DRIVER->value)],
+            'driver_id' => ['required', Rule::exists('users', 'id')->where('role', UserRole::DRIVER->value), ...(TownScope::limited($request->user()) ? [Rule::in(TownScope::whereDriver(User::query(), $request->user(), 'id')->pluck('id')->all())] : [])],
             'kind' => ['required', Rule::in(['WALLET_CREDIT', 'WALLET_DEBIT'])],
             'amount' => ['required', 'numeric', 'between:1,50000'],
             'reason' => ['required', 'string', 'min:10', 'max:500'],

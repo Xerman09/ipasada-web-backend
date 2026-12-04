@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\LostItem;
 use App\Services\LostItemService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ class LostItemController extends Controller
         $open = $request->query('show') !== 'closed';
 
         $items = LostItem::with(['passenger:id,full_name,phone_number', 'driver:id,full_name,phone_number', 'toda:id,code', 'updater:id,full_name', 'booking:id,created_at,pickup_address,dropoff_address'])
-            ->when(! $user->isAdmin(), fn ($q) => $q->where('toda_id', $user->toda_id))
+            ->when(! $user->isAdmin(), fn ($q) => $q->where('toda_id', $user->toda_id), fn ($q) => TownScope::whereToda($q, $user))
             ->when($open, fn ($q) => $q->whereNull('closed_at'), fn ($q) => $q->whereNotNull('closed_at'))
             ->latest()->paginate(20)->withQueryString();
 

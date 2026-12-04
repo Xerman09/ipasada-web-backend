@@ -9,6 +9,7 @@ use App\Services\ActivityLoggerService;
 use App\Services\DriverApprovalService;
 use App\Services\DriverComplianceService;
 use App\Services\PushNotificationService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,14 +33,14 @@ class RenewalReviewController extends Controller
     {
         $status = in_array($request->query('status'), ['PENDING', 'APPROVED', 'REJECTED'], true) ? $request->query('status') : 'PENDING';
 
-        $renewals = DriverDocument::where('is_renewal', true)
+        $renewals = TownScope::whereDriver(DriverDocument::query(), $request->user())->where('is_renewal', true)
             ->with(['driver:id,full_name,phone_number', 'driver.driverProfile:id,user_id,verification_status,driver_code'])
             ->when($status === 'PENDING', fn ($q) => $q->where('is_verified', false)->whereNull('reviewed_at')->oldest())
             ->when($status === 'APPROVED', fn ($q) => $q->where('is_verified', true)->latest('reviewed_at'))
             ->when($status === 'REJECTED', fn ($q) => $q->where('is_verified', false)->whereNotNull('reviewed_at')->latest('reviewed_at'))
             ->paginate(25)->withQueryString();
 
-        $base = DriverDocument::where('is_renewal', true);
+        $base = TownScope::whereDriver(DriverDocument::query(), $request->user())->where('is_renewal', true);
 
         return view('admin.renewals.index', [
             'renewals' => $renewals,
