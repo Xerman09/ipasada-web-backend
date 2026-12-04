@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-04
 
+- **Admins per town**: a super admin can now pick which towns an admin looks after, on the
+  admin's account page. Leaving every town unticked keeps the admin on all towns, as before.
+  - An admin with towns ticked only sees the towns, TODAs, terminals, TODA applications, drivers,
+    rides, SOS alerts, fare ordinances, road restrictions and town view of those towns.
+  - Opening or changing a record from another town is refused, and so is adding a fare ordinance,
+    road restriction, TODA or terminal outside their towns. Only an admin on every town can add a
+    town.
+  - The accounts list shows each admin's towns, and every change is written to the audit trail.
+
 - **More towns (Phase 28)**: iPasada can now run several towns on one system, each with its own
   TODAs, fares, ads and reports.
   - **Towns page:** a new Network → Towns page lists every town with a status (open, being set

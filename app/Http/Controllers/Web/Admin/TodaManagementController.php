@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Models\User;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,9 +22,9 @@ class TodaManagementController extends Controller
 {
     public function __construct(private ActivityLoggerService $logger) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $todas = Toda::with('president:id,full_name,phone_number')
+        $todas = TownScope::whereTown(Toda::query(), $request->user())->with('president:id,full_name,phone_number')
             ->withCount(['terminals', 'memberships' => fn ($q) => $q->where('is_active', true)->whereNotNull('approved_at')])
             ->orderBy('name')
             ->get();
@@ -98,7 +99,8 @@ class TodaManagementController extends Controller
         $input = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('todas', 'code')->ignore($toda?->id)->where('is_delete', 0)],
-            'lgu_municipality' => ['required', 'string', 'max:100'],
+            // An admin who covers every town may type a new town; one with towns assigned picks theirs.
+            'lgu_municipality' => ['required', 'string', 'max:100', ...(TownScope::limited($request->user()) ? [Rule::in(TownScope::names($request->user())->all())] : [])],
             'accreditation_number' => ['nullable', 'string', 'max:60'],
             'accreditation_valid_until' => ['nullable', 'date_format:Y-m-d'],
             'president_user_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where('role', UserRole::TODA_PRESIDENT->value)->where('is_delete', 0)],

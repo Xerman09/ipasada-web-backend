@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RoadRestriction;
 use App\Models\Town;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,10 +24,10 @@ class RoadRestrictionController extends Controller
 {
     public function __construct(private ActivityLoggerService $logger) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('admin.restrictions.index', [
-            'restrictions' => RoadRestriction::orderBy('lgu_municipality')->latest()->get(),
+            'restrictions' => TownScope::whereTown(RoadRestriction::query(), $request->user())->orderBy('lgu_municipality')->latest()->get(),
         ]);
     }
 
@@ -70,16 +71,16 @@ class RoadRestrictionController extends Controller
         return view('admin.restrictions.form', [
             'restriction' => $restriction,
             'points' => $restriction->exists ? $restriction->points() : [],
-            'towns' => Town::names(),
+            'towns' => TownScope::names(request()->user()),
             // The others, drawn faintly so a new one is placed in context.
-            'others' => RoadRestriction::whereKeyNot($restriction->id)->get()->map->toMap()->values(),
+            'others' => TownScope::whereTown(RoadRestriction::query(), request()->user())->whereKeyNot($restriction->id)->get()->map->toMap()->values(),
         ]);
     }
 
     private function validated(Request $request): array
     {
         $data = $request->validate([
-            'lgu_municipality' => ['required', 'string', Rule::exists('towns', 'name')->where('is_delete', 0)],
+            'lgu_municipality' => ['required', 'string', Rule::in(TownScope::names($request->user())->all())],
             'name' => ['required', 'string', 'max:150'],
             'reason' => ['nullable', 'string', 'max:500'],
             'ordinance_number' => ['nullable', 'string', 'max:60'],

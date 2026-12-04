@@ -8,6 +8,7 @@ use App\Models\Toda;
 use App\Models\Town;
 use App\Services\ActivityLoggerService;
 use App\Services\FareOrdinanceService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class FareOrdinanceController extends Controller
 
     public function index(Request $request, FareOrdinanceService $ordinances): View
     {
-        $towns = Town::names();
+        $towns = TownScope::names($request->user());
         $town = $towns->contains($request->query('town')) ? $request->query('town') : $towns->first();
 
         return view('admin.ordinances.index', [
@@ -39,7 +40,7 @@ class FareOrdinanceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'lgu_municipality' => ['required', 'string', Rule::exists('towns', 'name')->where('is_delete', 0)],
+            'lgu_municipality' => ['required', 'string', Rule::in(TownScope::names($request->user())->all())],
             'ordinance_number' => ['required', 'string', 'max:60'],
             'trip_type' => ['required', Rule::in(FareOrdinanceService::TYPES)],
             'base_fare' => ['required', 'numeric', 'between:0,500'],

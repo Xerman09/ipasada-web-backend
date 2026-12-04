@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\RideCheck;
 use App\Models\SosIncident;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,12 +21,13 @@ class LiveSosCommandCenterController extends Controller
     {
         return view('admin.sos.index', [
             'incidents' => $this->incidents(),
-            'recent' => SosIncident::with('reporter:id,full_name')
+            'recent' => $this->inTowns(SosIncident::query())->with('reporter:id,full_name')
                 ->whereIn('status', ['RESOLVED', 'FALSE_ALARM'])
                 ->latest('updated_at')->limit(10)->get(),
             // Phase 19: passengers who did not answer "Is everything OK?" in time.
             'rideChecks' => RideCheck::with(['trip:id,driver_id,toda_id', 'trip.driver:id,full_name,phone_number', 'trip.toda:id,code',
                 'trip.bookings' => fn ($q) => $q->where('status', 'BOARDED'), 'trip.bookings.passenger:id,full_name,phone_number'])
+                ->when(TownScope::todaIds(request()->user()), fn ($q, $ids) => $q->whereIn('trip_id', fn ($t) => $t->select('id')->from('trips')->whereIn('toda_id', $ids)))
                 ->where('status', 'NO_ANSWER')->where('asked_at', '>=', now()->subHours(12))->latest('asked_at')->get(),
         ]);
     }
@@ -62,9 +65,18 @@ class LiveSosCommandCenterController extends Controller
         return back()->with('status', "SOS alert {$label}.");
     }
 
+    /** An admin with towns assigned sees alerts from trips in those towns, and alerts raised outside a trip. */
+    private function inTowns(Builder $query): Builder
+    {
+        $todaIds = TownScope::todaIds(request()->user());
+
+        return $todaIds === null ? $query : $query->where(fn ($q) => $q->whereNull('trip_id')
+            ->orWhereIn('trip_id', fn ($t) => $t->select('id')->from('trips')->whereIn('toda_id', $todaIds)));
+    }
+
     private function incidents(): array
     {
-        return SosIncident::with(['reporter:id,full_name,role', 'trip:id,toda_id', 'trip.toda:id,code'])
+        return $this->inTowns(SosIncident::query())->with(['reporter:id,full_name,role', 'trip:id,toda_id', 'trip.toda:id,code'])
             ->whereIn('status', ['TRIGGERED', 'RESPONDED'])
             ->latest()
             ->get()

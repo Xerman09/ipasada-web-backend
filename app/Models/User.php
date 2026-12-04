@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -120,6 +121,12 @@ class User extends Authenticatable
     public function passengerBookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'passenger_id');
+    }
+
+    /** Admins per town: the towns an admin looks after (none means every town). */
+    public function assignedTowns(): BelongsToMany
+    {
+        return $this->belongsToMany(Town::class, 'admin_towns')->withPivot('created_at');
     }
 
     public function todaMemberships(): HasMany

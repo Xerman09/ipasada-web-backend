@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Terminal;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
@@ -17,7 +19,7 @@ class TerminalGeofenceController extends Controller
 
     public function index(Request $request): View
     {
-        $terminals = Terminal::with('toda:id,name,code')
+        $terminals = TownScope::whereToda(Terminal::query(), $request->user())->with('toda:id,name,code')
             ->withCount(['queues' => fn ($q) => $q->whereIn('status', ['WAITING', 'OFFERED'])])
             ->when($request->query('toda'), fn ($q, $id) => $q->where('toda_id', $id))
             ->orderBy('name')
@@ -25,7 +27,7 @@ class TerminalGeofenceController extends Controller
 
         return view('admin.terminals.index', [
             'terminals' => $terminals,
-            'todas' => Toda::orderBy('name')->get(['id', 'name', 'code']),
+            'todas' => TownScope::whereTown(Toda::query(), $request->user())->orderBy('name')->get(['id', 'name', 'code']),
             'selectedToda' => $request->query('toda'),
         ]);
     }
@@ -75,7 +77,7 @@ class TerminalGeofenceController extends Controller
     private function validated(Request $request): array
     {
         $data = $request->validate([
-            'toda_id' => ['required', 'uuid', 'exists:todas,id'],
+            'toda_id' => ['required', 'uuid', 'exists:todas,id', ...(TownScope::limited($request->user()) ? [Rule::in(TownScope::todaIds($request->user())->all())] : [])],
             'name' => ['required', 'string', 'max:100'],
             'latitude' => ['required', 'numeric', 'between:4,22'],
             'longitude' => ['required', 'numeric', 'between:116,127'],
@@ -99,7 +101,7 @@ class TerminalGeofenceController extends Controller
     /** TODAs with their boundary as [[lat,lng],...] so the editor can draw it for context. */
     private function todas()
     {
-        return Toda::orderBy('name')->get()->map(fn (Toda $t) => [
+        return TownScope::whereTown(Toda::query(), request()->user())->orderBy('name')->get()->map(fn (Toda $t) => [
             'id' => $t->id,
             'label' => "{$t->name} ({$t->code})",
             'boundary' => collect($t->boundary_polygon?->getGeometries()[0]?->getGeometries() ?? [])

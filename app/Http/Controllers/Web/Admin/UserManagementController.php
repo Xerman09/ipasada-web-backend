@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Models\Town;
 use App\Models\User;
+use App\Services\ActivityLoggerService;
 use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class UserManagementController extends Controller
     {
         $role = $request->query('role');
 
-        $users = User::with('toda:id,code')
+        $users = User::with(['toda:id,code', 'assignedTowns:id,name'])
             ->when($role, fn ($q) => $q->where('role', $role))
             ->orderBy('role')
             ->orderBy('full_name')
@@ -36,14 +37,16 @@ class UserManagementController extends Controller
 
     public function create(Request $request): View
     {
-        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns()]);
+        return view('admin.users.form', ['user' => new User(['role' => UserRole::TODA_PRESIDENT, 'is_active' => true]), 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns(), 'townRecords' => Town::orderBy('name')->get(['id', 'name'])]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $this->withStaffRole($request, $request->validate($this->rules($request)));
 
+        $towns = $this->pullTowns($request, $data);
         $user = User::create([...$data, 'phone_verified_at' => now(), 'is_active' => true]);
+        $this->syncTowns($request, $user, $towns);
 
         return redirect()->route('admin.users.index')->with('status', "{$user->full_name} can now sign in to the portal.");
     }
@@ -53,7 +56,7 @@ class UserManagementController extends Controller
         abort_unless($user->hasRole('ADMIN', 'TODA_PRESIDENT', 'LGU'), 403, 'Only portal accounts are edited here.');
         abort_if($user->hasRole('ADMIN', 'LGU') && ! $request->user()->hasRole('SUPER_ADMIN'), 403, 'Only a super admin can change an admin or LGU account.');
 
-        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns()]);
+        return view('admin.users.form', ['user' => $user, 'roles' => $this->assignableRoles($request), 'canSetStaffRole' => $request->user()->hasRole('SUPER_ADMIN'), 'towns' => $this->towns(), 'townRecords' => Town::orderBy('name')->get(['id', 'name'])]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -67,7 +70,9 @@ class UserManagementController extends Controller
         }
         $data['is_active'] = $request->boolean('is_active');
 
+        $towns = $this->pullTowns($request, $data);
         $user->update($data);
+        $this->syncTowns($request, $user, $towns);
 
         return redirect()->route('admin.users.index')->with('status', "{$user->full_name} was updated.");
     }
@@ -82,6 +87,8 @@ class UserManagementController extends Controller
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(10)->letters()->numbers()],
             'staff_role' => ['nullable', Rule::in(array_keys(StaffAccess::ROLES))],
             'lgu_municipality' => ['nullable', 'required_if:role,'.UserRole::LGU->value, Rule::in($this->towns()->all())],
+            'admin_towns' => ['nullable', 'array'],
+            'admin_towns.*' => ['uuid', Rule::exists('towns', 'id')->where('is_delete', 0)],
         ];
     }
 
@@ -97,6 +104,31 @@ class UserManagementController extends Controller
         $data['lgu_municipality'] = ($data['role'] ?? null) === UserRole::LGU->value ? ($data['lgu_municipality'] ?? null) : null;
 
         return $data;
+    }
+
+    /** @return list<string>|null the towns ticked, or null when this request may not set them */
+    private function pullTowns(Request $request, array &$data): ?array
+    {
+        $towns = $data['admin_towns'] ?? [];
+        unset($data['admin_towns']);
+
+        return $request->user()->hasRole('SUPER_ADMIN') ? array_values($towns) : null;
+    }
+
+    /** Admins per town: only a super admin sets them, and only admins keep them. */
+    private function syncTowns(Request $request, User $user, ?array $towns): void
+    {
+        if ($towns === null) {
+            return;
+        }
+        $ids = $user->hasRole('ADMIN') ? $towns : [];
+        $before = $user->assignedTowns()->pluck('towns.id')->sort()->values()->all();
+        $user->assignedTowns()->syncWithPivotValues($ids, ['created_at' => now()]);
+        $after = collect($ids)->sort()->values()->all();
+        if ($before !== $after) {
+            app(ActivityLoggerService::class)->log('admin_towns_changed', $user, ['towns' => $before], ['towns' => $after]);
+        }
+        $user->unsetRelation('assignedTowns');
     }
 
     /** Only a SUPER_ADMIN may create other admins. */

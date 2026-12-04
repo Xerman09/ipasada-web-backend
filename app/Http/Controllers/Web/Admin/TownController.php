@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Town;
 use App\Services\ActivityLoggerService;
 use App\Services\TownService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,16 +24,17 @@ class TownController extends Controller
 
     public function __construct(private TownService $towns, private ActivityLoggerService $logger) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $towns = Town::with('copiedFrom:id,name')->withCount('todas')->orderBy('name')->get();
+        $towns = TownScope::whereTown(Town::query(), $request->user(), 'name')
+            ->with('copiedFrom:id,name')->withCount('todas')->orderBy('name')->get();
 
-        return view('admin.towns.index', ['towns' => $towns]);
+        return view('admin.towns.index', ['towns' => $towns, 'canAdd' => ! TownScope::limited($request->user())]);
     }
 
     public function compare(Request $request): View
     {
-        $all = Town::orderBy('name')->get();
+        $all = TownScope::whereTown(Town::query(), $request->user(), 'name')->orderBy('name')->get();
         $picked = collect($request->query('towns', []))->filter(fn ($id) => is_string($id))->values();
         $chosen = $picked->isEmpty()
             ? $all->sortByDesc(fn (Town $t) => $t->isActive())->take(self::COMPARE_MAX)->sortBy('name')->values()

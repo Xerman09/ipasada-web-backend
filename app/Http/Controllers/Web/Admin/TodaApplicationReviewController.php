@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TodaApplication;
 use App\Services\TodaApplicationService;
 use App\Services\TodaDocumentCheckService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,9 +24,9 @@ class TodaApplicationReviewController extends Controller
         $status = in_array($request->query('status'), self::STATUSES, true) ? $request->query('status') : 'PENDING';
 
         return view('admin.toda-applications.index', [
-            'applications' => TodaApplication::where('status', $status)->latest()->paginate(25)->withQueryString(),
+            'applications' => TownScope::whereTown(TodaApplication::query(), $request->user())->where('status', $status)->latest()->paginate(25)->withQueryString(),
             'status' => $status,
-            'counts' => TodaApplication::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'counts' => TownScope::whereTown(TodaApplication::query(), $request->user())->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }
 
@@ -66,7 +67,7 @@ class TodaApplicationReviewController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('todas', 'code')],
-            'lgu_municipality' => ['required', 'string', 'max:100'],
+            'lgu_municipality' => ['required', 'string', 'max:100', ...(TownScope::limited($request->user()) ? [Rule::in(TownScope::names($request->user())->all())] : [])],
             'boundary' => ['required', 'string'],
         ], ['code.unique' => 'Another TODA already uses this code.']);
 

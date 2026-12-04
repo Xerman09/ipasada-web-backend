@@ -5,7 +5,7 @@
 @section('breadcrumb', 'Each town has its own TODAs, fares, ads and reports')
 @section('actions')
     <a href="{{ route('admin.towns.compare') }}" class="btn-ghost"><i class="ph ph-columns" aria-hidden="true"></i> Compare towns</a>
-    <a href="{{ route('admin.towns.create') }}" class="btn-primary"><i class="ph ph-plus" aria-hidden="true"></i> Add town</a>
+    @if ($canAdd)<a href="{{ route('admin.towns.create') }}" class="btn-primary"><i class="ph ph-plus" aria-hidden="true"></i> Add town</a>@endif
 @endsection
 
 @php
@@ -16,7 +16,7 @@
     <div class="card overflow-hidden">
         @if ($towns->isEmpty())
             <x-empty-state icon="ph-city" title="No towns yet" body="Add the first town, then its TODAs, fare ordinance and LGU account.">
-                <a href="{{ route('admin.towns.create') }}" class="btn-primary">Add town</a>
+                @if ($canAdd)<a href="{{ route('admin.towns.create') }}" class="btn-primary">Add town</a>@endif
             </x-empty-state>
         @else
             <div class="overflow-x-auto">
@@ -52,7 +52,7 @@
                                 <td class="table-cell caption-4">{{ collect([$town->hotline_phone, $town->support_email])->filter()->implode(' · ') ?: '—' }}</td>
                                 <td class="table-cell text-right whitespace-nowrap">
                                     <a href="{{ route('admin.towns.edit', $town) }}" class="btn-ghost">Edit</a>
-                                    <a href="{{ route('admin.towns.create', ['from' => $town->id]) }}" class="btn-ghost">Copy setup</a>
+                                    @if ($canAdd)<a href="{{ route('admin.towns.create', ['from' => $town->id]) }}" class="btn-ghost">Copy setup</a>@endif
                                 </td>
                             </tr>
                         @endforeach

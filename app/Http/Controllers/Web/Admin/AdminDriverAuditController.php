@@ -10,6 +10,8 @@ use App\Models\PassengerProfile;
 use App\Services\ActivityLoggerService;
 use App\Services\DriverApprovalService;
 use App\Services\TerminalQueueService;
+use App\Support\TownScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,17 +30,25 @@ class AdminDriverAuditController extends Controller
         $status = $request->query('status', 'ENDORSED_BY_TODA');
         abort_unless(in_array($status, [...self::STATUSES, 'ALL'], true), 404);
 
-        $drivers = DriverProfile::with(['user:id,full_name,phone_number', 'user.todaMemberships.toda:id,code'])
+        $drivers = $this->inTowns(DriverProfile::query(), $request)->with(['user:id,full_name,phone_number', 'user.todaMemberships.toda:id,code'])
             ->when($status !== 'ALL', fn ($q) => $q->where('verification_status', $status))
             ->latest('updated_at')
             ->paginate(20)
             ->withQueryString();
 
-        $counts = DriverProfile::selectRaw('verification_status, COUNT(*) AS total')
+        $counts = $this->inTowns(DriverProfile::query(), $request)->selectRaw('verification_status, COUNT(*) AS total')
             ->groupBy('verification_status')
             ->pluck('total', 'verification_status');
 
         return view('admin.drivers.index', compact('drivers', 'counts', 'status'));
+    }
+
+    /** An admin with towns assigned sees drivers in those towns' TODAs. */
+    private function inTowns(Builder $query, Request $request): Builder
+    {
+        $todaIds = TownScope::todaIds($request->user());
+
+        return $todaIds === null ? $query : $query->whereIn('user_id', fn ($q) => $q->select('driver_id')->from('driver_toda_memberships')->whereIn('toda_id', $todaIds));
     }
 
     public function show(DriverProfile $driver): View

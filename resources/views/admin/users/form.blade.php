@@ -48,6 +48,16 @@
             </div>
             <p class="caption-5 mt-1 text-slate-500">Ignored for TODA presidents. Portal accounts, configuration and app releases stay with general admins and super admins.</p>
         </fieldset>
+        <fieldset>
+            <legend class="label">Towns this admin looks after (admins only)</legend>
+            @php $picked = collect(old('admin_towns', $user->exists ? $user->assignedTowns->pluck('id')->all() : [])); @endphp
+            <div class="flex flex-wrap gap-x-4 gap-y-2">
+                @foreach ($townRecords as $t)
+                    <label class="body-6 flex items-center gap-1.5"><input type="checkbox" name="admin_towns[]" value="{{ $t->id }}" class="accent-brand-amber" @checked($picked->contains($t->id))> {{ $t->name }}</label>
+                @endforeach
+            </div>
+            <p class="caption-5 mt-1 text-slate-500">Leave all unticked for every town. With towns ticked, the admin only sees TODAs, terminals, drivers, rides, SOS alerts, ordinances and roads in those towns, and cannot add towns.</p>
+        </fieldset>
     @endif
     <div class="grid gap-4 sm:grid-cols-2">
         <x-field name="password" label="{{ $editing ? 'New password (optional)' : 'Password' }}" type="password" autocomplete="new-password" :required="! $editing" help="At least 10 characters with letters and numbers." />

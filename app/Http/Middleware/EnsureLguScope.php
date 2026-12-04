@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Town;
+use App\Support\TownScope;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +20,7 @@ class EnsureLguScope
         $user = $request->user();
         abort_unless($request->isMethodSafe(), 403, 'The town view is read-only.');
 
-        $towns = Town::names();
+        $towns = TownScope::names($user);
 
         if ($user->hasRole('LGU')) {
             $town = $user->lgu_municipality;

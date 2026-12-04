@@ -9,6 +9,7 @@ use App\Models\SosIncident;
 use App\Models\SupportTicket;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -32,6 +33,9 @@ class RideLogController extends Controller
         $isAdmin = $request->user()->isAdmin();
         $f = $this->filters($request, $isAdmin ? null : $request->user()->toda_id);
         $query = $this->query($f);
+        if ($isAdmin && ($todaIds = TownScope::todaIds($request->user())) !== null) {
+            $query->whereHas('trip', fn ($t) => $t->whereIn('toda_id', $todaIds));
+        }
 
         $summary = (clone $query)->toBase()
             ->select(DB::raw("COUNT(*) AS total, SUM(bookings.status = 'COMPLETED') AS completed, SUM(bookings.status = 'NO_SHOW') AS no_show, SUM(bookings.status = 'CANCELLED') AS cancelled, SUM(CASE WHEN bookings.status = 'COMPLETED' THEN bookings.calculated_fare ELSE 0 END) AS fares"))
@@ -42,7 +46,7 @@ class RideLogController extends Controller
                 ->latest('bookings.created_at')->paginate(30)->withQueryString(),
             'summary' => $summary,
             'filters' => $f,
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? TownScope::whereTown(Toda::query(), $request->user())->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'isAdmin' => $isAdmin,
             'routes' => $isAdmin ? 'admin.rides' : 'toda.rides',
         ]);
