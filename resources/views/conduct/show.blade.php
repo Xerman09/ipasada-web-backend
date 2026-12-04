@@ -22,6 +22,44 @@
         </div>
     @endif
 
+    @foreach ($reviews as $review)
+        <div class="card mb-6 border-l-4 border-brand-amber p-5">
+            <p class="title-4 text-brand-navy"><i class="ph ph-flag" aria-hidden="true"></i> Needs a review: {{ $review->reason }}</p>
+            <p class="body-6 mt-1 text-slate-600">Opened {{ $review->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }} from repeated passenger complaints. It closes when you give a warning{{ $isAdmin ? ' or suspension' : '' }}, or decide no action is needed.</p>
+            <form method="POST" action="{{ route($routes.'.review', $driver) }}" class="mt-3 flex flex-wrap items-end gap-2">
+                @csrf
+                <div class="min-w-[260px] flex-1">
+                    <label for="outcome" class="label">No action needed because</label>
+                    <input id="outcome" name="outcome" required minlength="10" maxlength="500" class="input" placeholder="Talked to the driver and the passengers; complaints were about traffic." value="{{ old('outcome') }}">
+                    @error('outcome')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <button class="btn-ghost">Close review</button>
+            </form>
+        </div>
+    @endforeach
+
+    @if ($complaints->isNotEmpty())
+        <section class="card mb-6 overflow-hidden">
+            <div class="p-6"><h2 class="heading-6 text-brand-navy">Complaints about this driver</h2></div>
+            <table class="w-full">
+                <thead class="bg-slate-50"><tr><th class="table-head">Sent</th><th class="table-head">About</th><th class="table-head">Handled by</th><th class="table-head">Status</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach ($complaints as $c)
+                        <tr>
+                            <td class="table-cell caption-4">{{ $c->created_at->timezone('Asia/Manila')->format('M j, Y') }}</td>
+                            <td class="table-cell caption-4">
+                                @php $link = $isAdmin ? route('admin.support.show', $c) : route('toda.complaints.show', $c); @endphp
+                                <a href="{{ $link }}" class="underline">{{ \App\Http\Controllers\Web\Admin\SupportTicketController::CATEGORY_LABELS[$c->category] ?? $c->category }}</a>
+                            </td>
+                            <td class="table-cell caption-4">{{ $c->owner === 'TODA' ? 'TODA' : 'iPasada' }}</td>
+                            <td class="table-cell"><x-status-badge :status="$c->status" />{{ $c->rating ? ' '.$c->rating.'★' : '' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </section>
+    @endif
+
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['Driver code', $driver->driver_code ?? '—', 'ph-identification-badge'],

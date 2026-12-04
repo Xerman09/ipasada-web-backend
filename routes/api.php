@@ -155,6 +155,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
         Route::get('/support-tickets', [SupportTicketController::class, 'index']);
         Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,60');
+        Route::post('/support-tickets/{ticket}/rating', [SupportTicketController::class, 'rate'])->whereUuid('ticket')->middleware('throttle:20,60');
     });
     // The rider app's Account tab; not behind driver.approved, so a suspended driver still sees them.
     Route::prefix('driver')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {

@@ -3,6 +3,30 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-04
+
+- **Complaints with deadlines (Phase 26)**: every request to support now has someone who owns it
+  and a time it must be resolved by, so nothing sits unanswered.
+  - **Owner and deadline:** a problem with a TODA ride goes to that TODA's president; safety,
+    payment, lost items and account questions stay with iPasada support. Each gets a deadline
+    (48 hours, 12 for safety; both are settings). The passenger's confirmation says who will
+    reply and by when.
+  - **Reminders and takeover:** a reminder goes out 6 hours before the deadline. If a TODA misses
+    it, iPasada support takes the request over with 24 hours more. If iPasada misses it, the
+    support lead gets one email alert. This runs every 15 minutes.
+  - **Steps and rating:** each request keeps a list of steps (received, sent to a team, reply,
+    passed on, resolved). The passenger sees the public ones and can rate how it was handled,
+    once, after it is resolved (`POST /me/support-tickets/{id}/rating`).
+  - **TODA complaints page:** presidents answer their requests at `/toda/complaints` or pass
+    them to iPasada with a reason. They see only the passenger's first name, never the phone
+    number, and never safety or payment requests.
+  - **Support inbox:** admins see who has each request and its deadline, filter by late or by
+    team, pass a request to the TODA or take it back, and see on-time rate, average time to
+    resolve and the passengers' rating for the last 30 days.
+  - **Driver reviews:** 3 complaints about one driver in 30 days (settings) open a review on the
+    driver's conduct page. It changes nothing by itself and closes when a warning or suspension
+    is given, or when someone records why no action is needed.
+
 ## 2026-12-03
 
 - **LGU dashboard (Phase 25)**: the town gets its own read-only view of every TODA in it, and

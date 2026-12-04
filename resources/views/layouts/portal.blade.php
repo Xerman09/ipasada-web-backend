@@ -19,7 +19,7 @@
                 ['Live map', 'admin.live-map.index', 'admin.live-map.*', 'ph-map-trifold'],
                 ['SOS command center', 'admin.sos.index', 'admin.sos.*', 'ph-siren'],
                 ['Announcements', 'admin.announcements.index', 'admin.announcements.*', 'ph-megaphone'],
-                ['Support inbox', 'admin.support.index', 'admin.support.*', 'ph-chats-circle', \App\Models\SupportTicket::where('status', 'OPEN')->count()],
+                ['Support inbox', 'admin.support.index', 'admin.support.*', 'ph-chats-circle', \App\Models\SupportTicket::where('status', '!=', 'RESOLVED')->where('owner', 'IPASADA')->count()],
                 ['Lost and found', 'admin.lost-items.index', 'admin.lost-items.*', 'ph-backpack', \App\Models\LostItem::where('status', 'REPORTED')->count()],
             ]],
             ['Network', [
@@ -76,6 +76,7 @@
                 ['On duty now', 'toda.on-duty.index', 'toda.on-duty.*', 'ph-users-four'],
                 ['Driver vetting', 'toda.vetting.index', 'toda.vetting.*', 'ph-identification-badge'],
                 ['Rides', 'toda.rides.index', 'toda.rides.*', 'ph-path'],
+                ['Complaints', 'toda.complaints.index', 'toda.complaints.*', 'ph-chats-circle', \App\Models\SupportTicket::where('toda_id', $user->toda_id)->where('owner', 'TODA')->where('status', '!=', 'RESOLVED')->count() + \App\Models\ConductReview::where('toda_id', $user->toda_id)->where('status', 'OPEN')->count()],
                 ['Announcements', 'toda.announcements.index', 'toda.announcements.*', 'ph-megaphone'],
                 ['Driver ratings', 'toda.ratings.index', 'toda.ratings.*', 'ph-star'],
                 ['Lost and found', 'toda.lost-items.index', 'toda.lost-items.*', 'ph-backpack', \App\Models\LostItem::where('toda_id', $user->toda_id)->where('status', 'REPORTED')->count()],

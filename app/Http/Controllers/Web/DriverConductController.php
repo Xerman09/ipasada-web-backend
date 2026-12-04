@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\ConductReview;
 use App\Models\DriverConductAction;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\SupportTicket;
+use App\Services\ComplaintService;
 use App\Services\DriverConductService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +45,9 @@ class DriverConductController extends Controller
             'routes' => $isAdmin ? 'admin.conduct' : 'toda.conduct',
             'categories' => DriverConductAction::CATEGORIES,
             'prefill' => ['booking' => $request->query('booking'), 'ticket' => $request->query('ticket')],
+            // Phase 26: repeated complaints waiting for a decision.
+            'reviews' => ConductReview::where('driver_id', $driver->user_id)->where('status', 'OPEN')->get(),
+            'complaints' => SupportTicket::where('driver_id', $driver->user_id)->when(! $isAdmin, fn ($q) => $q->visibleToToda($request->user()->toda_id))->latest()->limit(20)->get(),
         ]);
     }
 
@@ -67,12 +72,24 @@ class DriverConductController extends Controller
         if ($data['action'] === 'SUSPENSION') {
             $this->conduct->suspend($driver->user, $request->user(), $data['category'], $data['reason'], (int) $data['days'], $bookingId, $ticketId);
             $message = 'Driver suspended for '.$data['days'].' day(s). They were removed from any queue.';
+            app(ComplaintService::class)->closeReviews($driver->user_id, $request->user(), 'Suspended for '.$data['days'].' day(s).');
         } else {
             $this->conduct->warn($driver->user, $request->user(), $data['category'], $data['reason'], $bookingId, $ticketId);
             $message = 'Warning given. The driver sees it in the app.';
+            app(ComplaintService::class)->closeReviews($driver->user_id, $request->user(), 'Warning given.');
         }
 
         return redirect()->route(($isAdmin ? 'admin' : 'toda').'.conduct.show', $driver)->with('status', $message);
+    }
+
+    /** Phase 26: close a conduct review without a warning or suspension, with the reason. */
+    public function closeReview(Request $request, DriverProfile $driver, ComplaintService $complaints): RedirectResponse
+    {
+        $isAdmin = $this->authorizeDriver($request, $driver);
+        $data = $request->validate(['outcome' => ['required', 'string', 'min:10', 'max:500']], [], ['outcome' => 'reason']);
+        abort_unless($complaints->closeReviews($driver->user_id, $request->user(), 'No action: '.$data['outcome']), 422, 'There is no open review for this driver.');
+
+        return redirect()->route(($isAdmin ? 'admin' : 'toda').'.conduct.show', $driver)->with('status', 'Review closed with no action.');
     }
 
     /** Admins only: end a suspension early, or withdraw a warning. */

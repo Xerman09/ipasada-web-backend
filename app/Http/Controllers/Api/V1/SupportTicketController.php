@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\SupportTicket;
+use App\Services\ComplaintService;
 use App\Services\LostItemService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class SupportTicketController extends Controller
     public function index(Request $request): JsonResponse
     {
         return response()->json(
-            SupportTicket::where('user_id', $request->user()->id)->latest()->limit(50)->get()->map->toApi()->values(),
+            SupportTicket::where('user_id', $request->user()->id)->with(['events', 'toda:id,name'])->latest()->limit(50)->get()->map->toApi()->values(),
         );
     }
 
@@ -55,7 +56,20 @@ class SupportTicketController extends Controller
             'status' => 'OPEN',
         ]);
         app(LostItemService::class)->fromTicket($ticket);
+        // Phase 26: an owner and a deadline.
+        app(ComplaintService::class)->open($ticket);
+        $ticket->load(['events', 'toda:id,name']);
 
-        return response()->json(['message' => 'Thanks. iPasada support will reply here.', 'ticket' => $ticket->toApi()], 201);
+        return response()->json(['message' => 'Thanks. '.$ticket->ownerLabel().' will reply here by '.$ticket->due_at->timezone('Asia/Manila')->format('M j, g:i A').'.', 'ticket' => $ticket->toApi()], 201);
+    }
+
+    /** POST /me/support-tickets/{ticket}/rating {rating 1-5, comment?}: how a resolved request was handled. */
+    public function rate(Request $request, SupportTicket $ticket): JsonResponse
+    {
+        abort_unless($ticket->user_id === $request->user()->id, 404);
+        $data = $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'comment' => ['nullable', 'string', 'max:500']]);
+        app(ComplaintService::class)->rate($ticket, (int) $data['rating'], $data['comment'] ?? null);
+
+        return response()->json(['message' => 'Thanks for rating how we handled it.', 'ticket' => $ticket->fresh(['events', 'toda:id,name'])->toApi()]);
     }
 }

@@ -87,6 +87,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('drivers/{driver}', [Admin\AdminDriverAuditController::class, 'show'])->name('drivers.show');
         Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
         Route::post('drivers/{driver}/conduct', [DriverConductController::class, 'store'])->name('conduct.store');
+        Route::post('drivers/{driver}/conduct/review', [DriverConductController::class, 'closeReview'])->name('conduct.review');
         Route::post('conduct/{action}/lift', [DriverConductController::class, 'lift'])->whereUuid('action')->name('conduct.lift');
         Route::get('drivers/{driver}/documents/{document}', [Admin\AdminDriverAuditController::class, 'document'])->name('drivers.document');
         Route::post('drivers/{driver}/approve', [Admin\AdminDriverAuditController::class, 'approve'])->name('drivers.approve');
@@ -165,6 +166,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
         Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
         Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
+        Route::post('support/{ticket}/hand-over', [Admin\SupportTicketController::class, 'handOver'])->whereUuid('ticket')->name('support.hand-over');
 
         Route::get('sos', [Admin\LiveSosCommandCenterController::class, 'index'])->name('sos.index');
         Route::get('sos/feed', [Admin\LiveSosCommandCenterController::class, 'feed'])->name('sos.feed');
@@ -246,6 +248,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('rides/{ride}', [Admin\RideLogController::class, 'show'])->whereUuid('ride')->name('rides.show');
         Route::get('drivers/{driver}/conduct', [DriverConductController::class, 'show'])->name('conduct.show');
         Route::post('drivers/{driver}/conduct', [DriverConductController::class, 'store'])->name('conduct.store');
+        Route::post('drivers/{driver}/conduct/review', [DriverConductController::class, 'closeReview'])->name('conduct.review');
+        // Phase 26: complaints about this TODA's rides, with deadlines.
+        Route::get('complaints', [Toda\TodaComplaintController::class, 'index'])->name('complaints.index');
+        Route::get('complaints/{ticket}', [Toda\TodaComplaintController::class, 'show'])->whereUuid('ticket')->name('complaints.show');
+        Route::post('complaints/{ticket}/reply', [Toda\TodaComplaintController::class, 'reply'])->whereUuid('ticket')->name('complaints.reply');
+        Route::post('complaints/{ticket}/hand-over', [Toda\TodaComplaintController::class, 'handOver'])->whereUuid('ticket')->name('complaints.hand-over');
         Route::get('announcements', [AnnouncementManagerController::class, 'index'])->name('announcements.index');
         Route::post('announcements', [AnnouncementManagerController::class, 'store'])->name('announcements.store');
         Route::post('announcements/{announcement}/end', [AnnouncementManagerController::class, 'end'])->whereUuid('announcement')->name('announcements.end');

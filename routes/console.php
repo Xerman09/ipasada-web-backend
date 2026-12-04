@@ -11,6 +11,7 @@ use App\Services\AdAnalyticsService;
 use App\Services\AlertService;
 use App\Services\AnnouncementService;
 use App\Services\BackupService;
+use App\Services\ComplaintService;
 use App\Services\DataRetentionService;
 use App\Services\DispatchService;
 use App\Services\DriverConductService;
@@ -271,6 +272,13 @@ Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezon
 Schedule::call(fn () => app(ScheduledRideService::class)->tick())
     ->name('scheduled-rides')
     ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Phase 26: support deadlines: reminders before, takeover or a flag after.
+Schedule::call(fn () => app(ComplaintService::class)->tick())
+    ->name('support-deadlines')
+    ->everyFifteenMinutes()
     ->withoutOverlapping()
     ->onOneServer();
 

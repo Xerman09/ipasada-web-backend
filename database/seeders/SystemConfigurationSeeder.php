@@ -29,6 +29,11 @@ class SystemConfigurationSeeder extends Seeder
             'ERRAND_FEE_PABILI' => ['25', 'Pesos added to the fare for a pabili (the driver buys and brings items).'],
             'ERRAND_FEE_PADALA' => ['15', 'Pesos added to the fare for a padala (the driver carries a parcel).'],
             'ERRAND_MAX_BUDGET' => ['1000', 'Most a passenger can ask a driver to spend on pabili items; the driver pays first.'],
+            'SUPPORT_DEADLINE_HOURS' => ['48', 'Hours the TODA or iPasada has to resolve a support request or complaint.'],
+            'SUPPORT_SAFETY_DEADLINE_HOURS' => ['12', 'Hours to resolve a safety concern.'],
+            'SUPPORT_REMINDER_HOURS' => ['6', 'Hours before the deadline when the team handling a request gets a reminder.'],
+            'COMPLAINT_REVIEW_COUNT' => ['3', 'Complaints about one driver that open a conduct review for the TODA and admins.'],
+            'COMPLAINT_REVIEW_DAYS' => ['30', 'Days counted for the conduct review above.'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 
