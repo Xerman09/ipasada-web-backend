@@ -13,21 +13,21 @@
 @endphp
 
 @section('content')
-    <p class="body-6 mb-6 text-slate-600">Passengers are not named and messages are not shown, to protect their privacy. iPasada and the TODA handle each case; this page shows how many there are and whether they are closed.</p>
+    <p class="body-6 mb-6 text-ink-3">Passengers are not named and messages are not shown, to protect their privacy. iPasada and the TODA handle each case; this page shows how many there are and whether they are closed.</p>
     <div class="grid gap-6 xl:grid-cols-2">
         <section class="card overflow-hidden">
-            <div class="p-6"><h2 class="heading-6 text-brand-navy">SOS alerts ({{ $sos->count() }})</h2></div>
+            <div class="p-6"><h2 class="heading-6 text-ink">SOS alerts ({{ $sos->count() }})</h2></div>
             @if ($sos->isEmpty())
                 <x-empty-state icon="ph-siren" title="No SOS alerts" />
             @else
                 <table class="w-full">
-                    <thead class="bg-slate-50"><tr><th class="table-head">When</th><th class="table-head">Tricycle</th><th class="table-head">Status</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">When</th><th class="table-head">Tricycle</th><th class="table-head">Status</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($sos as $s)
                             <tr>
                                 <td class="table-cell caption-4">{{ $when($s->created_at) }}</td>
                                 <td class="table-cell font-mono">{{ $s->toda_code }}{{ $s->body_number ? ' · '.$s->body_number : '' }}</td>
-                                <td class="table-cell"><x-status-badge :status="$s->status" />@if ($s->resolved_at)<span class="caption-5 block text-slate-500">Closed {{ $when($s->resolved_at) }}</span>@endif</td>
+                                <td class="table-cell"><x-status-badge :status="$s->status" />@if ($s->resolved_at)<span class="caption-5 block text-muted">Closed {{ $when($s->resolved_at) }}</span>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -35,13 +35,13 @@
             @endif
         </section>
         <section class="card overflow-hidden">
-            <div class="p-6"><h2 class="heading-6 text-brand-navy">Complaints ({{ $complaints->count() }})</h2></div>
+            <div class="p-6"><h2 class="heading-6 text-ink">Complaints ({{ $complaints->count() }})</h2></div>
             @if ($complaints->isEmpty())
                 <x-empty-state icon="ph-chats-circle" title="No complaints" />
             @else
                 <table class="w-full">
-                    <thead class="bg-slate-50"><tr><th class="table-head">When</th><th class="table-head">Tricycle</th><th class="table-head">About</th><th class="table-head">Status</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">When</th><th class="table-head">Tricycle</th><th class="table-head">About</th><th class="table-head">Status</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($complaints as $c)
                             <tr>
                                 <td class="table-cell caption-4">{{ $when($c->created_at) }}</td>

@@ -30,20 +30,20 @@
 
     <section class="card mb-6 overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">When people book</h2>
-            <p class="caption-5 text-slate-500">{{ number_format($total) }} bookings by day and hour (Philippine time). Darker means busier. Use it to plan how many drivers to have on duty.</p>
+            <h2 class="heading-6 text-ink">When people book</h2>
+            <p class="caption-5 text-muted">{{ number_format($total) }} bookings by day and hour (Philippine time). Darker means busier. Use it to plan how many drivers to have on duty.</p>
         </div>
         <div class="overflow-x-auto px-6 pb-6">
             <table class="w-full min-w-[760px] border-separate" style="border-spacing:2px">
-                <thead><tr><th class="caption-4 w-12 text-left text-slate-500"></th>@for ($h = 0; $h < 24; $h++)<th class="caption-5 text-center font-normal text-slate-500">{{ $h % 3 === 0 ? date('ga', mktime($h, 0)) : '' }}</th>@endfor</tr></thead>
+                <thead><tr><th class="caption-4 w-12 text-left text-muted"></th>@for ($h = 0; $h < 24; $h++)<th class="caption-5 text-center font-normal text-muted">{{ $h % 3 === 0 ? date('ga', mktime($h, 0)) : '' }}</th>@endfor</tr></thead>
                 <tbody>
                     @foreach ($days as $d => $label)
                         <tr>
-                            <th class="caption-4 text-left text-slate-600">{{ $label }}</th>
+                            <th class="caption-4 text-left text-ink-3">{{ $label }}</th>
                             @for ($h = 0; $h < 24; $h++)
                                 @php $n = $heat[$d][$h]; @endphp
                                 <td class="h-7 rounded text-center" style="background: {{ $n ? 'rgba(245,158,11,'.round(0.15 + 0.85 * $n / $max, 2).')' : '#F1F5F9' }}" title="{{ $label }} {{ date('ga', mktime($h, 0)) }}: {{ $n }} booking{{ $n === 1 ? '' : 's' }}">
-                                    @if ($n)<span class="caption-5 {{ $n / $max > 0.6 ? 'text-brand-navy font-semibold' : 'text-slate-700' }}">{{ $n }}</span>@endif
+                                    @if ($n)<span class="caption-5 {{ $n / $max > 0.6 ? 'text-ink font-semibold' : 'text-ink-2' }}">{{ $n }}</span>@endif
                                 </td>
                             @endfor
                         </tr>
@@ -55,8 +55,8 @@
 
     <section class="card mb-6 overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Busiest pickup spots</h2>
-            <p class="caption-5 text-slate-500">Where bookings start, grouped to about 100 m. Good places for a terminal or a QR poster.</p>
+            <h2 class="heading-6 text-ink">Busiest pickup spots</h2>
+            <p class="caption-5 text-muted">Where bookings start, grouped to about 100 m. Good places for a terminal or a QR poster.</p>
         </div>
         @if ($spots->isEmpty())
             <x-empty-state icon="ph-map-pin" title="No bookings in this period" />
@@ -65,7 +65,7 @@
                 <div x-data="spotsMap({ spots: @js($spots) })"><div x-ref="map" class="h-[320px] w-full rounded-lg" role="img" aria-label="Map of the busiest pickup spots"></div></div>
                 <ol class="space-y-2">
                     @foreach ($spots as $i => $s)
-                        <li class="flex items-start gap-3"><span class="caption-3 mt-0.5 w-6 text-slate-500">#{{ $i + 1 }}</span><span class="body-6 min-w-0 flex-1 truncate text-brand-navy" title="{{ $s['label'] }}">{{ $s['label'] }}</span><span class="caption-4 font-mono text-slate-500">{{ $s['total'] }}</span></li>
+                        <li class="flex items-start gap-3"><span class="caption-3 mt-0.5 w-6 text-muted">#{{ $i + 1 }}</span><span class="body-6 min-w-0 flex-1 truncate text-ink" title="{{ $s['label'] }}">{{ $s['label'] }}</span><span class="caption-4 font-mono text-muted">{{ $s['total'] }}</span></li>
                     @endforeach
                 </ol>
             </div>
@@ -75,8 +75,8 @@
     <section class="card mb-6 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3 p-6">
             <div>
-                <h2 class="heading-6 text-brand-navy">Service by TODA</h2>
-                <p class="caption-5 text-slate-500">Bookings a driver accepted, how they ended, and how long passengers waited.
+                <h2 class="heading-6 text-ink">Service by TODA</h2>
+                <p class="caption-5 text-muted">Bookings a driver accepted, how they ended, and how long passengers waited.
                     @if ($unassigned !== null) {{ number_format($unassigned) }} more booking{{ $unassigned === 1 ? '' : 's' }} never got a driver. @endif
                 </p>
             </div>
@@ -87,11 +87,11 @@
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[860px]">
-                    <thead class="bg-slate-50"><tr><th class="table-head">TODA</th><th class="table-head">Bookings</th><th class="table-head">Completed</th><th class="table-head">Cancelled</th><th class="table-head">Missed pickups</th><th class="table-head">Completion</th><th class="table-head">Wait for driver</th><th class="table-head">Wait to board</th><th class="table-head">Ride time</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">TODA</th><th class="table-head">Bookings</th><th class="table-head">Completed</th><th class="table-head">Cancelled</th><th class="table-head">Missed pickups</th><th class="table-head">Completion</th><th class="table-head">Wait for driver</th><th class="table-head">Wait to board</th><th class="table-head">Ride time</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($service as $r)
                             <tr>
-                                <td class="table-cell body-5 text-brand-navy">{{ $r['toda'] }}</td>
+                                <td class="table-cell body-5 text-ink">{{ $r['toda'] }}</td>
                                 <td class="table-cell font-mono">{{ $r['bookings'] }}</td>
                                 <td class="table-cell font-mono">{{ $r['completed'] }}</td>
                                 <td class="table-cell font-mono">{{ $r['cancelled'] }}</td>
@@ -111,8 +111,8 @@
     <section class="card overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3 p-6">
             <div>
-                <h2 class="heading-6 text-brand-navy">Driver activity</h2>
-                <p class="caption-5 text-slate-500">
+                <h2 class="heading-6 text-ink">Driver activity</h2>
+                <p class="caption-5 text-muted">
                     Hours online come from the app’s GPS and queue check-ins{{ $trackingSince ? ', counted since '.\Carbon\Carbon::parse($trackingSince)->format('M j, Y') : ' (not counted yet: it starts with the next driver check-in)' }}.
                     “Busy” is the share of online time spent on trips.
                 </p>
@@ -124,11 +124,11 @@
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px]">
-                    <thead class="bg-slate-50"><tr><th class="table-head">Driver</th><th class="table-head">Hours online</th><th class="table-head">Trips</th><th class="table-head">Passengers</th><th class="table-head">Hours on trips</th><th class="table-head">Busy</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">Driver</th><th class="table-head">Hours online</th><th class="table-head">Trips</th><th class="table-head">Passengers</th><th class="table-head">Hours on trips</th><th class="table-head">Busy</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($drivers as $d)
                             <tr>
-                                <td class="table-cell body-5 text-brand-navy">{{ $d['driver'] }}</td>
+                                <td class="table-cell body-5 text-ink">{{ $d['driver'] }}</td>
                                 <td class="table-cell font-mono">{{ $d['online_hours'] }}</td>
                                 <td class="table-cell font-mono">{{ $d['trips'] }}</td>
                                 <td class="table-cell font-mono">{{ $d['passengers'] }}</td>

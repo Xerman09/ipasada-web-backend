@@ -14,7 +14,7 @@
     @if ($editing) @method('PUT') @endif
 
     <div class="card space-y-4 p-6">
-        <h2 class="heading-6 text-brand-navy">Town</h2>
+        <h2 class="heading-6 text-ink">Town</h2>
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="name" label="Town or city" :value="$town->name" required maxlength="100" placeholder="San Pablo" :help="$editing ? 'Renaming updates its TODAs, ordinances, roads, LGU accounts and ads.' : null" />
             <x-field name="province" label="Province" :value="$town->province" maxlength="100" placeholder="Laguna" />
@@ -26,7 +26,7 @@
                     <option value="{{ $key }}" @selected(old('status', $town->status) === $key)>{{ $label }}</option>
                 @endforeach
             </select>
-            <p class="caption-5 mt-1 text-slate-500">Passengers can book only when the town is open. While it is being set up or paused, they are told iPasada is not open there.</p>
+            <p class="caption-5 mt-1 text-muted">Passengers can book only when the town is open. While it is being set up or paused, they are told iPasada is not open there.</p>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="hotline_phone" label="Town hotline" :value="$town->hotline_phone" maxlength="20" placeholder="0917 000 0000" />
@@ -39,14 +39,14 @@
     <div class="space-y-6">
         @unless ($editing)
             <section class="card space-y-4 p-6">
-                <h2 class="heading-6 text-brand-navy">Start from another town (optional)</h2>
+                <h2 class="heading-6 text-ink">Start from another town (optional)</h2>
                 <div>
                     <label for="copy_from" class="label">Copy setup from</label>
                     <select id="copy_from" name="copy_from" class="input">
                         <option value="">Start empty</option>
                         @foreach ($sources as $s)<option value="{{ $s->id }}" @selected(old('copy_from', $copyFrom) === $s->id)>{{ $s->name }}</option>@endforeach
                     </select>
-                    <p class="caption-5 mt-1 text-slate-500">Copies its own settings (when you leave them blank below) and the fare ordinances in effect, marked to be replaced with this town's own. TODAs, terminals and roads are not copied.</p>
+                    <p class="caption-5 mt-1 text-muted">Copies its own settings (when you leave them blank below) and the fare ordinances in effect, marked to be replaced with this town's own. TODAs, terminals and roads are not copied.</p>
                 </div>
                 <label class="flex items-start gap-2">
                     <input type="hidden" name="copy_ads" value="0">
@@ -57,8 +57,8 @@
         @endunless
 
         <section class="card space-y-4 p-6">
-            <h2 class="heading-6 text-brand-navy">This town's own settings</h2>
-            <p class="caption-5 text-slate-500">Leave blank to use the system setting from Configuration.</p>
+            <h2 class="heading-6 text-ink">This town's own settings</h2>
+            <p class="caption-5 text-muted">Leave blank to use the system setting from Configuration.</p>
             <div class="grid gap-4 sm:grid-cols-3">
                 @foreach (\App\Models\Town::SETTINGS as $key => [$label, $rules, $help])
                     <x-field :name="'settings['.$key.']'" :label="$label" type="number" :step="$key === 'DEFAULT_COMMISSION_RATE' ? '0.005' : '1'" min="0" :value="$own[$key] ?? null" :help="$help" />

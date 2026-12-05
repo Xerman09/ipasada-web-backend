@@ -11,8 +11,8 @@
             <section class="card overflow-hidden" aria-labelledby="h_{{ $app }}">
                 <div class="flex flex-wrap items-start justify-between gap-2 p-6">
                     <div>
-                        <h2 id="h_{{ $app }}" class="heading-6 text-brand-navy">{{ $appLabel }}</h2>
-                        <p class="caption-5 text-slate-500">
+                        <h2 id="h_{{ $app }}" class="heading-6 text-ink">{{ $appLabel }}</h2>
+                        <p class="caption-5 text-muted">
                             @if ($newestLive)
                                 Apps older than {{ $newestLive->version_name }} are offered the update when they open.
                             @else
@@ -26,15 +26,15 @@
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[760px]">
-                            <thead class="bg-slate-50"><tr><th class="table-head">Version</th><th class="table-head">Notes</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <thead class="bg-surface-2"><tr><th class="table-head">Version</th><th class="table-head">Notes</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody class="divide-y divide-line-soft">
                                 @foreach ($list as $r)
                                     <tr @class(['opacity-60' => ! $r->is_active])>
                                         <td class="table-cell">
-                                            <a href="{{ $r->apk_download_url }}" class="font-semibold text-brand-navy hover:underline" rel="noopener noreferrer" target="_blank">{{ $r->version_name }}</a>
-                                            <div class="caption-5 text-slate-500">code {{ $r->version_code }}</div>
+                                            <a href="{{ $r->apk_download_url }}" class="font-semibold text-ink hover:underline" rel="noopener noreferrer" target="_blank">{{ $r->version_name }}</a>
+                                            <div class="caption-5 text-muted">code {{ $r->version_code }}</div>
                                         </td>
-                                        <td class="table-cell max-w-xs caption-5 whitespace-pre-line text-slate-600">{{ Str::limit($r->release_notes ?? '—', 160) }}</td>
+                                        <td class="table-cell max-w-xs caption-5 whitespace-pre-line text-ink-3">{{ Str::limit($r->release_notes ?? '—', 160) }}</td>
                                         <td class="table-cell"><x-status-badge :status="$r->is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
                                         <td class="table-cell">
                                             <form method="POST" action="{{ route('admin.releases.update', $r) }}">
@@ -48,7 +48,7 @@
                                                 @endif
                                             </form>
                                         </td>
-                                        <td class="table-cell caption-5 text-slate-500">{{ $r->created_at->format('M j, Y') }}</td>
+                                        <td class="table-cell caption-5 text-muted">{{ $r->created_at->format('M j, Y') }}</td>
                                         <td class="table-cell text-right">
                                             <form method="POST" action="{{ route('admin.releases.update', $r) }}">
                                                 @csrf @method('PATCH')
@@ -70,8 +70,8 @@
 @section('inspector')
     <form method="POST" action="{{ route('admin.releases.store') }}" class="card space-y-4 p-6">
         @csrf
-        <h2 class="heading-6 text-brand-navy">Add a release by hand</h2>
-        <p class="caption-5 text-slate-500">Only needed when the build workflow did not list it. The APK's version must match.</p>
+        <h2 class="heading-6 text-ink">Add a release by hand</h2>
+        <p class="caption-5 text-muted">Only needed when the build workflow did not list it. The APK's version must match.</p>
         <div>
             <label for="app" class="label">App</label>
             <select id="app" name="app" class="input" required>
@@ -87,7 +87,7 @@
             <textarea id="release_notes" name="release_notes" rows="3" maxlength="5000" class="input">{{ old('release_notes') }}</textarea>
             @error('release_notes')<p class="field-error">{{ $message }}</p>@enderror
         </div>
-        <label class="body-6 flex items-center gap-2 text-slate-700">
+        <label class="body-6 flex items-center gap-2 text-ink-2">
             <input type="checkbox" name="is_force_update" value="1" class="size-4 accent-brand-amber" @checked(old('is_force_update'))> Forced update (security or compliance fix)
         </label>
         <button class="btn-primary w-full"><i class="ph ph-plus" aria-hidden="true"></i> Add release</button>

@@ -17,31 +17,31 @@
 @section('content')
     <section class="card mb-6 overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Waiting for you</h2>
-            <p class="caption-5 text-slate-500">TODA presidents send fare changes and new peak-hour windows here. Nothing changes for passengers until you approve.</p>
+            <h2 class="heading-6 text-ink">Waiting for you</h2>
+            <p class="caption-5 text-muted">TODA presidents send fare changes and new peak-hour windows here. Nothing changes for passengers until you approve.</p>
         </div>
         @forelse ($pending as $r)
-            <div class="border-t border-slate-100 p-6">
+            <div class="border-t border-line-soft p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="body-4 text-brand-navy">{{ $r->toda?->code }} · {{ $r->toda?->name }}</p>
-                        <p class="caption-5 text-slate-500">{{ $r->kind === 'FARE_RULES' ? 'New fare rules' : 'New peak-hour window' }} from {{ $r->requester?->full_name ?? 'the president' }} · {{ $r->created_at->diffForHumans() }}</p>
-                        @if ($r->note)<p class="body-6 mt-2 text-brand-navy">“{{ $r->note }}”</p>@endif
+                        <p class="body-4 text-ink">{{ $r->toda?->code }} · {{ $r->toda?->name }}</p>
+                        <p class="caption-5 text-muted">{{ $r->kind === 'FARE_RULES' ? 'New fare rules' : 'New peak-hour window' }} from {{ $r->requester?->full_name ?? 'the president' }} · {{ $r->created_at->diffForHumans() }}</p>
+                        @if ($r->note)<p class="body-6 mt-2 text-ink">“{{ $r->note }}”</p>@endif
                     </div>
                 </div>
 
                 @if ($r->kind === 'FARE_RULES')
                     <div class="mt-4 grid gap-4 lg:grid-cols-2">
                         @foreach ($r->proposed as $type => $new)
-                            <div class="rounded-xl bg-slate-50 p-4">
-                                <p class="caption-3 text-slate-600">{{ $types[$type] ?? $type }}</p>
+                            <div class="rounded-xl bg-surface-2 p-4">
+                                <p class="caption-3 text-ink-3">{{ $types[$type] ?? $type }}</p>
                                 <dl class="mt-2 space-y-1">
                                     @foreach ($fields as $field => [$label])
                                         @php $old = $r->previous[$type][$field] ?? null; $changed = $old === null || $old != $new[$field]; @endphp
                                         <div class="flex items-center gap-2">
-                                            <dt class="caption-4 w-28 text-slate-500">{{ $label }}</dt>
-                                            <dd class="body-6 font-mono {{ $changed ? 'text-brand-navy' : 'text-slate-500' }}">
-                                                @if ($changed && $old !== null)<span class="text-slate-500 line-through">{{ $fmt($field, $old) }}</span> → @endif{{ $fmt($field, $new[$field]) }}
+                                            <dt class="caption-4 w-28 text-muted">{{ $label }}</dt>
+                                            <dd class="body-6 font-mono {{ $changed ? 'text-ink' : 'text-muted' }}">
+                                                @if ($changed && $old !== null)<span class="text-muted line-through">{{ $fmt($field, $old) }}</span> → @endif{{ $fmt($field, $new[$field]) }}
                                             </dd>
                                         </div>
                                     @endforeach
@@ -50,7 +50,7 @@
                         @endforeach
                     </div>
                 @else
-                    <p class="body-5 mt-4 rounded-xl bg-slate-50 p-4 font-mono text-brand-navy">
+                    <p class="body-5 mt-4 rounded-xl bg-surface-2 p-4 font-mono text-ink">
                         {{ $days[$r->proposed['day_of_week']] ?? '?' }} · {{ \Carbon\Carbon::parse($r->proposed['start_time'])->format('g:i A') }} to {{ \Carbon\Carbon::parse($r->proposed['end_time'])->format('g:i A') }} · fares × {{ number_format((float) $r->proposed['multiplier'], 2) }}
                     </p>
                 @endif
@@ -76,8 +76,8 @@
     <section class="card overflow-hidden">
         <div class="flex flex-wrap items-end justify-between gap-3 p-6">
             <div>
-                <h2 class="heading-6 text-brand-navy">Fare history</h2>
-                <p class="caption-5 text-slate-500">Every decided request, newest first.</p>
+                <h2 class="heading-6 text-ink">Fare history</h2>
+                <p class="caption-5 text-muted">Every decided request, newest first.</p>
             </div>
             <form method="GET" class="flex gap-2">
                 <select name="toda" class="input" aria-label="TODA" onchange="this.form.submit()">
@@ -91,11 +91,11 @@
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[760px]">
-                    <thead class="bg-slate-50"><tr><th class="table-head">Decided</th><th class="table-head">TODA</th><th class="table-head">Change</th><th class="table-head">Outcome</th><th class="table-head">By</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">Decided</th><th class="table-head">TODA</th><th class="table-head">Change</th><th class="table-head">Outcome</th><th class="table-head">By</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($history as $r)
                             <tr>
-                                <td class="table-cell caption-5 text-slate-500">{{ $r->reviewed_at?->format('M j, Y g:i A') }}</td>
+                                <td class="table-cell caption-5 text-muted">{{ $r->reviewed_at?->format('M j, Y g:i A') }}</td>
                                 <td class="table-cell">{{ $r->toda?->code }}</td>
                                 <td class="table-cell body-6">
                                     @if ($r->kind === 'FARE_RULES')
@@ -106,9 +106,9 @@
                                         Peak window {{ $days[$r->proposed['day_of_week']] ?? '' }} × {{ number_format((float) $r->proposed['multiplier'], 2) }}
                                     @endif
                                 </td>
-                                <td class="table-cell"><span class="caption-3 rounded-full px-2 py-0.5 {{ $r->status === 'APPROVED' ? 'bg-emerald-50 text-emerald-800' : ($r->status === 'REJECTED' ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700') }}">{{ $statusLabel[$r->status] ?? $r->status }}</span>
-                                    @if ($r->review_note)<span class="caption-5 block text-slate-500">{{ $r->review_note }}</span>@endif</td>
-                                <td class="table-cell caption-5 text-slate-500">{{ $r->reviewer?->full_name ?? $r->requester?->full_name }}</td>
+                                <td class="table-cell"><span class="caption-3 rounded-full px-2 py-0.5 {{ $r->status === 'APPROVED' ? 'tone-emerald' : ($r->status === 'REJECTED' ? 'tone-red' : 'tone-slate') }}">{{ $statusLabel[$r->status] ?? $r->status }}</span>
+                                    @if ($r->review_note)<span class="caption-5 block text-muted">{{ $r->review_note }}</span>@endif</td>
+                                <td class="table-cell caption-5 text-muted">{{ $r->reviewer?->full_name ?? $r->requester?->full_name }}</td>
                             </tr>
                         @endforeach
                     </tbody>

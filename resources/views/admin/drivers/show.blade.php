@@ -31,7 +31,7 @@
 @section('content')
     <div class="grid gap-6 lg:grid-cols-2">
         <section class="card p-6">
-            <h2 class="heading-6 text-brand-navy">Driver and license</h2>
+            <h2 class="heading-6 text-ink">Driver and license</h2>
             <dl class="mt-4 grid grid-cols-2 gap-4">
                 @foreach ([
                     'Mobile' => $user->phone_number,
@@ -41,13 +41,13 @@
                     'Rating' => number_format($driver->rating_avg, 2).' · '.$driver->total_trips.' trips',
                     'Wallet' => $user->wallet ? '₱'.number_format($user->wallet->balance, 2).($user->wallet->is_locked ? ' (locked)' : '') : 'Created on approval',
                 ] as $k => $v)
-                    <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
+                    <div><dt class="caption-4 text-muted">{{ $k }}</dt><dd class="body-5 mt-1 text-ink">{{ $v }}</dd></div>
                 @endforeach
             </dl>
         </section>
 
         <section class="card p-6">
-            <h2 class="heading-6 text-brand-navy">TODA and tricycle</h2>
+            <h2 class="heading-6 text-ink">TODA and tricycle</h2>
             <dl class="mt-4 grid grid-cols-2 gap-4">
                 @foreach ([
                     'TODA' => $membership?->toda?->name ?? '—',
@@ -57,7 +57,7 @@
                     'MTOP no.' => $vehicle?->mtop_number ?? '—',
                     'MTOP expiry' => $vehicle?->mtop_expiration_date?->format('M j, Y') ?? '—',
                 ] as $k => $v)
-                    <div><dt class="caption-4 text-slate-500">{{ $k }}</dt><dd class="body-5 mt-1 text-brand-navy">{{ $v }}</dd></div>
+                    <div><dt class="caption-4 text-muted">{{ $k }}</dt><dd class="body-5 mt-1 text-ink">{{ $v }}</dd></div>
                 @endforeach
             </dl>
         </section>
@@ -65,17 +65,17 @@
 
     <section class="card mt-6 overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Document vault</h2>
-            <p class="caption-5 text-slate-500">Opening a document creates a link that expires in 5 minutes and is written to the audit trail.</p>
+            <h2 class="heading-6 text-ink">Document vault</h2>
+            <p class="caption-5 text-muted">Opening a document creates a link that expires in 5 minutes and is written to the audit trail.</p>
         </div>
-        <ul class="divide-y divide-slate-100">
+        <ul class="divide-y divide-line-soft">
             @foreach (array_unique([...$required, ...$documents->pluck('document_type')->all()]) as $type)
                 @php $doc = $byType->get($type); @endphp
                 <li class="flex flex-wrap items-center gap-3 px-6 py-3">
-                    <i class="ph {{ $doc ? 'ph-file-image text-brand-navy' : 'ph-file-dashed text-slate-500' }} text-2xl" aria-hidden="true"></i>
+                    <i class="ph {{ $doc ? 'ph-file-image text-ink' : 'ph-file-dashed text-muted' }} text-2xl" aria-hidden="true"></i>
                     <div class="min-w-0 flex-1">
-                        <p class="title-4 text-brand-navy">{{ $docLabels[$type] ?? ucfirst(strtolower(str_replace('_', ' ', $type))) }}</p>
-                        <p class="caption-5 text-slate-500">
+                        <p class="title-4 text-ink">{{ $docLabels[$type] ?? ucfirst(strtolower(str_replace('_', ' ', $type))) }}</p>
+                        <p class="caption-5 text-muted">
                             @if (! $doc) Not uploaded
                             @else
                                 Uploaded {{ $doc->created_at->format('M j, Y') }}
@@ -89,7 +89,7 @@
                         <a href="{{ route('admin.drivers.document', [$driver, $doc]) }}" target="_blank" rel="noopener" class="btn-ghost"><i class="ph ph-eye" aria-hidden="true"></i> View</a>
                         @unless ($doc->is_verified)
                             <form method="POST" action="{{ route('admin.drivers.verify-document', [$driver, $doc]) }}">@csrf
-                                <button class="btn-ghost text-emerald-700"><i class="ph ph-check" aria-hidden="true"></i> Mark verified</button>
+                                <button class="btn-ghost text-emerald-700 dark:text-emerald-300"><i class="ph ph-check" aria-hidden="true"></i> Mark verified</button>
                             </form>
                         @else
                             <i class="ph-fill ph-seal-check text-xl text-brand-emerald" title="Verified" aria-label="Verified"></i>
@@ -103,47 +103,47 @@
 
 @section('inspector')
     <div class="card p-6">
-        <h2 class="heading-6 text-brand-navy">Six gate compliance</h2>
+        <h2 class="heading-6 text-ink">Six gate compliance</h2>
         <ol class="mt-4 space-y-3">
             @foreach ($gates as $i => [$label, $passed])
                 <li class="flex items-center gap-3">
-                    <span class="caption-3 flex size-7 shrink-0 items-center justify-center rounded-full {{ $passed ? 'bg-brand-emerald text-white' : 'bg-slate-100 text-slate-500' }}">
+                    <span class="caption-3 flex size-7 shrink-0 items-center justify-center rounded-full {{ $passed ? 'bg-brand-emerald text-white' : 'tone-slate' }}">
                         @if ($passed)<i class="ph-bold ph-check" aria-hidden="true"></i>@else{{ $i + 1 }}@endif
                     </span>
-                    <span class="body-6 {{ $passed ? 'text-brand-navy' : 'text-slate-500' }}">{{ $label }}</span>
+                    <span class="body-6 {{ $passed ? 'text-ink' : 'text-muted' }}">{{ $label }}</span>
                 </li>
             @endforeach
         </ol>
     </div>
 
     <div class="card mt-4 p-6">
-        <h2 class="heading-6 text-brand-navy">eKYC result</h2>
+        <h2 class="heading-6 text-ink">eKYC result</h2>
         @if ($kyc)
             <div class="mt-4 flex items-end justify-between">
                 <div>
-                    <p class="caption-4 text-slate-500">Liveness score</p>
+                    <p class="caption-4 text-muted">Liveness score</p>
                     <p class="heading-4 font-mono {{ $kyc->liveness_score >= 95 ? 'text-brand-emerald' : 'text-brand-crimson' }}">{{ number_format($kyc->liveness_score, 1) }}%</p>
                 </div>
                 <x-status-badge :status="$kyc->status === 'VERIFIED' ? 'APPROVED' : $kyc->status" />
             </div>
-            <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
                 <div class="h-full rounded-full {{ $kyc->liveness_score >= 95 ? 'bg-brand-emerald' : 'bg-brand-crimson' }}" style="width: {{ min(100, (float) $kyc->liveness_score) }}%"></div>
             </div>
-            <p class="caption-5 mt-2 text-slate-500">ISO 30107-3 threshold is 95%. ID type: {{ $kyc->id_type ?? '—' }}.</p>
+            <p class="caption-5 mt-2 text-muted">ISO 30107-3 threshold is 95%. ID type: {{ $kyc->id_type ?? '—' }}.</p>
         @else
-            <p class="body-6 mt-2 text-slate-500">No eKYC submission yet.</p>
+            <p class="body-6 mt-2 text-muted">No eKYC submission yet.</p>
         @endif
     </div>
 
     <div class="card mt-4 p-6" x-data="{ rejecting: false }">
-        <h2 class="heading-6 text-brand-navy">Decision</h2>
+        <h2 class="heading-6 text-ink">Decision</h2>
         @if ($canApprove)
             <form method="POST" action="{{ route('admin.drivers.approve', $driver) }}" class="mt-4">@csrf
                 <button class="btn-success w-full"><i class="ph ph-seal-check" aria-hidden="true"></i> Approve driver</button>
             </form>
-            <p class="caption-5 mt-2 text-slate-500">Creates the driver's credit wallet at ₱0.00.</p>
+            <p class="caption-5 mt-2 text-muted">Creates the driver's credit wallet at ₱0.00.</p>
         @else
-            <p class="body-6 mt-2 text-slate-500">
+            <p class="body-6 mt-2 text-muted">
                 @if ($driver->verification_status === 'APPROVED') This driver is approved and can join terminal queues.
                 @elseif ($awaitingApproval) {{ \App\Services\DriverApprovalService::NEEDS_VERIFIED_LICENSE }}
                 @else Approval opens once the TODA president endorses this driver. @endif

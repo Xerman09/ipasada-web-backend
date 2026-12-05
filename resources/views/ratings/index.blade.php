@@ -2,7 +2,7 @@
 
 @php
     $starOptions = ['' => 'All ratings', 'LOW' => '1–2 stars (low)', '5' => '5 stars', '4' => '4 stars', '3' => '3 stars', '2' => '2 stars', '1' => '1 star', 'COMMENTS' => 'With a comment'];
-    $stars = fn (int $n) => str_repeat('★', $n).'<span class="text-slate-300">'.str_repeat('★', 5 - $n).'</span>';
+    $stars = fn (int $n) => str_repeat('★', $n).'<span class="text-slate-300 dark:text-slate-600">'.str_repeat('★', 5 - $n).'</span>';
     $avg = $summary->total ? number_format((float) $summary->average, 2) : '—';
     $flagBelow = \App\Http\Controllers\Web\RatingsController::FLAG_BELOW;
     $minForFlag = \App\Http\Controllers\Web\RatingsController::MIN_FOR_FLAG;
@@ -45,36 +45,36 @@
             ['With a comment', number_format((int) $summary->comments), 'ph-chat-text'],
         ] as [$label, $value, $icon])
             <div class="card p-4">
-                <p class="caption-4 flex items-center gap-1.5 text-slate-500"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
-                <p class="heading-6 mt-1 text-brand-navy">{{ $value }}</p>
+                <p class="caption-4 flex items-center gap-1.5 text-muted"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
+                <p class="heading-6 mt-1 text-ink">{{ $value }}</p>
             </div>
         @endforeach
     </div>
 
     <section class="card mb-6 overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Drivers, lowest average first</h2>
-            <p class="caption-5 text-slate-500">Flagged when the average is below {{ $flagBelow }} with {{ $minForFlag }} or more ratings, or after any 1-star rating. Talk to flagged drivers and look at their rides.</p>
+            <h2 class="heading-6 text-ink">Drivers, lowest average first</h2>
+            <p class="caption-5 text-muted">Flagged when the average is below {{ $flagBelow }} with {{ $minForFlag }} or more ratings, or after any 1-star rating. Talk to flagged drivers and look at their rides.</p>
         </div>
         @if ($drivers->isEmpty())
             <x-empty-state icon="ph-star" title="No ratings in this period" body="Passengers can rate a ride after they are dropped off." />
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px]">
-                    <thead class="bg-slate-50"><tr><th class="table-head">Driver</th><th class="table-head">TODA · body no.</th><th class="table-head">Average</th><th class="table-head">Ratings</th><th class="table-head">Low</th><th class="table-head"></th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <thead class="bg-surface-2"><tr><th class="table-head">Driver</th><th class="table-head">TODA · body no.</th><th class="table-head">Average</th><th class="table-head">Ratings</th><th class="table-head">Low</th><th class="table-head"></th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($drivers as $d)
                             @php
                                 $m = $bodies[$d->driver_id] ?? null;
                                 $flag = ((float) $d->average < $flagBelow && $d->total >= $minForFlag) || (int) $d->worst === 1;
                             @endphp
                             <tr class="{{ $flag ? 'bg-red-50/60' : '' }}">
-                                <td class="table-cell">@if (isset($profiles[$d->driver_id]))<a class="body-5 text-brand-navy underline" href="{{ route($isAdmin ? 'admin.conduct.show' : 'toda.conduct.show', $profiles[$d->driver_id]) }}">{{ $names[$d->driver_id] ?? 'Driver' }}</a>@else<span class="body-5 text-brand-navy">{{ $names[$d->driver_id] ?? 'Driver' }}</span>@endif</td>
+                                <td class="table-cell">@if (isset($profiles[$d->driver_id]))<a class="body-5 text-ink underline" href="{{ route($isAdmin ? 'admin.conduct.show' : 'toda.conduct.show', $profiles[$d->driver_id]) }}">{{ $names[$d->driver_id] ?? 'Driver' }}</a>@else<span class="body-5 text-ink">{{ $names[$d->driver_id] ?? 'Driver' }}</span>@endif</td>
                                 <td class="table-cell">{{ $m ? ($m->toda?->code.' · '.$m->body_number) : '—' }}</td>
                                 <td class="table-cell font-mono {{ $flag ? 'text-brand-crimson' : '' }}">{{ number_format((float) $d->average, 2) }} ★</td>
                                 <td class="table-cell font-mono">{{ $d->total }}</td>
                                 <td class="table-cell font-mono">{{ $d->low }}</td>
-                                <td class="table-cell">@if ($flag)<span class="caption-3 rounded-full bg-red-100 px-2 py-0.5 text-red-800">Needs attention</span>@endif</td>
+                                <td class="table-cell">@if ($flag)<span class="caption-3 rounded-full bg-red-100 dark:bg-red-400/15 px-2 py-0.5 text-red-800 dark:text-red-300">Needs attention</span>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -84,17 +84,17 @@
     </section>
 
     <section class="card overflow-hidden">
-        <div class="p-6"><h2 class="heading-6 text-brand-navy">Feedback, newest first</h2></div>
+        <div class="p-6"><h2 class="heading-6 text-ink">Feedback, newest first</h2></div>
         @if ($feedback->isEmpty())
             <x-empty-state icon="ph-chat-text" title="Nothing matches" body="Try a wider date range or clear the filters." />
         @else
-            <ul class="divide-y divide-slate-100">
+            <ul class="divide-y divide-line-soft">
                 @foreach ($feedback as $r)
                     <li class="flex flex-wrap items-start gap-4 px-6 py-4">
                         <div class="min-w-[96px] text-brand-amber" aria-label="{{ $r->rating }} of 5 stars">{!! $stars((int) $r->rating) !!}</div>
                         <div class="min-w-0 flex-1">
-                            <p class="body-5 text-brand-navy">{{ $r->feedback_text ?: 'No comment.' }}</p>
-                            <p class="caption-5 mt-1 text-slate-500">
+                            <p class="body-5 text-ink">{{ $r->feedback_text ?: 'No comment.' }}</p>
+                            <p class="caption-5 mt-1 text-muted">
                                 Driver {{ $r->driver?->full_name ?? '—' }}
                                 @if ($isAdmin) · passenger {{ $r->passenger?->full_name ?? 'deleted' }} @endif
                                 @if ($isAdmin && $r->booking?->trip?->toda) · {{ $r->booking->trip->toda->code }} @endif

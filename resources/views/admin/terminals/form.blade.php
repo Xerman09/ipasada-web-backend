@@ -26,7 +26,7 @@
     @if ($editing) @method('PUT') @endif
 
     <div class="card space-y-4 p-6">
-        <h2 class="heading-6 text-brand-navy">Details</h2>
+        <h2 class="heading-6 text-ink">Details</h2>
         <div>
             <label for="toda_id" class="label">TODA</label>
             <select id="toda_id" name="toda_id" class="input" required>
@@ -38,9 +38,9 @@
         <x-field name="name" label="Terminal name" :value="$terminal->name" required maxlength="100" placeholder="Public Market Terminal" />
 
         <div>
-            <label for="geofence_radius_meters" class="label">Geofence radius <span class="caption-4 text-slate-500" x-text="'· ' + radius + ' m'"></span></label>
+            <label for="geofence_radius_meters" class="label">Geofence radius <span class="caption-4 text-muted" x-text="'· ' + radius + ' m'"></span></label>
             <input id="geofence_radius_meters" name="geofence_radius_meters" type="range" min="10" max="300" step="5" x-model.number="radius" class="w-full accent-brand-amber">
-            <p class="caption-5 mt-1 text-slate-500">Drivers must be inside this circle to join the queue. 50 m is the default.</p>
+            <p class="caption-5 mt-1 text-muted">Drivers must be inside this circle to join the queue. 50 m is the default.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -55,7 +55,7 @@
         </div>
         @error('latitude')<p class="field-error">{{ $message }}</p>@enderror
 
-        <label class="body-6 flex items-center gap-2 text-slate-700">
+        <label class="body-6 flex items-center gap-2 text-ink-2">
             <input type="hidden" name="is_active" value="0">
             <input type="checkbox" name="is_active" value="1" class="size-4 accent-brand-amber" @checked(old('is_active', $terminal->is_active ?? true))> Terminal is open for queueing
         </label>
@@ -68,10 +68,10 @@
 
     <div class="card overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Terminal centre</h2>
-            <p class="caption-5 text-slate-500">Click the map to place the centre. The dashed outline is the TODA boundary.</p>
+            <h2 class="heading-6 text-ink">Terminal centre</h2>
+            <p class="caption-5 text-muted">Click the map to place the centre. The dashed outline is the TODA boundary.</p>
         </div>
-        <div x-ref="map" class="h-[480px] w-full bg-slate-100" role="application" aria-label="Terminal location editor map"></div>
+        <div x-ref="map" class="h-[480px] w-full bg-surface-3" role="application" aria-label="Terminal location editor map"></div>
     </div>
 </form>
 
@@ -80,8 +80,8 @@
           x-data @submit="if (!confirm('Remove this terminal?')) $event.preventDefault()">
         @csrf @method('DELETE')
         <div class="flex-1">
-            <p class="title-3 text-brand-navy">Remove this terminal</p>
-            <p class="caption-5 text-slate-500">Only possible when nobody is queued here.</p>
+            <p class="title-3 text-ink">Remove this terminal</p>
+            <p class="caption-5 text-muted">Only possible when nobody is queued here.</p>
         </div>
         <button type="submit" class="btn-danger">Remove terminal</button>
     </form>

@@ -14,21 +14,21 @@
         <div class="space-y-6">
             <section class="card overflow-hidden">
                 <div class="p-6">
-                    <h2 class="heading-6 text-brand-navy">Waiting for a second admin</h2>
-                    <p class="caption-5 text-slate-500">Amounts of {{ $peso($threshold) }} or more need another admin to approve. You cannot approve your own.</p>
+                    <h2 class="heading-6 text-ink">Waiting for a second admin</h2>
+                    <p class="caption-5 text-muted">Amounts of {{ $peso($threshold) }} or more need another admin to approve. You cannot approve your own.</p>
                 </div>
                 @forelse ($pending as $a)
-                    <div class="border-t border-slate-100 p-6">
+                    <div class="border-t border-line-soft p-6">
                         <div class="flex flex-wrap items-start gap-3">
                             <div class="min-w-0 flex-1">
-                                <p class="body-4 text-brand-navy">{{ $a->label() }} · <span class="font-mono">{{ $sign($a) }}{{ $peso($a->amount) }}</span> · {{ $who($a) }}</p>
-                                <p class="body-6 mt-1 text-brand-navy">“{{ $a->reason }}”</p>
-                                <p class="caption-5 mt-1 text-slate-500">Asked by {{ $a->requester?->full_name }} {{ $a->created_at->diffForHumans() }}{{ $a->reference ? ' · ref '.$a->reference : '' }}
+                                <p class="body-4 text-ink">{{ $a->label() }} · <span class="font-mono">{{ $sign($a) }}{{ $peso($a->amount) }}</span> · {{ $who($a) }}</p>
+                                <p class="body-6 mt-1 text-ink">“{{ $a->reason }}”</p>
+                                <p class="caption-5 mt-1 text-muted">Asked by {{ $a->requester?->full_name }} {{ $a->created_at->diffForHumans() }}{{ $a->reference ? ' · ref '.$a->reference : '' }}
                                     @if ($a->payment?->booking_id) · <a class="underline" href="{{ route('admin.rides.show', $a->payment->booking_id) }}">ride</a>@endif</p>
                             </div>
                         </div>
                         @if ($a->requested_by === $me)
-                            <p class="caption-5 mt-3 text-slate-500">Waiting for another admin.</p>
+                            <p class="caption-5 mt-3 text-muted">Waiting for another admin.</p>
                         @else
                             <div class="mt-4 grid gap-3 md:grid-cols-[auto_1fr]">
                                 <form method="POST" action="{{ route('admin.adjustments.approve', $a) }}">@csrf
@@ -48,27 +48,27 @@
 
             <section class="card overflow-hidden">
                 <div class="p-6">
-                    <h2 class="heading-6 text-brand-navy">History</h2>
-                    <p class="caption-5 text-slate-500">Refunds are started from a ride’s page in the Rides log.</p>
+                    <h2 class="heading-6 text-ink">History</h2>
+                    <p class="caption-5 text-muted">Refunds are started from a ride’s page in the Rides log.</p>
                 </div>
                 @if ($history->isEmpty())
                     <x-empty-state icon="ph-receipt" title="No adjustments yet" />
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[760px]">
-                            <thead class="bg-slate-50"><tr><th class="table-head">Decided</th><th class="table-head">What</th><th class="table-head">Who</th><th class="table-head">Amount</th><th class="table-head">Reason</th><th class="table-head">Outcome</th></tr></thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <thead class="bg-surface-2"><tr><th class="table-head">Decided</th><th class="table-head">What</th><th class="table-head">Who</th><th class="table-head">Amount</th><th class="table-head">Reason</th><th class="table-head">Outcome</th></tr></thead>
+                            <tbody class="divide-y divide-line-soft">
                                 @foreach ($history as $a)
                                     <tr>
-                                        <td class="table-cell caption-5 text-slate-500">{{ $a->decided_at?->format('M j, Y g:i A') }}</td>
+                                        <td class="table-cell caption-5 text-muted">{{ $a->decided_at?->format('M j, Y g:i A') }}</td>
                                         <td class="table-cell">{{ $a->label() }}</td>
                                         <td class="table-cell">{{ $who($a) }}</td>
                                         <td class="table-cell font-mono">{{ $sign($a) }}{{ $peso($a->amount) }}</td>
-                                        <td class="table-cell body-6 max-w-[260px]">{{ $a->reason }}@if ($a->reference)<span class="caption-5 block text-slate-500">ref {{ $a->reference }}</span>@endif</td>
+                                        <td class="table-cell body-6 max-w-[260px]">{{ $a->reason }}@if ($a->reference)<span class="caption-5 block text-muted">ref {{ $a->reference }}</span>@endif</td>
                                         <td class="table-cell">
-                                            <span class="caption-3 rounded-full px-2 py-0.5 {{ $a->status === 'APPLIED' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800' }}">{{ $a->status === 'APPLIED' ? 'Applied' : 'Rejected' }}</span>
-                                            <span class="caption-5 block text-slate-500">{{ $a->requester?->full_name }}{{ $a->approved_by && $a->approved_by !== $a->requested_by ? ' · '.($a->status === 'APPLIED' ? 'approved' : 'rejected').' by '.$a->approver?->full_name : '' }}</span>
-                                            @if ($a->decision_note)<span class="caption-5 block text-slate-500">{{ $a->decision_note }}</span>@endif
+                                            <span class="caption-3 rounded-full px-2 py-0.5 {{ $a->status === 'APPLIED' ? 'tone-emerald' : 'tone-red' }}">{{ $a->status === 'APPLIED' ? 'Applied' : 'Rejected' }}</span>
+                                            <span class="caption-5 block text-muted">{{ $a->requester?->full_name }}{{ $a->approved_by && $a->approved_by !== $a->requested_by ? ' · '.($a->status === 'APPLIED' ? 'approved' : 'rejected').' by '.$a->approver?->full_name : '' }}</span>
+                                            @if ($a->decision_note)<span class="caption-5 block text-muted">{{ $a->decision_note }}</span>@endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -81,8 +81,8 @@
         </div>
 
         <section class="card h-fit p-6">
-            <h2 class="heading-6 text-brand-navy">Adjust a driver’s wallet</h2>
-            <p class="caption-5 text-slate-500">For a wrong commission, a goodwill credit or a correction. The driver gets a notification with your reason.</p>
+            <h2 class="heading-6 text-ink">Adjust a driver’s wallet</h2>
+            <p class="caption-5 text-muted">For a wrong commission, a goodwill credit or a correction. The driver gets a notification with your reason.</p>
             <form method="POST" action="{{ route('admin.adjustments.store') }}" class="mt-4 space-y-4">
                 @csrf
                 <div>
@@ -106,7 +106,7 @@
                 </div>
                 <x-field name="reference" label="Reference (optional)" maxlength="120" />
                 <button class="btn-primary w-full">Submit</button>
-                <p class="caption-5 text-slate-500">Under {{ $peso($threshold) }} it applies right away. Change the limit in Configuration (MONEY_APPROVAL_THRESHOLD).</p>
+                <p class="caption-5 text-muted">Under {{ $peso($threshold) }} it applies right away. Change the limit in Configuration (MONEY_APPROVAL_THRESHOLD).</p>
             </form>
         </section>
     </div>

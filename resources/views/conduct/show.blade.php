@@ -4,7 +4,7 @@
     $user = $driver->user;
     $kinds = [
         'WARNING' => ['ph-warning', 'text-amber-600'], 'SUSPENSION' => ['ph-prohibit', 'text-brand-crimson'],
-        'LOW_RATING' => ['ph-star-half', 'text-amber-600'], 'SUPPORT' => ['ph-chats-circle', 'text-slate-500'], 'SOS' => ['ph-siren', 'text-brand-crimson'],
+        'LOW_RATING' => ['ph-star-half', 'text-amber-600'], 'SUPPORT' => ['ph-chats-circle', 'text-muted'], 'SOS' => ['ph-siren', 'text-brand-crimson'],
     ];
 @endphp
 @section('title', 'Conduct record')
@@ -18,14 +18,14 @@
     @if ($activeSuspension)
         <div class="card mb-6 border-brand-crimson p-4">
             <p class="title-4 text-brand-crimson">Suspended until {{ $activeSuspension->suspended_until?->timezone('Asia/Manila')->format('M j, Y g:i A') }}</p>
-            <p class="body-6 mt-1 text-slate-600">{{ $activeSuspension->reason }}</p>
+            <p class="body-6 mt-1 text-ink-3">{{ $activeSuspension->reason }}</p>
         </div>
     @endif
 
     @foreach ($reviews as $review)
         <div class="card mb-6 border-l-4 border-brand-amber p-5">
-            <p class="title-4 text-brand-navy"><i class="ph ph-flag" aria-hidden="true"></i> Needs a review: {{ $review->reason }}</p>
-            <p class="body-6 mt-1 text-slate-600">Opened {{ $review->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }} from repeated passenger complaints. It closes when you give a warning{{ $isAdmin ? ' or suspension' : '' }}, or decide no action is needed.</p>
+            <p class="title-4 text-ink"><i class="ph ph-flag" aria-hidden="true"></i> Needs a review: {{ $review->reason }}</p>
+            <p class="body-6 mt-1 text-ink-3">Opened {{ $review->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }} from repeated passenger complaints. It closes when you give a warning{{ $isAdmin ? ' or suspension' : '' }}, or decide no action is needed.</p>
             <form method="POST" action="{{ route($routes.'.review', $driver) }}" class="mt-3 flex flex-wrap items-end gap-2">
                 @csrf
                 <div class="min-w-[260px] flex-1">
@@ -40,13 +40,13 @@
 
     {{-- Phase 27: help this driver can give; riders who need it are offered to tagged drivers first. --}}
     <section class="card mb-6 p-6">
-        <h2 class="heading-6 text-brand-navy">Help this driver can give</h2>
-        <p class="body-6 mt-1 text-slate-600">Tick only what you checked in person. Passengers who ask for this help are offered to a tagged driver in the line first.</p>
+        <h2 class="heading-6 text-ink">Help this driver can give</h2>
+        <p class="body-6 mt-1 text-ink-3">Tick only what you checked in person. Passengers who ask for this help are offered to a tagged driver in the line first.</p>
         <form method="POST" action="{{ route($routes.'.assistance', $driver) }}" class="mt-4 space-y-3">
             @csrf
             @foreach (\App\Support\Assistance::TAGS as $key => $label)
-                <label class="flex min-h-11 items-center gap-3 body-5 text-slate-700">
-                    <input type="checkbox" name="tags[]" value="{{ $key }}" class="size-5 rounded border-slate-300" @checked(in_array($key, $driver->assistance_tags ?? [], true))>
+                <label class="flex min-h-11 items-center gap-3 body-5 text-ink-2">
+                    <input type="checkbox" name="tags[]" value="{{ $key }}" class="size-5 rounded border-line-strong" @checked(in_array($key, $driver->assistance_tags ?? [], true))>
                     {{ $label }}
                 </label>
             @endforeach
@@ -56,10 +56,10 @@
 
     @if ($complaints->isNotEmpty())
         <section class="card mb-6 overflow-hidden">
-            <div class="p-6"><h2 class="heading-6 text-brand-navy">Complaints about this driver</h2></div>
+            <div class="p-6"><h2 class="heading-6 text-ink">Complaints about this driver</h2></div>
             <table class="w-full">
-                <thead class="bg-slate-50"><tr><th class="table-head">Sent</th><th class="table-head">About</th><th class="table-head">Handled by</th><th class="table-head">Status</th></tr></thead>
-                <tbody class="divide-y divide-slate-100">
+                <thead class="bg-surface-2"><tr><th class="table-head">Sent</th><th class="table-head">About</th><th class="table-head">Handled by</th><th class="table-head">Status</th></tr></thead>
+                <tbody class="divide-y divide-line-soft">
                     @foreach ($complaints as $c)
                         <tr>
                             <td class="table-cell caption-4">{{ $c->created_at->timezone('Asia/Manila')->format('M j, Y') }}</td>
@@ -84,29 +84,29 @@
             ['Warnings · suspensions', $counts['warnings'].' · '.$counts['suspensions'], 'ph-warning'],
         ] as [$label, $value, $icon])
             <div class="card p-4">
-                <p class="caption-4 flex items-center gap-1.5 text-slate-500"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
-                <p class="title-4 mt-1 text-brand-navy">{{ $value }}</p>
+                <p class="caption-4 flex items-center gap-1.5 text-muted"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
+                <p class="title-4 mt-1 text-ink">{{ $value }}</p>
             </div>
         @endforeach
     </div>
 
     <section class="card overflow-hidden">
         <div class="p-6">
-            <h2 class="heading-6 text-brand-navy">Timeline</h2>
-            <p class="caption-5 text-slate-500">Warnings and suspensions, 1–2 star ratings, support requests about this driver’s trips, and SOS alerts on them. Newest first.</p>
+            <h2 class="heading-6 text-ink">Timeline</h2>
+            <p class="caption-5 text-muted">Warnings and suspensions, 1–2 star ratings, support requests about this driver’s trips, and SOS alerts on them. Newest first.</p>
         </div>
         @if ($timeline->isEmpty())
             <x-empty-state icon="ph-check-circle" title="Nothing on record" body="This driver has no warnings, low ratings, complaints or SOS alerts." />
         @else
-            <ul class="divide-y divide-slate-100">
+            <ul class="divide-y divide-line-soft">
                 @foreach ($timeline as $item)
-                    @php [$icon, $color] = $kinds[$item['kind']] ?? ['ph-dot', 'text-slate-500']; $a = $item['action']; @endphp
+                    @php [$icon, $color] = $kinds[$item['kind']] ?? ['ph-dot', 'text-muted']; $a = $item['action']; @endphp
                     <li class="flex flex-wrap items-start gap-4 px-6 py-4">
                         <i class="ph {{ $icon }} {{ $color }} mt-0.5 text-xl" aria-hidden="true"></i>
                         <div class="min-w-0 flex-1">
-                            <p class="title-4 text-brand-navy">{{ $item['title'] }}</p>
-                            @if ($item['detail'])<p class="body-6 mt-1 whitespace-pre-line text-slate-600">{{ Str::limit($item['detail'], 300) }}</p>@endif
-                            <p class="caption-5 mt-1 text-slate-500">
+                            <p class="title-4 text-ink">{{ $item['title'] }}</p>
+                            @if ($item['detail'])<p class="body-6 mt-1 whitespace-pre-line text-ink-3">{{ Str::limit($item['detail'], 300) }}</p>@endif
+                            <p class="caption-5 mt-1 text-muted">
                                 {{ $item['at']->timezone('Asia/Manila')->format('M j, Y g:i A') }}
                                 @if ($a) · by {{ $a->issuer?->full_name ?? 'staff' }} @endif
                                 @if ($a?->suspended_until) · until {{ $a->suspended_until->timezone('Asia/Manila')->format('M j, Y g:i A') }} @endif
@@ -137,7 +137,7 @@
 @section('inspector')
     <form id="act" method="POST" action="{{ route($routes.'.store', $driver) }}" class="card space-y-4 p-6">
         @csrf
-        <h2 class="heading-6 text-brand-navy">{{ $isAdmin ? 'Warn or suspend' : 'Give a warning' }}</h2>
+        <h2 class="heading-6 text-ink">{{ $isAdmin ? 'Warn or suspend' : 'Give a warning' }}</h2>
         @if ($isAdmin)
             <div>
                 <label for="action" class="label">Action</label>
@@ -149,7 +149,7 @@
             <div>
                 <label for="days" class="label">Suspension length (days)</label>
                 <input id="days" name="days" type="number" min="1" max="90" value="{{ old('days', 3) }}" class="input">
-                <p class="caption-5 mt-1 text-slate-500">Only used for a suspension. It ends by itself.</p>
+                <p class="caption-5 mt-1 text-muted">Only used for a suspension. It ends by itself.</p>
                 @error('days')<p class="field-error">{{ $message }}</p>@enderror
             </div>
         @else
@@ -169,8 +169,8 @@
         </div>
         <input type="hidden" name="booking_id" value="{{ old('booking_id', $prefill['booking']) }}">
         <input type="hidden" name="support_ticket_id" value="{{ old('support_ticket_id', $prefill['ticket']) }}">
-        @if ($prefill['booking'])<p class="caption-5 text-slate-500">Linked to the ride you picked from the timeline.</p>@endif
+        @if ($prefill['booking'])<p class="caption-5 text-muted">Linked to the ride you picked from the timeline.</p>@endif
         <button class="{{ $isAdmin ? 'btn-danger' : 'btn-primary' }} w-full"><i class="ph ph-gavel" aria-hidden="true"></i> Save</button>
-        <p class="caption-5 text-slate-500">The driver gets a notification. Every action is written to the audit trail.</p>
+        <p class="caption-5 text-muted">The driver gets a notification. Every action is written to the audit trail.</p>
     </form>
 @endsection

@@ -51,8 +51,8 @@
             ['Completed fares', '₱'.number_format((float) $summary->fares, 2), 'ph-coins'],
         ] as [$label, $value, $icon])
             <div class="card p-4">
-                <p class="caption-4 flex items-center gap-1.5 text-slate-500"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
-                <p class="heading-6 mt-1 text-brand-navy">{{ $value }}</p>
+                <p class="caption-4 flex items-center gap-1.5 text-muted"><i class="ph {{ $icon }}" aria-hidden="true"></i> {{ $label }}</p>
+                <p class="heading-6 mt-1 text-ink">{{ $value }}</p>
             </div>
         @endforeach
     </div>
@@ -63,20 +63,20 @@
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[960px]">
-                    <thead class="bg-slate-50">
+                    <thead class="bg-surface-2">
                         <tr>
                             <th class="table-head">Booked</th><th class="table-head">Type</th><th class="table-head">Passenger</th><th class="table-head">Drop-off</th>
                             <th class="table-head">Driver</th><th class="table-head">TODA</th><th class="table-head">Fare</th><th class="table-head">Status</th><th class="table-head"></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($rides as $r)
-                            <tr class="hover:bg-slate-50">
-                                <td class="table-cell caption-5 text-slate-500">{{ $r->created_at->format('M j, Y') }}<span class="block">{{ $r->created_at->format('g:i A') }}</span></td>
+                            <tr class="hover:bg-surface-2">
+                                <td class="table-cell caption-5 text-muted">{{ $r->created_at->format('M j, Y') }}<span class="block">{{ $r->created_at->format('g:i A') }}</span></td>
                                 <td class="table-cell"><x-status-badge :status="$r->errand?->kind ?? $r->trip_type" /></td>
-                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $r->passenger?->full_name ?? 'Deleted passenger' }}</span>@if ($isAdmin)<span class="caption-5 block text-slate-500">{{ $r->passenger?->phone_number }}</span>@endif</td>
+                                <td class="table-cell"><span class="body-5 text-ink">{{ $r->passenger?->full_name ?? 'Deleted passenger' }}</span>@if ($isAdmin)<span class="caption-5 block text-muted">{{ $r->passenger?->phone_number }}</span>@endif</td>
                                 <td class="table-cell max-w-[220px] truncate">{{ $r->dropoff_address ?? 'Pinned drop-off' }}</td>
-                                <td class="table-cell">{{ $r->trip?->driver?->full_name ?? '—' }}<span class="caption-5 block text-slate-500">{{ $r->trip?->vehicle?->plate_number }}</span></td>
+                                <td class="table-cell">{{ $r->trip?->driver?->full_name ?? '—' }}<span class="caption-5 block text-muted">{{ $r->trip?->vehicle?->plate_number }}</span></td>
                                 <td class="table-cell">{{ $r->trip?->toda?->code ?? '—' }}</td>
                                 <td class="table-cell font-mono">₱{{ number_format($r->calculated_fare, 2) }}</td>
                                 <td class="table-cell"><x-status-badge :status="$r->status" /></td>

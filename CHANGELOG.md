@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-05
 
+- **Dark mode, phase 2: every portal page**: all 74 portal pages now follow the theme switch. These
+  are the admin, TODA and town pages, plus the partials they include.
+  - Headings, body text, table heads, dividers and panels use the role colors in place of fixed navy
+    and slate. Tinted notices and chips get matching dark tints.
+  - Active filter chips use a new `chip-on` style that stays visible on the dark background.
+  - Light mode looks the same as before. Each role color has the slate value it replaced.
+  - Left as they are: public pages, sign-in, error pages, and the printable monthly reports and ad
+    report. They don't load the theme.
+  - Maps and charts still draw light. That is phase 3. The default stays Light until then.
+
 - **Dark mode, phase 1: colors and switch**: the portal now has a System / Light / Dark switch at the
   bottom of the sidebar, remembered on each computer.
   - New role colors (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, ...) and tinted

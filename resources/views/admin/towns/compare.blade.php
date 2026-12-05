@@ -6,7 +6,7 @@
 
 @php
     $peso = fn ($v) => '₱'.number_format((float) $v, 2);
-    $tone = ['ACTIVE' => 'bg-emerald-100 text-emerald-800', 'SETUP' => 'bg-sky-100 text-sky-800', 'PAUSED' => 'bg-amber-100 text-amber-800'];
+    $tone = ['ACTIVE' => 'tone-emerald', 'SETUP' => 'tone-sky', 'PAUSED' => 'tone-amber'];
     // label => [value, "bad" test or null]
     $lines = [
         'Size' => [
@@ -36,7 +36,7 @@
 @section('content')
 <form method="GET" class="card mb-6 p-4">
     <fieldset>
-        <legend class="caption-4 text-slate-500">Towns to compare (up to {{ $max }})</legend>
+        <legend class="caption-4 text-muted">Towns to compare (up to {{ $max }})</legend>
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
             @foreach ($all as $t)
                 <label class="body-6 flex items-center gap-1.5">
@@ -53,26 +53,26 @@
 @else
     <div class="card overflow-x-auto">
         <table class="w-full" style="min-width: {{ 220 + 170 * $rows->count() }}px">
-            <thead class="bg-slate-50">
+            <thead class="bg-surface-2">
                 <tr>
                     <th class="table-head w-56"></th>
                     @foreach ($rows as $r)
                         <th class="table-head text-right" scope="col">
-                            <span class="body-5 block normal-case text-brand-navy">{{ $r['town']->name }}</span>
+                            <span class="body-5 block normal-case text-ink">{{ $r['town']->name }}</span>
                             <span class="caption-3 rounded-full px-2 py-0.5 normal-case {{ $tone[$r['town']->status] }}">{{ \App\Models\Town::STATUSES[$r['town']->status] }}</span>
                         </th>
                     @endforeach
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-line-soft">
                 @foreach ($lines as $group => $items)
-                    <tr><th colspan="{{ 1 + $rows->count() }}" class="caption-3 bg-slate-50/60 px-4 py-2 text-left uppercase tracking-wide text-slate-500" scope="colgroup">{{ $group }}</th></tr>
+                    <tr><th colspan="{{ 1 + $rows->count() }}" class="caption-3 bg-surface-2 px-4 py-2 text-left uppercase tracking-wide text-muted" scope="colgroup">{{ $group }}</th></tr>
                     @foreach ($items as $label => $fn)
                         <tr>
-                            <th class="table-cell body-6 text-left font-normal text-slate-600" scope="row">{{ $label }}</th>
+                            <th class="table-cell body-6 text-left font-normal text-ink-3" scope="row">{{ $label }}</th>
                             @foreach ($rows as $r)
                                 @php [$value, $bad] = $fn($r); @endphp
-                                <td class="table-cell text-right font-mono {{ $bad ? 'text-brand-crimson' : 'text-brand-navy' }}">{{ $value }}</td>
+                                <td class="table-cell text-right font-mono {{ $bad ? 'text-brand-crimson' : 'text-ink' }}">{{ $value }}</td>
                             @endforeach
                         </tr>
                     @endforeach
@@ -80,6 +80,6 @@
             </tbody>
         </table>
     </div>
-    <p class="caption-5 mt-3 text-slate-500">Rides, money, ratings and SOS alerts count from the 1st of this month. Complaints are those still open. Red marks something to look at.</p>
+    <p class="caption-5 mt-3 text-muted">Rides, money, ratings and SOS alerts count from the 1st of this month. Complaints are those still open. Red marks something to look at.</p>
 @endif
 @endsection

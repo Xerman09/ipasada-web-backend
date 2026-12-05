@@ -21,7 +21,7 @@
                 <option value="{{ $r->value }}" @selected(old('role', $user->role?->value) === $r->value)>{{ ucwords(strtolower(str_replace('_', ' ', $r->value))) }}</option>
             @endforeach
         </select>
-        <p class="caption-5 mt-1 text-slate-500">Attach a TODA president to their TODA from the TODA edit page. An LGU account reads every TODA in its town and changes nothing.</p>
+        <p class="caption-5 mt-1 text-muted">Attach a TODA president to their TODA from the TODA edit page. An LGU account reads every TODA in its town and changes nothing.</p>
     </div>
     @if ($canSetStaffRole)
         <div>
@@ -40,13 +40,13 @@
             <legend class="label">Staff role (admins only)</legend>
             <div class="space-y-2">
                 <label class="flex items-start gap-2"><input type="radio" name="staff_role" value="" class="mt-1 accent-brand-amber" @checked(! old('staff_role', $user->staff_role))>
-                    <span><span class="body-5 text-brand-navy">General admin</span><span class="caption-5 block text-slate-500">Every admin page.</span></span></label>
+                    <span><span class="body-5 text-ink">General admin</span><span class="caption-5 block text-muted">Every admin page.</span></span></label>
                 @foreach (\App\Support\StaffAccess::ROLES as $key => $label)
                     <label class="flex items-start gap-2"><input type="radio" name="staff_role" value="{{ $key }}" class="mt-1 accent-brand-amber" @checked(old('staff_role', $user->staff_role) === $key)>
-                        <span><span class="body-5 text-brand-navy">{{ $label }}</span><span class="caption-5 block text-slate-500">{{ \App\Support\StaffAccess::DESCRIPTIONS[$key] }}</span></span></label>
+                        <span><span class="body-5 text-ink">{{ $label }}</span><span class="caption-5 block text-muted">{{ \App\Support\StaffAccess::DESCRIPTIONS[$key] }}</span></span></label>
                 @endforeach
             </div>
-            <p class="caption-5 mt-1 text-slate-500">Ignored for TODA presidents. Portal accounts, configuration and app releases stay with general admins and super admins.</p>
+            <p class="caption-5 mt-1 text-muted">Ignored for TODA presidents. Portal accounts, configuration and app releases stay with general admins and super admins.</p>
         </fieldset>
         <fieldset>
             <legend class="label">Towns this admin looks after (admins only)</legend>
@@ -56,7 +56,7 @@
                     <label class="body-6 flex items-center gap-1.5"><input type="checkbox" name="admin_towns[]" value="{{ $t->id }}" class="accent-brand-amber" @checked($picked->contains($t->id))> {{ $t->name }}</label>
                 @endforeach
             </div>
-            <p class="caption-5 mt-1 text-slate-500">Leave all unticked for every town. With towns ticked, the admin only sees TODAs, terminals, drivers, rides, SOS alerts, ordinances and roads in those towns, and cannot add towns.</p>
+            <p class="caption-5 mt-1 text-muted">Leave all unticked for every town. With towns ticked, the admin only sees TODAs, terminals, drivers, rides, SOS alerts, ordinances and roads in those towns, and cannot add towns.</p>
         </fieldset>
     @endif
     <div class="grid gap-4 sm:grid-cols-2">
@@ -64,7 +64,7 @@
         <x-field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" :required="! $editing" />
     </div>
     @if ($editing)
-        <label class="body-6 flex items-center gap-2 text-slate-700">
+        <label class="body-6 flex items-center gap-2 text-ink-2">
             <input type="checkbox" name="is_active" value="1" class="size-4 accent-brand-amber" @checked(old('is_active', $user->is_active))> Account can sign in
         </label>
     @endif

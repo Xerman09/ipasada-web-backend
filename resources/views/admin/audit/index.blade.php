@@ -20,11 +20,11 @@
 
 @section('content')
     <div class="card overflow-hidden">
-        <p class="caption-5 p-6 pb-0 text-slate-500">Insert only. Entries cannot be edited or removed from the portal.</p>
+        <p class="caption-5 p-6 pb-0 text-muted">Insert only. Entries cannot be edited or removed from the portal.</p>
         @if ($logs->isEmpty())
             <x-empty-state icon="ph-scroll" title="No matching entries" body="Try clearing the filters." />
         @else
-            <ul class="mt-4 divide-y divide-slate-100">
+            <ul class="mt-4 divide-y divide-line-soft">
                 @foreach ($logs as $log)
                     @php
                         $old = $log->old_values ?? [];
@@ -33,19 +33,19 @@
                     @endphp
                     <li x-data="{ open: false }" class="px-6 py-4">
                         <button type="button" @click="open = !open" class="flex w-full flex-wrap items-center gap-3 text-left" :aria-expanded="open">
-                            <span class="caption-3 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-slate-700">{{ $log->action }}</span>
-                            <span class="body-5 flex-1 text-brand-navy">
+                            <span class="caption-3 rounded-full bg-surface-3 px-2 py-0.5 font-mono text-ink-2">{{ $log->action }}</span>
+                            <span class="body-5 flex-1 text-ink">
                                 {{ $log->model_type ? class_basename($log->model_type) : 'System' }}
-                                <span class="caption-5 font-mono text-slate-500">{{ $log->model_id ? Str::limit($log->model_id, 8, '') : '' }}</span>
+                                <span class="caption-5 font-mono text-muted">{{ $log->model_id ? Str::limit($log->model_id, 8, '') : '' }}</span>
                             </span>
-                            <span class="caption-5 text-slate-500">{{ $log->user?->full_name ?? 'System' }} · {{ $log->created_at->format('M j, Y g:i:s A') }}</span>
-                            @if ($keys)<i class="ph ph-caret-down text-slate-500 transition-transform duration-300 ease-brand" :class="open && 'rotate-180'" aria-hidden="true"></i>@endif
+                            <span class="caption-5 text-muted">{{ $log->user?->full_name ?? 'System' }} · {{ $log->created_at->format('M j, Y g:i:s A') }}</span>
+                            @if ($keys)<i class="ph ph-caret-down text-muted transition-transform duration-300 ease-brand" :class="open && 'rotate-180'" aria-hidden="true"></i>@endif
                         </button>
                         @if ($keys)
                             <div x-show="open" x-collapse class="mt-3 overflow-x-auto">
                                 <table class="w-full min-w-[520px] rounded-lg">
-                                    <thead class="bg-slate-50"><tr><th class="table-head w-48">Field</th><th class="table-head">Before</th><th class="table-head">After</th></tr></thead>
-                                    <tbody class="divide-y divide-slate-100">
+                                    <thead class="bg-surface-2"><tr><th class="table-head w-48">Field</th><th class="table-head">Before</th><th class="table-head">After</th></tr></thead>
+                                    <tbody class="divide-y divide-line-soft">
                                         @foreach ($keys as $k)
                                             @php
                                                 $before = array_key_exists($k, $old) ? json_encode($old[$k], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
@@ -53,13 +53,13 @@
                                             @endphp
                                             <tr>
                                                 <td class="table-cell font-mono caption-5">{{ $k }}</td>
-                                                <td class="table-cell font-mono caption-5 break-all {{ $before !== null && $before !== $after ? 'bg-red-50 text-red-800' : 'text-slate-500' }}">{{ $before ?? '—' }}</td>
-                                                <td class="table-cell font-mono caption-5 break-all {{ $after !== null && $before !== $after ? 'bg-emerald-50 text-emerald-800' : 'text-slate-500' }}">{{ $after ?? '—' }}</td>
+                                                <td class="table-cell font-mono caption-5 break-all {{ $before !== null && $before !== $after ? 'tone-red' : 'text-muted' }}">{{ $before ?? '—' }}</td>
+                                                <td class="table-cell font-mono caption-5 break-all {{ $after !== null && $before !== $after ? 'tone-emerald' : 'text-muted' }}">{{ $after ?? '—' }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
                                 </table>
-                                <p class="caption-5 mt-2 text-slate-500">IP {{ $log->ip_address ?? 'n/a' }} · {{ Str::limit($log->user_agent, 80) }}</p>
+                                <p class="caption-5 mt-2 text-muted">IP {{ $log->ip_address ?? 'n/a' }} · {{ Str::limit($log->user_agent, 80) }}</p>
                             </div>
                         @endif
                     </li>

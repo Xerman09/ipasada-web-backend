@@ -9,10 +9,10 @@
     <nav class="mb-4 flex gap-2" aria-label="App">
         @foreach (['PASSENGER' => 'Passenger app', 'DRIVER' => 'Rider app'] as $key => $label)
             <a href="{{ route('admin.content.faqs', ['app' => $key]) }}" @if ($app === $key) aria-current="page" @endif
-               class="button-sm rounded-lg px-3 py-2 {{ $app === $key ? 'bg-brand-navy text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}">{{ $label }}</a>
+               class="button-sm rounded-lg px-3 py-2 {{ $app === $key ? 'chip-on' : 'border border-line bg-surface text-ink-2 hover:bg-surface-3' }}">{{ $label }}</a>
         @endforeach
     </nav>
-    <p class="caption-5 mb-4 text-slate-500">These are the questions under Account → Help center. Lower numbers show first. Questions for “Both apps” appear in each list. If the app cannot reach the server it shows the questions it shipped with.</p>
+    <p class="caption-5 mb-4 text-muted">These are the questions under Account → Help center. Lower numbers show first. Questions for “Both apps” appear in each list. If the app cannot reach the server it shows the questions it shipped with.</p>
 
     <div class="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div class="space-y-4">
@@ -21,8 +21,8 @@
                     @csrf @method('PUT')
                     <div class="flex flex-wrap items-start gap-3">
                         <button type="button" @click="open = !open" class="min-w-0 flex-1 text-left">
-                            <p class="body-4 text-brand-navy">{{ $a->question }}</p>
-                            <p class="caption-5 text-slate-500">#{{ $a->sort_order }} · {{ $apps[$a->app] }} · {{ $a->is_published ? 'Shown' : 'Hidden' }}</p>
+                            <p class="body-4 text-ink">{{ $a->question }}</p>
+                            <p class="caption-5 text-muted">#{{ $a->sort_order }} · {{ $apps[$a->app] }} · {{ $a->is_published ? 'Shown' : 'Hidden' }}</p>
                         </button>
                         <button type="button" @click="open = !open" class="btn-ghost" x-text="open ? 'Close' : 'Edit'">Edit</button>
                     </div>
@@ -48,7 +48,7 @@
 
         <form method="POST" action="{{ route('admin.content.faqs.store') }}" class="card h-fit space-y-4 p-6">
             @csrf
-            <h2 class="heading-6 text-brand-navy">Add a question</h2>
+            <h2 class="heading-6 text-ink">Add a question</h2>
             <x-field name="question" label="Question" required maxlength="200" placeholder="How do I change my payment method?" />
             <div><label class="label" for="answer">Answer</label><textarea id="answer" name="answer" rows="4" required maxlength="2000" class="input">{{ old('answer') }}</textarea></div>
             <div class="grid grid-cols-2 gap-3">

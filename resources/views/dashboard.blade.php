@@ -23,47 +23,47 @@
              x-data="queueBoard({ url: @js(route('dashboard.queue')), terminalIds: @js($terminals->pluck('id')), initial: @js($rows) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
-                <h2 class="heading-6 text-brand-navy">Live terminal queue</h2>
-                <p class="caption-5 text-slate-500">FIFO order across {{ $terminals->count() }} {{ Str::plural('terminal', $terminals->count()) }}. Stale heartbeats are flagged in red.</p>
+                <h2 class="heading-6 text-ink">Live terminal queue</h2>
+                <p class="caption-5 text-muted">FIFO order across {{ $terminals->count() }} {{ Str::plural('terminal', $terminals->count()) }}. Stale heartbeats are flagged in red.</p>
             </div>
-            <span class="caption-4 inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-slate-600">
+            <span class="caption-4 inline-flex items-center gap-2 rounded-full bg-surface-3 px-3 py-1 text-ink-3">
                 <span class="size-2 rounded-full" :class="live ? 'bg-brand-emerald' : 'bg-brand-amber'"></span>
                 <span x-text="(live ? 'Live' : 'Polling') + ' · updated ' + updatedLabel"></span>
             </span>
         </div>
-        <p x-cloak x-show="error" class="caption-2 mx-6 mb-4 rounded-lg bg-red-50 p-3 text-brand-crimson" x-text="error"></p>
+        <p x-cloak x-show="error" class="caption-2 mx-6 mb-4 rounded-lg bg-red-50 dark:bg-red-400/10 p-3 text-brand-crimson" x-text="error"></p>
         @include('partials.queue-table', ['showToda' => ! $isPresident])
     </section>
 
     <section class="card mt-6 overflow-hidden" x-data="overviewMap({ terminals: @js($terminals), sos: @js($sos) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
-                <h2 class="heading-6 text-brand-navy">Geofence map</h2>
-                <p class="caption-5 text-slate-500">Terminal centres with their check-in radius. Red pins are open SOS alerts.</p>
+                <h2 class="heading-6 text-ink">Geofence map</h2>
+                <p class="caption-5 text-muted">Terminal centres with their check-in radius. Red pins are open SOS alerts.</p>
             </div>
-            <div class="caption-4 flex flex-wrap gap-4 text-slate-600">
+            <div class="caption-4 flex flex-wrap gap-4 text-ink-3">
                 <span class="inline-flex items-center gap-2"><span class="size-3 rounded-full bg-brand-amber"></span>Terminal</span>
                 <span class="inline-flex items-center gap-2"><span class="size-3 rounded-full bg-brand-crimson"></span>SOS</span>
             </div>
         </div>
-        <div x-ref="map" class="h-96 w-full bg-slate-100" role="img" aria-label="Map of terminals and SOS alerts"></div>
+        <div x-ref="map" class="h-96 w-full bg-surface-3" role="img" aria-label="Map of terminals and SOS alerts"></div>
     </section>
 @endsection
 
 @section('inspector')
     <div class="card p-6">
         <div class="flex items-center justify-between gap-3">
-            <h2 class="heading-6 text-brand-navy">Compliance queue</h2>
+            <h2 class="heading-6 text-ink">Compliance queue</h2>
             <a href="{{ $isPresident ? route('toda.vetting.index') : route('admin.drivers.index') }}" class="caption-3 text-brand-sky hover:underline">See all</a>
         </div>
-        <p class="caption-5 mt-1 text-slate-500">{{ $isPresident ? 'Applicants waiting for your endorsement.' : 'Gate 6 final approvals and new submissions.' }}</p>
+        <p class="caption-5 mt-1 text-muted">{{ $isPresident ? 'Applicants waiting for your endorsement.' : 'Gate 6 final approvals and new submissions.' }}</p>
 
         @forelse ($pending as $item)
-            <a href="{{ $item['url'] }}" class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition duration-300 ease-brand hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-amber">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><i class="ph ph-user" aria-hidden="true"></i></span>
+            <a href="{{ $item['url'] }}" class="mt-4 flex items-center gap-3 rounded-xl border border-line p-3 transition duration-300 ease-brand hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-amber">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-lg tone-slate"><i class="ph ph-user" aria-hidden="true"></i></span>
                 <span class="min-w-0 flex-1">
-                    <span class="title-4 block truncate text-brand-navy">{{ $item['name'] }}</span>
-                    <span class="caption-5 text-slate-500">{{ $item['submitted'] }}</span>
+                    <span class="title-4 block truncate text-ink">{{ $item['name'] }}</span>
+                    <span class="caption-5 text-muted">{{ $item['submitted'] }}</span>
                 </span>
                 <x-status-badge :status="$item['status']" />
             </a>
@@ -73,15 +73,15 @@
     </div>
 
     <div class="card mt-4 p-6">
-        <h2 class="heading-6 text-brand-navy">Open SOS alerts</h2>
+        <h2 class="heading-6 text-ink">Open SOS alerts</h2>
         @forelse ($sos as $alert)
-            <div class="mt-4 flex items-center gap-3 rounded-xl bg-red-50 p-3">
+            <div class="mt-4 flex items-center gap-3 rounded-xl bg-red-50 dark:bg-red-400/10 p-3">
                 <i class="ph-fill ph-siren text-xl text-brand-crimson" aria-hidden="true"></i>
-                <span class="body-5 flex-1 text-red-900">{{ $alert['reporter'] ?? 'Unknown reporter' }}</span>
+                <span class="body-5 flex-1 text-red-900 dark:text-red-300">{{ $alert['reporter'] ?? 'Unknown reporter' }}</span>
                 <x-status-badge :status="$alert['status']" />
             </div>
         @empty
-            <p class="body-6 mt-2 text-slate-500">No open alerts. You will hear a chime when one comes in on the SOS command center.</p>
+            <p class="body-6 mt-2 text-muted">No open alerts. You will hear a chime when one comes in on the SOS command center.</p>
         @endforelse
         @unless ($isPresident)
             <a href="{{ route('admin.sos.index') }}" class="btn-ghost mt-4 w-full">Open command center</a>

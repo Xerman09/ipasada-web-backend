@@ -25,17 +25,17 @@
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[720px]">
-                    <thead class="bg-slate-50">
+                    <thead class="bg-surface-2">
                         <tr>
                             <th class="table-head">Terminal</th><th class="table-head">TODA</th><th class="table-head">Centre (lat, lng)</th>
                             <th class="table-head text-right">Radius</th><th class="table-head text-right">In queue</th>
                             <th class="table-head">Status</th><th class="table-head text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-line-soft">
                         @foreach ($terminals as $terminal)
-                            <tr class="hover:bg-slate-50">
-                                <td class="table-cell"><span class="body-5 text-brand-navy">{{ $terminal->name }}</span></td>
+                            <tr class="hover:bg-surface-2">
+                                <td class="table-cell"><span class="body-5 text-ink">{{ $terminal->name }}</span></td>
                                 <td class="table-cell font-mono">{{ $terminal->toda?->code }}</td>
                                 <td class="table-cell font-mono">{{ number_format($terminal->location->latitude, 5) }}, {{ number_format($terminal->location->longitude, 5) }}</td>
                                 <td class="table-cell text-right font-mono">{{ $terminal->geofence_radius_meters }} m</td>

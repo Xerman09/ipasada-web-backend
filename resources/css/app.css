@@ -84,6 +84,7 @@
 }
 
 /* Tinted chips and notices (status badges, KPI icons, alerts) that read well in both modes. */
+@utility chip-on { @apply bg-brand-navy text-white dark:bg-slate-100 dark:text-brand-navy; }
 @utility tone-slate { @apply bg-surface-3 text-ink-2; }
 @utility tone-amber { @apply bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300; }
 @utility tone-emerald { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300; }

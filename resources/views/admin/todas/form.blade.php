@@ -12,7 +12,7 @@
     @if ($editing) @method('PUT') @endif
 
     <div class="card space-y-4 p-6">
-        <h2 class="heading-6 text-brand-navy">Details</h2>
+        <h2 class="heading-6 text-ink">Details</h2>
         <x-field name="name" label="TODA name" :value="$toda->name" required maxlength="150" placeholder="Poblacion Public Market TODA" />
         <div class="grid gap-4 sm:grid-cols-2">
             <x-field name="code" label="Code" :value="$toda->code" required maxlength="20" placeholder="SPL-POB-01" help="Letters, numbers and dashes." />
@@ -33,7 +33,7 @@
                     </option>
                 @endforeach
             </select>
-            <p class="caption-5 mt-1 text-slate-500">Need a new account? <a href="{{ route('admin.users.create') }}" class="text-brand-sky hover:underline">Create a TODA president</a>.</p>
+            <p class="caption-5 mt-1 text-muted">Need a new account? <a href="{{ route('admin.users.create') }}" class="text-brand-sky hover:underline">Create a TODA president</a>.</p>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
             <button type="submit" class="btn-primary">{{ $editing ? 'Save changes' : 'Create TODA' }}</button>
@@ -44,16 +44,16 @@
     <div class="card overflow-hidden">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
-                <h2 class="heading-6 text-brand-navy">Service boundary</h2>
-                <p class="caption-5 text-slate-500">Click the map to add corners in order. Stored as an SRID 4326 polygon.</p>
+                <h2 class="heading-6 text-ink">Service boundary</h2>
+                <p class="caption-5 text-muted">Click the map to add corners in order. Stored as an SRID 4326 polygon.</p>
             </div>
-            <span class="caption-4 rounded-full bg-slate-100 px-3 py-1 text-slate-600" x-text="points.length + ' points'"></span>
+            <span class="caption-4 rounded-full bg-surface-3 px-3 py-1 text-ink-3" x-text="points.length + ' points'"></span>
             <button type="button" class="btn-ghost" @click="undo()" :disabled="!points.length"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Undo</button>
             <button type="button" class="btn-ghost" @click="clear()" :disabled="!points.length">Clear</button>
         </div>
         <input type="hidden" name="boundary" :value="json">
         @error('boundary')<p class="field-error mx-6 mb-4">{{ $message }}</p>@enderror
-        <div x-ref="map" class="h-[480px] w-full bg-slate-100" role="application" aria-label="Boundary editor map"></div>
+        <div x-ref="map" class="h-[480px] w-full bg-surface-3" role="application" aria-label="Boundary editor map"></div>
     </div>
 </form>
 
@@ -62,8 +62,8 @@
           x-data @submit="if (!confirm('Remove {{ addslashes($toda->name) }}? The record is kept in the audit trail.')) $event.preventDefault()">
         @csrf @method('DELETE')
         <div class="flex-1">
-            <p class="title-3 text-brand-navy">Remove this TODA</p>
-            <p class="caption-5 text-slate-500">Soft deleted and kept for audit. Remove its terminals first.</p>
+            <p class="title-3 text-ink">Remove this TODA</p>
+            <p class="caption-5 text-muted">Soft deleted and kept for audit. Remove its terminals first.</p>
         </div>
         <button type="submit" class="btn-danger">Remove TODA</button>
     </form>

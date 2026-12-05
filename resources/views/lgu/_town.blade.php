@@ -4,7 +4,7 @@
         @foreach (request()->except(['town', 'page']) as $k => $v)
             @if (is_string($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
         @endforeach
-        <label for="town" class="caption-4 text-slate-500">Town</label>
+        <label for="town" class="caption-4 text-muted">Town</label>
         <select id="town" name="town" class="input py-2" onchange="this.form.submit()">
             @foreach ($towns as $t)<option value="{{ $t }}" @selected($t === $currentTown)>{{ $t }}</option>@endforeach
         </select>
