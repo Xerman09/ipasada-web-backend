@@ -2,30 +2,30 @@
 @php
     $map = [
         // verification
-        'DRAFT' => 'bg-slate-100 text-slate-700', 'SUBMITTED' => 'bg-sky-100 text-sky-800',
-        'ENDORSED_BY_TODA' => 'bg-amber-100 text-amber-800', 'APPROVED' => 'bg-emerald-100 text-emerald-800',
-        'REJECTED' => 'bg-red-100 text-red-800', 'SUSPENDED' => 'bg-red-100 text-red-800', 'EXPIRED' => 'bg-red-100 text-red-800',
+        'DRAFT' => 'tone-slate', 'SUBMITTED' => 'tone-sky',
+        'ENDORSED_BY_TODA' => 'tone-amber', 'APPROVED' => 'tone-emerald',
+        'REJECTED' => 'tone-red', 'SUSPENDED' => 'tone-red', 'EXPIRED' => 'tone-red',
         // queue
-        'WAITING' => 'bg-emerald-100 text-emerald-800', 'OFFERED' => 'bg-amber-100 text-amber-800',
-        'ON_TRIP' => 'bg-sky-100 text-sky-800', 'OFFLINE' => 'bg-slate-100 text-slate-700',
+        'WAITING' => 'tone-emerald', 'OFFERED' => 'tone-amber',
+        'ON_TRIP' => 'tone-sky', 'OFFLINE' => 'tone-slate',
         // sos
-        'TRIGGERED' => 'bg-brand-crimson text-white', 'RESPONDED' => 'bg-amber-100 text-amber-800',
-        'RESOLVED' => 'bg-emerald-100 text-emerald-800', 'FALSE_ALARM' => 'bg-slate-100 text-slate-700',
+        'TRIGGERED' => 'bg-brand-crimson text-white', 'RESPONDED' => 'tone-amber',
+        'RESOLVED' => 'tone-emerald', 'FALSE_ALARM' => 'tone-slate',
         // trip types / roles
-        'IRIDE' => 'bg-brand-amber text-brand-navy', 'WERIDE' => 'bg-brand-sky text-white', 'WERIDE_SHARED' => 'bg-brand-sky text-white', 'PABILI' => 'bg-emerald-100 text-emerald-800', 'PADALA' => 'bg-emerald-100 text-emerald-800',
-        'SUPER_ADMIN' => 'bg-brand-navy text-white', 'ADMIN' => 'bg-brand-slate text-white',
-        'TODA_PRESIDENT' => 'bg-amber-100 text-amber-800', 'DRIVER' => 'bg-emerald-100 text-emerald-800',
-        'PASSENGER' => 'bg-sky-100 text-sky-800', 'LGU' => 'bg-violet-100 text-violet-800',
+        'IRIDE' => 'bg-brand-amber text-brand-navy', 'WERIDE' => 'bg-brand-sky text-white', 'WERIDE_SHARED' => 'bg-brand-sky text-white', 'PABILI' => 'tone-emerald', 'PADALA' => 'tone-emerald',
+        'SUPER_ADMIN' => 'bg-brand-navy text-white dark:bg-slate-100 dark:text-brand-navy', 'ADMIN' => 'bg-brand-slate text-white dark:bg-slate-300 dark:text-brand-navy',
+        'TODA_PRESIDENT' => 'tone-amber', 'DRIVER' => 'tone-emerald',
+        'PASSENGER' => 'tone-sky', 'LGU' => 'tone-violet',
         // applications
-        'PENDING' => 'bg-amber-100 text-amber-800',
+        'PENDING' => 'tone-amber',
         // bookings
-        'COMPLETED' => 'bg-emerald-100 text-emerald-800', 'CANCELLED' => 'bg-slate-100 text-slate-700',
-        'NO_SHOW' => 'bg-red-100 text-red-800', 'BOARDED' => 'bg-sky-100 text-sky-800', 'ACCEPTED' => 'bg-sky-100 text-sky-800',
+        'COMPLETED' => 'tone-emerald', 'CANCELLED' => 'tone-slate',
+        'NO_SHOW' => 'tone-red', 'BOARDED' => 'tone-sky', 'ACCEPTED' => 'tone-sky',
         // support tickets
-        'OPEN' => 'bg-amber-100 text-amber-800', 'IN_PROGRESS' => 'bg-sky-100 text-sky-800',
-        'ACTIVE' => 'bg-emerald-100 text-emerald-800', 'INACTIVE' => 'bg-slate-100 text-slate-700',
+        'OPEN' => 'tone-amber', 'IN_PROGRESS' => 'tone-sky',
+        'ACTIVE' => 'tone-emerald', 'INACTIVE' => 'tone-slate',
     ];
     $labels = ['IRIDE' => 'iRide', 'WERIDE' => 'weRide', 'WERIDE_SHARED' => 'weRide shared', 'NO_SHOW' => 'Missed pickup', 'ENDORSED_BY_TODA' => 'Endorsed by TODA', 'FALSE_ALARM' => 'False alarm', 'TODA_PRESIDENT' => 'TODA president', 'SUPER_ADMIN' => 'Super admin', 'ON_TRIP' => 'On trip', 'LGU' => 'LGU'];
     $label = $labels[$status] ?? ucfirst(strtolower(str_replace('_', ' ', $status)));
 @endphp
-<span {{ $attributes->merge(['class' => 'caption-3 inline-flex items-center rounded-full px-2 py-0.5 whitespace-nowrap '.($map[$status] ?? 'bg-slate-100 text-slate-700')]) }}>{{ $label }}</span>
+<span {{ $attributes->merge(['class' => 'caption-3 inline-flex items-center rounded-full px-2 py-0.5 whitespace-nowrap '.($map[$status] ?? 'tone-slate')]) }}>{{ $label }}</span>

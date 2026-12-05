@@ -23,13 +23,73 @@
     --color-brand-emerald: #10B981;
     --color-brand-sky: #0284C7;
     --color-brand-crimson: #DC2626;
-    --color-brand-canvas: #F8FAFC;
-    --color-brand-card: #FFFFFF;
 
     --ease-brand: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Role colors for light and dark mode (same names as iTrikeMobile's shared preset).
+ * Use these instead of white/slate: bg-canvas, bg-surface, bg-surface-2/3, text-ink, text-ink-2/3,
+ * text-muted, text-faint, border-line, border-line-soft, border-line-strong.
+ * The <html> element gets class="dark" from public/theme-init.js.
+ */
+:root {
+    color-scheme: light;
+    --canvas: #F8FAFC;       /* page background */
+    --surface: #FFFFFF;      /* cards, inputs, menus */
+    --surface-2: #F8FAFC;    /* table heads, quiet panels */
+    --surface-3: #F1F5F9;    /* chips, hover, icon tiles */
+    --line: #E2E8F0;         /* card and input borders */
+    --line-soft: #F1F5F9;    /* row dividers */
+    --line-strong: #CBD5E1;  /* form field borders */
+    --ink: #0F1E36;          /* headings and key text */
+    --ink-2: #334155;        /* body text */
+    --ink-3: #475569;        /* secondary text */
+    --muted: #64748B;        /* captions, hints */
+    --faint: #94A3B8;        /* placeholders, disabled */
+}
+.dark {
+    color-scheme: dark;
+    --canvas: #0A1322;
+    --surface: #101B2D;
+    --surface-2: #142136;
+    --surface-3: #1B2A42;
+    --line: #23344E;
+    --line-soft: #1B2A42;
+    --line-strong: #314664;
+    --ink: #EEF2F8;
+    --ink-2: #CBD5E1;
+    --ink-3: #B6C2D3;
+    --muted: #94A3B8;
+    --faint: #6E809A;
+}
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-line: var(--line);
+    --color-line-soft: var(--line-soft);
+    --color-line-strong: var(--line-strong);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-ink-3: var(--ink-3);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    /* Older names, kept so existing pages follow the theme. */
+    --color-brand-canvas: var(--canvas);
+    --color-brand-card: var(--surface);
+}
+
+/* Tinted chips and notices (status badges, KPI icons, alerts) that read well in both modes. */
+@utility tone-slate { @apply bg-surface-3 text-ink-2; }
+@utility tone-amber { @apply bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300; }
+@utility tone-emerald { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300; }
+@utility tone-sky { @apply bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-300; }
+@utility tone-red { @apply bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-300; }
+@utility tone-violet { @apply bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300; }
 
 /* Named text styles (one definition each; apply these instead of loose size + weight). */
 /* Defined with @utility so they can @apply each other (Tailwind 4). */
@@ -59,21 +119,21 @@
         disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary { @apply btn bg-brand-amber text-brand-navy hover:bg-amber-400; }
-@utility btn-navy { @apply btn bg-brand-navy text-white hover:bg-brand-slate; }
+@utility btn-navy { @apply btn bg-brand-navy text-white hover:bg-brand-slate dark:bg-slate-100 dark:text-brand-navy dark:hover:bg-white; }
 @utility btn-success { @apply btn bg-brand-emerald text-white hover:bg-emerald-600; }
 @utility btn-danger { @apply btn bg-brand-crimson text-white hover:bg-red-700; }
-@utility btn-ghost { @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-100; }
+@utility btn-ghost { @apply btn border border-line bg-surface text-ink-2 hover:bg-surface-3; }
 
-@utility card { @apply rounded-2xl border border-slate-200 bg-brand-card; }
+@utility card { @apply rounded-2xl border border-line bg-surface; }
 @utility input {
-    @apply body-6 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-400
+    @apply body-6 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink placeholder:text-faint
         transition duration-300 ease-brand focus:border-brand-amber focus:outline-2 focus:outline-brand-amber/40;
 }
-@utility label { @apply title-4 mb-2 block text-slate-700; }
+@utility label { @apply title-4 mb-2 block text-ink-2; }
 @utility field-error { @apply caption-5 mt-1 text-brand-crimson; }
 
-@utility table-head { @apply caption-3 px-3 py-2 text-left uppercase tracking-wide text-slate-500; }
-@utility table-cell { @apply body-6 px-3 py-3 text-slate-700; }
+@utility table-head { @apply caption-3 px-3 py-2 text-left uppercase tracking-wide text-muted; }
+@utility table-cell { @apply body-6 px-3 py-3 text-ink-2; }
 
 [x-cloak] { display: none !important; }
 

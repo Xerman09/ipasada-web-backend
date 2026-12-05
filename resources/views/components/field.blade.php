@@ -6,7 +6,7 @@
            {{ $attributes->except('class')->merge(['class' => 'input'.($errors->has($errorKey) ? ' border-brand-crimson' : '')]) }}
            @error($errorKey) aria-invalid="true" aria-describedby="{{ $id }}_error" @enderror>
     @if ($help && ! $errors->has($errorKey))
-        <p class="caption-5 mt-1 text-slate-500">{{ $help }}</p>
+        <p class="caption-5 mt-1 text-muted">{{ $help }}</p>
     @endif
     @error($errorKey)
         <p id="{{ $id }}_error" class="field-error">{{ $message }}</p>

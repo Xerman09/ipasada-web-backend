@@ -110,16 +110,17 @@
     <title>@yield('title', 'Portal') · iTrike</title>
     <meta name="description" content="iTrike TODA dispatch and compliance portal.">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <script src="{{ asset('theme-init.js') }}"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full bg-brand-canvas font-sans text-slate-900 antialiased" x-data="{ nav: false }">
+<body class="h-full bg-canvas font-sans text-ink antialiased" x-data="{ nav: false }">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 btn-primary">Skip to content</a>
 
     {{-- Mobile overlay --}}
     <div x-cloak x-show="nav" x-transition.opacity.duration.300ms class="fixed inset-0 z-30 bg-brand-navy/60 lg:hidden" @click="nav = false"></div>
 
     {{-- Left navigation sidebar (260px, Institutional Navy) --}}
-    <aside class="fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col bg-brand-navy text-slate-300 transition-transform duration-500 ease-brand lg:translate-x-0"
+    <aside class="fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col bg-brand-navy text-slate-300 transition-transform dark:border-r dark:border-line duration-500 ease-brand lg:translate-x-0"
            :class="nav && 'translate-x-0'" aria-label="Main navigation">
         <div class="flex items-center gap-3 px-6 py-6">
             <span class="flex size-10 items-center justify-center rounded-xl bg-brand-amber text-brand-navy">
@@ -154,6 +155,16 @@
             @endforeach
         </nav>
 
+        <div x-data="themeSwitch" class="mx-3 flex rounded-xl bg-brand-slate/60 p-1" role="group" aria-label="Color theme">
+            <template x-for="o in options" :key="o.value">
+                <button type="button" @click="set(o.value)" :aria-pressed="(choice === o.value).toString()" :title="o.label + ' theme'"
+                        class="caption-4 flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 transition duration-300 ease-brand focus-visible:outline-2 focus-visible:outline-brand-amber"
+                        :class="choice === o.value ? 'bg-brand-navy text-white shadow-sm' : 'text-slate-400 hover:text-white'">
+                    <i class="ph text-base" :class="o.icon" aria-hidden="true"></i><span x-text="o.label"></span>
+                </button>
+            </template>
+        </div>
+
         <div class="m-3 flex items-center gap-3 rounded-xl bg-brand-slate p-3">
             <span class="caption-3 flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-brand-amber">{{ strtoupper($initials) }}</span>
             <div class="min-w-0 flex-1">
@@ -171,16 +182,16 @@
 
     <div class="lg:pl-[260px]">
         {{-- Top bar --}}
-        <header class="sticky top-0 z-20 bg-brand-canvas/90 px-4 py-4 backdrop-blur sm:px-8">
+        <header class="sticky top-0 z-20 bg-canvas/90 px-4 py-4 backdrop-blur sm:px-8">
             <div class="flex flex-wrap items-center gap-3">
                 <button type="button" class="btn-ghost lg:hidden" @click="nav = true" aria-label="Open navigation">
                     <i class="ph ph-list text-xl" aria-hidden="true"></i>
                 </button>
                 <div class="min-w-0 flex-1">
                     @hasSection('breadcrumb')
-                        <p class="caption-4 text-slate-500">@yield('breadcrumb')</p>
+                        <p class="caption-4 text-muted">@yield('breadcrumb')</p>
                     @endif
-                    <h1 class="heading-5 text-brand-navy">@yield('heading', 'Overview')</h1>
+                    <h1 class="heading-5 text-ink">@yield('heading', 'Overview')</h1>
                 </div>
                 <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">@yield('actions')</div>
             </div>

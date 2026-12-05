@@ -4,7 +4,7 @@
 --}}
 <div class="overflow-x-auto">
     <table class="w-full min-w-[640px]">
-        <thead class="bg-slate-50">
+        <thead class="bg-surface-2">
             <tr>
                 <th scope="col" class="table-head w-16">Pos.</th>
                 <th scope="col" class="table-head">Driver</th>
@@ -16,23 +16,23 @@
                 @if ($actions ?? false)<th scope="col" class="table-head text-right">Manage</th>@endif
             </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody class="divide-y divide-line-soft">
             <template x-for="row in {{ $rowsExpr ?? 'rows' }}" :key="row.id">
-                <tr class="transition duration-300 ease-brand hover:bg-slate-50">
+                <tr class="transition duration-300 ease-brand hover:bg-surface-2">
                     <td class="table-cell">
                         <span class="caption-3 inline-flex size-8 items-center justify-center rounded-lg font-mono"
-                              :class="row.position === 1 ? 'bg-brand-amber text-brand-navy' : 'bg-slate-100 text-slate-700'" x-text="'#' + row.position"></span>
+                              :class="row.position === 1 ? 'bg-brand-amber text-brand-navy' : 'tone-slate'" x-text="'#' + row.position"></span>
                     </td>
-                    <td class="table-cell"><span class="body-5 text-brand-navy" x-text="row.driver_name"></span></td>
+                    <td class="table-cell"><span class="body-5 text-ink" x-text="row.driver_name"></span></td>
                     <td class="table-cell font-mono whitespace-nowrap" x-text="row.body_number"></td>
                     @if ($showToda ?? true)<td class="table-cell" x-text="row.toda_code"></td>@endif
                     <td class="table-cell" x-text="row.terminal_name"></td>
                     <td class="table-cell">
-                        <span class="caption-3 rounded-full px-2 py-0.5" :class="row.status === 'OFFERED' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'"
+                        <span class="caption-3 rounded-full px-2 py-0.5" :class="row.status === 'OFFERED' ? 'tone-amber' : 'tone-emerald'"
                               x-text="row.status === 'OFFERED' ? 'Offered' : 'Waiting'"></span>
                     </td>
                     <td class="table-cell">
-                        <span class="inline-flex items-center gap-2" :class="row.is_stale ? 'text-brand-crimson' : 'text-slate-600'">
+                        <span class="inline-flex items-center gap-2" :class="row.is_stale ? 'text-brand-crimson dark:text-red-400' : 'text-ink-3'">
                             <span class="size-2 rounded-full" :class="row.is_stale ? 'bg-brand-crimson' : 'bg-brand-emerald'"></span>
                             <span x-text="row.heartbeat_label"></span>
                         </span>

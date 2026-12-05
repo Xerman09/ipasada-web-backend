@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-05
 
+- **Dark mode, phase 1: colors and switch**: the portal now has a System / Light / Dark switch at the
+  bottom of the sidebar, remembered on each computer.
+  - New role colors (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, ...) and tinted
+    `tone-*` chips with light and dark values. They share names with the mobile apps.
+  - The page shell, cards, buttons, form fields, tables, status badges, KPI tiles, empty states, notices
+    and the live queue table follow the theme. Page-specific parts are converted in phase 2.
+  - `public/theme-init.js` applies the saved choice before the page draws, so there is no white flash
+    (a file, not inline code, so the security policy stays strict).
+  - Light stays the default until every page is converted; then the default becomes System.
+
 - **Nicer, more reliable SOS alert sound**: the SOS command center now plays a soft two-note bell
   chime instead of three harsh beeps.
   - The sound unlocks on the first click or key press. Browsers kept the old beep silent until
