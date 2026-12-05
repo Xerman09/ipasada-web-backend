@@ -3,6 +3,15 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-05
+
+- **Nicer, more reliable SOS alert sound**: the SOS command center now plays a soft two-note bell
+  chime instead of three harsh beeps.
+  - The sound unlocks on the first click or key press. Browsers kept the old beep silent until
+    then, so an alert could arrive without a sound.
+  - New **Sound on/off** switch (remembered on this computer) and a **Test sound** button.
+  - A notice appears while the browser is still holding sound back, asking for one click.
+
 ## 2026-12-04
 
 - **Admins per town, across the portal**: an admin with towns assigned now sees only those towns

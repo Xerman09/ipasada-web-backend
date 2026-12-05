@@ -39,10 +39,18 @@
                 <h2 class="heading-6 text-brand-navy">Live alert map</h2>
                 <p class="caption-5 text-slate-500">New alerts sound a chime. Keep this tab open during operating hours.</p>
             </div>
+            <button type="button" class="btn-ghost" @click="toggleSound()" :aria-pressed="soundOn.toString()">
+                <i class="ph" :class="soundOn ? 'ph-speaker-high' : 'ph-speaker-slash'" aria-hidden="true"></i>
+                <span x-text="soundOn ? 'Sound on' : 'Sound off'"></span>
+            </button>
+            <button type="button" class="btn-ghost" x-show="soundOn" @click="testSound()"><i class="ph ph-play" aria-hidden="true"></i> Test sound</button>
             <span class="caption-3 inline-flex items-center gap-2 rounded-full px-3 py-1"
                   :class="incidents.length ? 'bg-brand-crimson text-white' : 'bg-emerald-100 text-emerald-800'"
                   x-text="incidents.length ? incidents.length + ' open' : 'All clear'"></span>
         </div>
+        <p x-cloak x-show="soundBlocked" class="caption-2 mx-6 mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">
+            <i class="ph ph-speaker-simple-x" aria-hidden="true"></i> Your browser is holding the alert sound back. Click anywhere on this page once so new alerts can chime.
+        </p>
         <div x-ref="map" class="h-[420px] w-full bg-slate-100" role="img" aria-label="Map of open SOS alerts"></div>
     </section>
 
