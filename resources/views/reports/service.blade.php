@@ -42,8 +42,8 @@
                             <th class="caption-4 text-left text-ink-3">{{ $label }}</th>
                             @for ($h = 0; $h < 24; $h++)
                                 @php $n = $heat[$d][$h]; @endphp
-                                <td class="h-7 rounded text-center" style="background: {{ $n ? 'rgba(245,158,11,'.round(0.15 + 0.85 * $n / $max, 2).')' : '#F1F5F9' }}" title="{{ $label }} {{ date('ga', mktime($h, 0)) }}: {{ $n }} booking{{ $n === 1 ? '' : 's' }}">
-                                    @if ($n)<span class="caption-5 {{ $n / $max > 0.6 ? 'text-ink font-semibold' : 'text-ink-2' }}">{{ $n }}</span>@endif
+                                <td class="h-7 rounded text-center {{ $n ? '' : 'bg-surface-3' }}" @if ($n) style="background: rgba(245,158,11,{{ round(0.15 + 0.85 * $n / $max, 2) }})" @endif title="{{ $label }} {{ date('ga', mktime($h, 0)) }}: {{ $n }} booking{{ $n === 1 ? '' : 's' }}">
+                                    @if ($n)<span class="caption-5 {{ $n / $max > 0.6 ? 'text-brand-navy font-semibold' : 'text-ink-2' }}">{{ $n }}</span>@endif
                                 </td>
                             @endfor
                         </tr>

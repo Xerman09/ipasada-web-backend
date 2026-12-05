@@ -140,6 +140,35 @@
 
 .leaflet-container { font-family: var(--font-sans); }
 
+/* Dark maps: the OSM tiles are inverted (no extra tile host, so the CSP stays as is), and the
+   controls, popups and tooltips use the role colors. Markers keep their own brand colors. */
+.dark .leaflet-container { background: var(--surface-3); }
+.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55); }
+.dark .leaflet-bar { border-color: var(--line); }
+.dark .leaflet-bar a { background: var(--surface); color: var(--ink); border-bottom-color: var(--line); }
+.dark .leaflet-bar a:hover, .dark .leaflet-bar a:focus { background: var(--surface-3); }
+.dark .leaflet-bar a.leaflet-disabled { background: var(--surface-2); color: var(--faint); }
+.dark .leaflet-control-attribution { background: rgb(16 27 45 / 0.8); color: var(--muted); }
+.dark .leaflet-control-attribution a, .dark .leaflet-popup-content a { color: #7DD3FC; }
+.dark .leaflet-popup-content-wrapper, .dark .leaflet-popup-tip { background: var(--surface); color: var(--ink); box-shadow: 0 3px 14px rgb(0 0 0 / 0.5); }
+.dark .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.dark .leaflet-tooltip { background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+.dark .leaflet-tooltip-top::before { border-top-color: var(--surface); }
+.dark .leaflet-tooltip-bottom::before { border-bottom-color: var(--surface); }
+.dark .leaflet-tooltip-left::before { border-left-color: var(--surface); }
+.dark .leaflet-tooltip-right::before { border-right-color: var(--surface); }
+
+/* Printing always uses the light colors, whatever the screen theme. */
+@media print {
+    .dark {
+        color-scheme: light;
+        --canvas: #F8FAFC; --surface: #FFFFFF; --surface-2: #F8FAFC; --surface-3: #F1F5F9;
+        --line: #E2E8F0; --line-soft: #F1F5F9; --line-strong: #CBD5E1;
+        --ink: #0F1E36; --ink-2: #334155; --ink-3: #475569; --muted: #64748B; --faint: #94A3B8;
+    }
+    .dark .leaflet-tile-pane { filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }

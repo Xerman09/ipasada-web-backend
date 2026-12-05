@@ -5,8 +5,8 @@
  * with resources/js/components/theme.js.
  */
 (function () {
-    var choice = 'light';
-    try { choice = localStorage.getItem('itrike.portal.theme') || 'light'; } catch (e) {}
+    var choice = 'system';
+    try { choice = localStorage.getItem('itrike.portal.theme') || 'system'; } catch (e) {}
     var dark = choice === 'dark' || (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
 })();

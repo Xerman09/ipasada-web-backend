@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-05
 
+- **Dark mode, phase 3: maps, charts, and System by default**: the portal now follows the computer's
+  light or dark setting unless the user picks Light or Dark in the switch.
+  - Maps go dark with the page. The map tiles are inverted in the browser, so no new tile server is
+    needed and the security policy is unchanged. Zoom buttons, the credits line, popups and tooltips
+    use the dark colors too.
+  - The "When people book" heatmap uses the theme for its empty cells. Busy cells keep dark numbers so
+    they stay readable on the strong amber.
+  - Printing always uses light colors, even when the screen is dark.
+
 - **Dark mode, phase 2: every portal page**: all 74 portal pages now follow the theme switch. These
   are the admin, TODA and town pages, plus the partials they include.
   - Headings, body text, table heads, dividers and panels use the role colors in place of fixed navy
