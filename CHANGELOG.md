@@ -3,6 +3,11 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-08
+
+- **Dark mode, phase 7: wrap-up**: corrected an old note in the portal's theme code. The default has
+  been System since phase 3; the note still said Light. Nothing changes on screen.
+
 ## 2026-12-05
 
 - **Dark mode, phase 3: maps, charts, and System by default**: the portal now follows the computer's

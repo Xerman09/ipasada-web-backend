@@ -3,7 +3,7 @@
  * page paints; this keeps it in sync when the user changes it or the device switches modes.
  */
 export const THEME_KEY = 'itrike.portal.theme';
-// Light until every portal page is converted (dark-mode phases 2-3), then 'system'.
+// Follows the device until the user picks Light or Dark in the sidebar switch.
 export const DEFAULT_THEME = 'system';
 
 const media = window.matchMedia('(prefers-color-scheme: dark)');
