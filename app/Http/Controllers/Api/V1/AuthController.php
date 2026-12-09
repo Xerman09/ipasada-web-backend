@@ -403,6 +403,10 @@ class AuthController extends Controller
             'phone_number' => $user->phone_number,
             'role' => $user->role->value,
             'toda_id' => $user->toda_id,
+            // Tags the apps' error reports by town (Phase 32.1): a driver's TODA town, else null.
+            'town' => $user->hasRole(UserRole::DRIVER)
+                ? $user->todaMemberships()->where('is_active', true)->latest()->first()?->toda?->lgu_municipality
+                : null,
         ];
     }
 }

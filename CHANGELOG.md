@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **The apps learn the driver's town (Phase 32.1).** `/auth/me` and the sign-in reply now include
+  `town`: the town of a driver's TODA, or null for passengers. The apps only use it to tag their
+  crash reports by town.
+
 - **Outside security test brief (Phase 31.8).** New `docs/OUTSIDE_SECURITY_TEST.md` for the person
   who will try to break staging before launch. It covers the rules (staging only, no denial of
   service), the focus areas (TODA scoping, staff roles, admins per town, the payment, release and

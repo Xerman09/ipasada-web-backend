@@ -151,7 +151,7 @@ class AuthTest extends TestCase
 
         $this->withToken($res->json('token'))->getJson('/api/v1/auth/me')
             ->assertOk()->assertJsonPath('phone_number', self::PHONES[0])->assertJsonPath('passenger_profile.kyc_tier', 'TIER_1_BASIC')
-            ->assertJsonPath('first_name', 'Ana')->assertJsonPath('last_name', 'Reyes');
+            ->assertJsonPath('first_name', 'Ana')->assertJsonPath('last_name', 'Reyes')->assertJsonPath('town', null);
     }
 
     public function test_sign_up_needs_a_strong_password_typed_twice(): void
@@ -339,6 +339,7 @@ class AuthTest extends TestCase
             ->assertJsonPath('driver_profile.license_number', 'X1')
             ->assertJsonPath('toda_membership.toda_code', $toda->code)
             ->assertJsonPath('toda_membership.body_number', '042')
+            ->assertJsonPath('town', $toda->lgu_municipality)
             ->assertJsonPath('active_vehicle', null);
 
         $this->withToken($token)->postJson('/api/v1/auth/fcm-token', ['fcm_token' => 'fcm-abc'])->assertOk();
