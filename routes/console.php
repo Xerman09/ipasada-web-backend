@@ -263,6 +263,7 @@ Artisan::command('itrike:loadtest:tokens {count=200 : How many test passengers} 
     $tokens = [];
     foreach ($phones as $n => $phone) {
         $i = $n + 1;
+        /** @var User $user */
         $user = User::withTrashedRecords()->firstOrCreate(['phone_number' => $phone], [
             'full_name' => "Load Test {$i}", 'first_name' => 'Load', 'last_name' => "Test {$i}",
             'password' => Str::random(32), 'role' => UserRole::PASSENGER, 'phone_verified_at' => now(),

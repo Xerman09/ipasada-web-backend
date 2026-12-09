@@ -3,6 +3,12 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-10
+
+- **Static checks pass again.** Larastan (run in CI) found 5 problems in code from Phases 31.4
+  and 32.1: the load test account command in `routes/console.php`, and the driver's town lookup
+  in `AuthController`. Both are fixed without changing what they do.
+
 ## 2026-12-09
 
 - **Error reports from the portal and API (Phase 32.2).** With `SENTRY_LARAVEL_DSN` set, every

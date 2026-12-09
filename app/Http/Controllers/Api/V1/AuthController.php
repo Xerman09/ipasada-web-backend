@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DriverProfile;
 use App\Models\IdentityBlacklist;
 use App\Models\PassengerProfile;
+use App\Models\Toda;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
@@ -405,7 +406,7 @@ class AuthController extends Controller
             'toda_id' => $user->toda_id,
             // Tags the apps' error reports by town (Phase 32.1): a driver's TODA town, else null.
             'town' => $user->hasRole(UserRole::DRIVER)
-                ? $user->todaMemberships()->where('is_active', true)->latest()->first()?->toda?->lgu_municipality
+                ? Toda::whereIn('id', $user->todaMemberships()->where('is_active', true)->select('toda_id'))->value('lgu_municipality')
                 : null,
         ];
     }
