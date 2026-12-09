@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Tests run on GitHub for every push and pull request** (`.github/workflows/tests.yml`). The
+  workflow starts MySQL 8.4 and Redis 7, builds the web assets, and runs `php artisan test`, so a
+  change that breaks a test shows up red on GitHub instead of being found later by hand.
+
 - **TODA areas are now enforced**: a TODA's franchise lets it pick up passengers only inside its
   own area, and dispatch now follows that. Before, a ride went to the nearest terminal of any TODA
   within 5 km, so near a border, or when a TODA had nobody waiting, another TODA's driver could
