@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Code style is checked on GitHub too**: a new "Code style (Pint)" job runs
+  `vendor/bin/pint --test` and fails when a PHP file isn't formatted the project's way. Run
+  `vendor/bin/pint` locally to fix it. Every file already passes, so the check starts green.
+
 - **Tests run on GitHub for every push and pull request** (`.github/workflows/tests.yml`). The
   workflow starts MySQL 8.4 and Redis 7, builds the web assets, and runs `php artisan test`, so a
   change that breaks a test shows up red on GitHub instead of being found later by hand.
