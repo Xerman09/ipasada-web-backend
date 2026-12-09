@@ -49,7 +49,7 @@
                         </div>
                     </form>
                     @unless ($c->first_approved_at)
-                        <form method="POST" action="{{ route('admin.ads.destroy', $c) }}" class="mt-3" onsubmit="return confirm('Delete this draft?')">@csrf @method('DELETE')
+                        <form method="POST" action="{{ route('admin.ads.destroy', $c) }}" class="mt-3" data-confirm="Delete this draft?">@csrf @method('DELETE')
                             <button class="btn-ghost text-red-700 dark:text-red-300"><i class="ph ph-trash" aria-hidden="true"></i> Delete draft</button>
                         </form>
                     @endunless
@@ -82,7 +82,7 @@
                         @else
                             <form method="POST" action="{{ route('admin.ads.resume', $c) }}">@csrf<button class="btn-primary"><i class="ph ph-play" aria-hidden="true"></i> Resume</button></form>
                         @endif
-                        <form method="POST" action="{{ route('admin.ads.end', $c) }}" onsubmit="return confirm('End this campaign now? It cannot be restarted.')">@csrf<button class="btn-danger"><i class="ph ph-stop" aria-hidden="true"></i> End now</button></form>
+                        <form method="POST" action="{{ route('admin.ads.end', $c) }}" data-confirm="End this campaign now? It cannot be restarted.">@csrf<button class="btn-danger"><i class="ph ph-stop" aria-hidden="true"></i> End now</button></form>
                     </div>
                 @else
                     <p class="body-6 mt-3 text-ink-2">{{ $c->ended_at ? 'Ended '.$c->ended_at->format('M j, Y') : 'Ended on '.$c->ends_on->format('M j, Y') }}. It is kept for reports.</p>

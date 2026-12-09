@@ -62,7 +62,7 @@
             <x-empty-state icon="ph-map-pin" title="No bookings in this period" />
         @else
             <div class="grid gap-4 px-6 pb-6 lg:grid-cols-[1fr_320px]">
-                <div x-data="spotsMap({ spots: @js($spots) })"><div x-ref="map" class="h-[320px] w-full rounded-lg" role="img" aria-label="Map of the busiest pickup spots"></div></div>
+                <div x-data="spotsMap({ spots: @alpine($spots) })"><div x-ref="map" class="h-[320px] w-full rounded-lg" role="img" aria-label="Map of the busiest pickup spots"></div></div>
                 <ol class="space-y-2">
                     @foreach ($spots as $i => $s)
                         <li class="flex items-start gap-3"><span class="caption-3 mt-0.5 w-6 text-muted">#{{ $i + 1 }}</span><span class="body-6 min-w-0 flex-1 truncate text-ink" title="{{ $s['label'] }}">{{ $s['label'] }}</span><span class="caption-4 font-mono text-muted">{{ $s['total'] }}</span></li>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Monthly summary{{ $report ? ' · '.$report['toda']->code.' · '.$month->format('F Y') : '' }} · iPasada</title>
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/page-actions.js'])
     <style>@media print { .no-print { display: none !important } body { background: #fff } .card { box-shadow: none; break-inside: avoid } }</style>
 </head>
 @php
@@ -20,7 +20,7 @@
             @if ($isAdmin)
                 <div>
                     <label for="toda" class="label">TODA</label>
-                    <select id="toda" name="toda" class="input" onchange="this.form.submit()">
+                    <select id="toda" name="toda" class="input" data-autosubmit>
                         <option value="">Choose a TODA</option>
                         @foreach ($todas as $t)<option value="{{ $t->id }}" @selected($report && $report['toda']->id === $t->id)>{{ $t->code }} · {{ $t->name }}</option>@endforeach
                     </select>
@@ -28,12 +28,12 @@
             @endif
             <div>
                 <label for="month" class="label">Month</label>
-                <select id="month" name="month" class="input" onchange="this.form.submit()">
+                <select id="month" name="month" class="input" data-autosubmit>
                     @foreach ($months as $m)<option value="{{ $m->format('Y-m') }}" @selected($m->format('Y-m') === $month->format('Y-m'))>{{ $m->format('F Y') }}{{ $m->isSameMonth(now()) ? ' (so far)' : '' }}</option>@endforeach
                 </select>
             </div>
             @if ($report)
-                <button type="button" onclick="window.print()" class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
+                <button type="button" data-print class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
             @endif
         </form>
 

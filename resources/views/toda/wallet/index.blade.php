@@ -24,9 +24,9 @@
                                 @if ($w->is_locked)<p class="caption-4 text-brand-crimson">Locked · cannot join queues until topped up</p>@endif
                             </div>
                             <span class="body-4 rounded-full px-3 py-1 font-mono {{ $negative ? 'bg-red-100 dark:bg-red-400/15 text-brand-crimson' : 'tone-emerald' }}">₱{{ number_format($w->balance, 2) }}</span>
-                            <button type="button" class="btn-ghost" @click="open = open === @js($w->id) ? null : @js($w->id)"><i class="ph ph-hand-coins" aria-hidden="true"></i> Cash in</button>
+                            <button type="button" class="btn-ghost" @click="open = open === @alpine($w->id) ? null : @alpine($w->id)"><i class="ph ph-hand-coins" aria-hidden="true"></i> Cash in</button>
                         </div>
-                        <form x-cloak x-show="open === @js($w->id)" x-collapse method="POST" action="{{ route('toda.wallet.credit', $w) }}" class="mt-4 grid gap-3 rounded-xl bg-surface-2 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                        <form x-cloak x-show="open === @alpine($w->id)" x-collapse method="POST" action="{{ route('toda.wallet.credit', $w) }}" class="mt-4 grid gap-3 rounded-xl bg-surface-2 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                             @csrf
                             <x-field :id="'amount_'.$w->id" name="amount" label="Amount received (₱)" type="number" step="0.01" min="20" max="5000" required />
                             <x-field :id="'ref_'.$w->id" name="reference" label="Receipt no. (optional)" maxlength="100" />

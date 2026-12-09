@@ -115,7 +115,7 @@
 @endsection
 
 @section('inspector')
-    <form method="POST" action="{{ route($routes.'.store') }}" class="card space-y-4 p-6" x-data="{ kind: @js(old('kind', 'GOAL')) }">
+    <form method="POST" action="{{ route($routes.'.store') }}" class="card space-y-4 p-6" x-data="{ kind: @alpine(old('kind', 'GOAL')) }">
         @csrf
         <h2 class="heading-6 text-ink">New bonus</h2>
         <fieldset>
@@ -123,7 +123,7 @@
             <div class="grid grid-cols-3 gap-1">
                 @foreach (\App\Models\DriverIncentive::KINDS as $k => $l)
                     <label class="button-sm flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2"
-                           :class="kind === @js($k) ? 'border-transparent chip-on' : 'border-line text-ink-2 hover:bg-surface-3'">
+                           :class="kind === @alpine($k) ? 'border-transparent chip-on' : 'border-line text-ink-2 hover:bg-surface-3'">
                         <input type="radio" name="kind" value="{{ $k }}" x-model="kind" class="sr-only">{{ $l }}
                     </label>
                 @endforeach

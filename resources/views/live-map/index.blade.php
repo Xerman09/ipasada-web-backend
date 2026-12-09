@@ -12,7 +12,7 @@
 @section('breadcrumb', $isAdmin ? 'Overview' : 'My TODA')
 
 @section('content')
-    <div x-data="liveOpsMap({ feedUrl: @js($feedUrl), initial: @js($initial), links: @js($links) })" class="space-y-4">
+    <div x-data="liveOpsMap({ feedUrl: @alpine($feedUrl), initial: @alpine($initial), links: @alpine($links) })" class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
             @foreach ([
                 ['Drivers online', 'online', 'ph-broadcast', 'text-emerald-600'],
@@ -66,7 +66,7 @@
                             <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2" @click="focus(s.lat, s.lng)">
                                 <i class="ph ph-siren text-xl text-brand-crimson" aria-hidden="true"></i>
                                 <span class="min-w-0 flex-1">
-                                    <span class="body-5 block truncate text-ink" x-text="s.reporter ?? 'Someone'"></span>
+                                    <span class="body-5 block truncate text-ink" x-text="s.reporter || 'Someone'"></span>
                                     <span class="caption-5 text-muted" x-text="s.status.toLowerCase() + ' · ' + s.minutes_ago + ' min ago'"></span>
                                 </span>
                             </button>

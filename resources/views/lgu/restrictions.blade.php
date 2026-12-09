@@ -8,7 +8,7 @@
 @endsection
 
 @section('content')
-    <section class="card overflow-hidden" x-data="areasMap({ restrictions: @js($restrictions->map->toMap()->values()), boundaries: @js($boundaries) })">
+    <section class="card overflow-hidden" x-data="areasMap({ restrictions: @alpine($restrictions->map->toMap()->values()), boundaries: @alpine($boundaries) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <p class="caption-5 flex-1 text-muted">The app refuses a pickup or drop-off pin inside a red area while it is in force. Blue lines are the TODA service areas.</p>
             <div class="caption-4 flex flex-wrap gap-4 text-ink-3">

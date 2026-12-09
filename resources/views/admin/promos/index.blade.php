@@ -75,7 +75,7 @@
 @endsection
 
 @section('inspector')
-    <form method="POST" action="{{ route('admin.promos.store') }}" class="card space-y-4 p-6" x-data="{ type: @js(old('type', 'AMOUNT')) }">
+    <form method="POST" action="{{ route('admin.promos.store') }}" class="card space-y-4 p-6" x-data="{ type: @alpine(old('type', 'AMOUNT')) }">
         @csrf
         <h2 class="heading-6 text-ink">New promo code</h2>
         <x-field name="code" label="Code" maxlength="20" required placeholder="FIESTA20" class="font-mono" help="Letters and numbers. Passengers type this." />
@@ -84,7 +84,7 @@
             <legend class="label">Discount</legend>
             <div class="grid grid-cols-2 gap-1">
                 @foreach (['AMOUNT' => 'Pesos off', 'PERCENT' => 'Percent off'] as $k => $l)
-                    <label class="button-sm flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2" :class="type === @js($k) ? 'border-transparent chip-on' : 'border-line text-ink-2'">
+                    <label class="button-sm flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2" :class="type === @alpine($k) ? 'border-transparent chip-on' : 'border-line text-ink-2'">
                         <input type="radio" name="type" value="{{ $k }}" x-model="type" class="sr-only">{{ $l }}
                     </label>
                 @endforeach

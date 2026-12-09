@@ -36,7 +36,7 @@
                         </div>
                         <div class="flex gap-2">
                             <button class="btn-primary">Save</button>
-                            <button form="del_{{ $a->id }}" class="btn-ghost text-brand-crimson" onclick="return confirm('Remove this question?')">Remove</button>
+                            <button form="del_{{ $a->id }}" class="btn-ghost text-brand-crimson" data-confirm="Remove this question?">Remove</button>
                         </div>
                     </div>
                 </form>

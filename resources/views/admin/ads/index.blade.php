@@ -31,7 +31,7 @@
         <form method="GET" class="mb-6 flex max-w-md items-center gap-2">
             <input type="hidden" name="tab" value="{{ $tab }}">
             <label for="advertiser" class="sr-only">Advertiser</label>
-            <select id="advertiser" name="advertiser" class="input" onchange="this.form.submit()">
+            <select id="advertiser" name="advertiser" class="input" data-autosubmit>
                 <option value="">All advertisers</option>
                 @foreach ($advertisers as $a)<option value="{{ $a->id }}" @selected($advertiser === $a->id)>{{ $a->business_name }}</option>@endforeach
             </select>

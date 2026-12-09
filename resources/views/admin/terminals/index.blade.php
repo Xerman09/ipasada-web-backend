@@ -6,7 +6,7 @@
 @section('actions')
     <form method="GET" class="flex items-center gap-2">
         <label for="toda" class="sr-only">Filter by TODA</label>
-        <select id="toda" name="toda" class="input w-56" onchange="this.form.submit()">
+        <select id="toda" name="toda" class="input w-56" data-autosubmit>
             <option value="">All TODAs</option>
             @foreach ($todas as $t)
                 <option value="{{ $t->id }}" @selected($selectedToda === $t->id)>{{ $t->name }}</option>

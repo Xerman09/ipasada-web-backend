@@ -13,6 +13,7 @@ use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
 use App\Services\Kyc\HttpKycProvider;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -63,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Values for Alpine expressions as plain JSON (the CSP build cannot run @js()'s JSON.parse).
+        Blade::directive('alpine', fn (string $expression) => "<?php echo \App\Support\AlpineData::encode({$expression}); ?>");
+
         // Production or staging behind HTTPS: every generated link and redirect uses https.
         if ($this->app->environment('production', 'staging') && str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

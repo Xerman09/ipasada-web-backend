@@ -49,7 +49,7 @@
     @endif
 
     <form method="POST" action="{{ route('toda-application.store') }}" enctype="multipart/form-data"
-          x-data="polygonPicker({ points: @js(old('boundary') ? (json_decode(old('boundary'), true) ?: []) : []) })"
+          x-data="polygonPicker({ points: @alpine(old('boundary') ? (json_decode(old('boundary'), true) ?: []) : []) })"
           class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         @csrf
 

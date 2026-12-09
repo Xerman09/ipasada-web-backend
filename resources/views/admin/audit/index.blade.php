@@ -6,12 +6,12 @@
 @section('actions')
     <form method="GET" class="flex flex-wrap items-center gap-2">
         <label for="action" class="sr-only">Action</label>
-        <select id="action" name="action" class="input w-52" onchange="this.form.submit()">
+        <select id="action" name="action" class="input w-52" data-autosubmit>
             <option value="">All actions</option>
             @foreach ($actions as $a)<option value="{{ $a }}" @selected(request('action') === $a)>{{ str_replace('_', ' ', $a) }}</option>@endforeach
         </select>
         <label for="model" class="sr-only">Record type</label>
-        <select id="model" name="model" class="input w-44" onchange="this.form.submit()">
+        <select id="model" name="model" class="input w-44" data-autosubmit>
             <option value="">All records</option>
             @foreach ($models as $m)<option value="{{ $m }}" @selected(request('model') === $m)>{{ $m }}</option>@endforeach
         </select>

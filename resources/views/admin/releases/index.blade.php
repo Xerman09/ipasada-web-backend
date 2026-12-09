@@ -44,7 +44,7 @@
                                                     <button class="btn-danger" aria-label="Stop forcing version {{ $r->version_name }}"><i class="ph ph-lock" aria-hidden="true"></i> Forced</button>
                                                 @else
                                                     <button class="btn-ghost" aria-label="Force version {{ $r->version_name }}"
-                                                            onclick="return confirm('Force everyone on an older version to install {{ $r->version_name }}? Their app is locked until they update.')"><i class="ph ph-lock-open" aria-hidden="true"></i> Optional</button>
+                                                            data-confirm="Force everyone on an older version to install {{ $r->version_name }}? Their app is locked until they update."><i class="ph ph-lock-open" aria-hidden="true"></i> Optional</button>
                                                 @endif
                                             </form>
                                         </td>

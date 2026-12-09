@@ -7,7 +7,7 @@
 
 @section('content')
 <form method="POST" action="{{ $editing ? route('admin.restrictions.update', $restriction) : route('admin.restrictions.store') }}"
-      x-data="polygonPicker({ points: @js(old('area') ? json_decode(old('area'), true) : $points), others: @js($others) })" class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      x-data="polygonPicker({ points: @alpine(old('area') ? json_decode(old('area'), true) : $points), others: @alpine($others) })" class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
     @csrf
     @if ($editing) @method('PUT') @endif
 
@@ -55,7 +55,7 @@
 
 @if ($editing)
     <form method="POST" action="{{ route('admin.restrictions.destroy', $restriction) }}" class="card mt-6 flex flex-wrap items-center gap-4 p-6"
-          x-data @submit="if (!confirm('Remove {{ addslashes($restriction->name) }}?')) $event.preventDefault()">
+          data-confirm="Remove {{ $restriction->name }}?">
         @csrf @method('DELETE')
         <div class="flex-1">
             <p class="title-3 text-ink">Remove this restriction</p>

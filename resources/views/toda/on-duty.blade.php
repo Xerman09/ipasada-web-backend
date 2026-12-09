@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-    <div x-data x-init="setInterval(() => { if (! document.hidden) location.reload() }, 30000)"></div>
+    <div x-data="autoReload(30)"></div>
     <p class="caption-5 mb-4 text-muted">{{ $toda->code }} drivers in a terminal line or on a trip. Updates every 30 seconds.</p>
 
     <div class="mb-6 grid grid-cols-3 gap-3 sm:max-w-xl">

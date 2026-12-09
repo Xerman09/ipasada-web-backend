@@ -28,9 +28,7 @@
             <p class="body-6 mt-1 text-slate-500">For administrators, TODA presidents and LGU officials. Drivers and passengers use the mobile app.</p>
 
             <form method="POST" action="{{ route('login.store') }}" class="mt-8 space-y-4" novalidate
-                  x-data="{ phone: @js(old('phone_number', '+639')), password: '', submitting: false,
-                            get phoneOk() { return /^\+639\d{9}$/.test(this.phone) } }"
-                  @submit="if (!phoneOk || !password) { $event.preventDefault(); $refs.hint.classList.remove('hidden') } else { submitting = true }">
+                  x-data="loginForm({ phone: @alpine(old('phone_number', '+639')) })" @submit="submit">
                 @csrf
                 <div>
                     <label for="phone_number" class="label">Mobile number</label>

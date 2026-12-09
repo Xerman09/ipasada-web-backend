@@ -75,7 +75,7 @@
     @if ($a->isPending())
         <div class="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" x-data="{ rejecting: {{ $errors->has('reason') ? 'true' : 'false' }} }">
             <form method="POST" action="{{ route('admin.toda-applications.approve', $a) }}" id="approve-form"
-                  x-data="polygonPicker({ points: @js(old('boundary') ? (json_decode(old('boundary'), true) ?: []) : $a->boundary_points) })"
+                  x-data="polygonPicker({ points: @alpine(old('boundary') ? (json_decode(old('boundary'), true) ?: []) : $a->boundary_points) })"
                   class="contents">
                 @csrf
                 <section class="card space-y-4 p-6">

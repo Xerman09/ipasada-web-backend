@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Monthly tricycle report · {{ $report['town'] }} · {{ $month->format('F Y') }} · iPasada</title>
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/page-actions.js'])
     <style>@media print { .no-print { display: none !important } body { background: #fff } .card { box-shadow: none; break-inside: avoid } }</style>
 </head>
 @php
@@ -23,19 +23,19 @@
             @if (auth()->user()->isAdmin() && $towns->count() > 1)
                 <div>
                     <label for="town" class="label">Town</label>
-                    <select id="town" name="town" class="input" onchange="this.form.submit()">
+                    <select id="town" name="town" class="input" data-autosubmit>
                         @foreach ($towns as $tw)<option value="{{ $tw }}" @selected($tw === $currentTown)>{{ $tw }}</option>@endforeach
                     </select>
                 </div>
             @endif
             <div>
                 <label for="month" class="label">Month</label>
-                <select id="month" name="month" class="input" onchange="this.form.submit()">
+                <select id="month" name="month" class="input" data-autosubmit>
                     @foreach ($months as $m)<option value="{{ $m->format('Y-m') }}" @selected($m->format('Y-m') === $month->format('Y-m'))>{{ $m->format('F Y') }}{{ $m->isSameMonth(now()) ? ' (so far)' : '' }}</option>@endforeach
                 </select>
             </div>
             <a href="{{ route('lgu.reports.monthly.csv', ['month' => $month->format('Y-m')]) }}" class="btn-ghost"><i class="ph ph-download-simple" aria-hidden="true"></i> CSV</a>
-            <button type="button" onclick="window.print()" class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
+            <button type="button" data-print class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
         </form>
 
         <header>

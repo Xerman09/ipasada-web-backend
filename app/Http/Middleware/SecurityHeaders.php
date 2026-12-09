@@ -10,9 +10,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Basic browser protections on every response: no framing by other sites, no MIME sniffing, a
  * limited referrer, (over HTTPS in production) HSTS so browsers stay on HTTPS, and a Content
  * Security Policy that only lets the portal load scripts, styles, fonts and icons from this
- * server. Two allowances remain: 'unsafe-eval' for Alpine.js expressions and inline event
- * attributes (onclick="window.print()" and the like). Map tiles come from OpenStreetMap, and
- * live updates connect to Reverb.
+ * server. Scripts never run from strings or from attributes: the portal uses Alpine's CSP build
+ * (no 'unsafe-eval') and data-confirm / data-print / data-autosubmit instead of onclick="...".
+ * Map tiles come from OpenStreetMap, and live updates connect to Reverb.
  */
 class SecurityHeaders
 {
@@ -56,8 +56,8 @@ class SecurityHeaders
 
         return implode('; ', [
             "default-src 'self'",
-            'script-src '.$src(["'self'", "'unsafe-eval'"]),
-            "script-src-attr 'unsafe-inline'",
+            'script-src '.$src(["'self'"]),
+            "script-src-attr 'none'",
             'style-src '.$src(["'self'", "'unsafe-inline'"]),
             "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
             "font-src 'self' data:",

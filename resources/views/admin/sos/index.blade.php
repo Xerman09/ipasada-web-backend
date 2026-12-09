@@ -32,8 +32,8 @@
         </ul>
     </section>
 @endif
-<div x-data="sosCenter({ url: @js(route('admin.sos.feed')), initial: @js($incidents) })">
-    <section class="card overflow-hidden" x-data="overviewMap({ sos: @js($incidents) })">
+<div x-data="sosCenter({ url: @alpine(route('admin.sos.feed')), initial: @alpine($incidents) })">
+    <section class="card overflow-hidden" x-data="overviewMap({ sos: @alpine($incidents) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
                 <h2 class="heading-6 text-ink">Live alert map</h2>
@@ -65,7 +65,7 @@
                     </span>
                     <div class="min-w-0 flex-1">
                         <p class="title-3 text-ink" x-text="i.reporter"></p>
-                        <p class="caption-5 text-muted" x-text="[i.reporter_role === 'DRIVER' ? 'Driver' : 'Passenger', i.toda, i.age].filter(Boolean).join(' · ')"></p>
+                        <p class="caption-5 text-muted" x-text="$join([i.reporter_role === 'DRIVER' ? 'Driver' : 'Passenger', i.toda, i.age])"></p>
                     </div>
                     <span class="caption-3 rounded-full px-2 py-0.5" :class="i.status === 'TRIGGERED' ? 'bg-brand-crimson text-white' : 'tone-amber'" x-text="i.status === 'TRIGGERED' ? 'Triggered' : 'Responding'"></span>
                 </div>

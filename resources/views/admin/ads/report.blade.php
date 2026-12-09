@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Ad report · {{ $campaign->name }} · iPasada</title>
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/page-actions.js'])
     <style>@media print { .no-print { display: none } body { background: #fff } .card { box-shadow: none } }</style>
 </head>
 <body class="bg-brand-canvas font-sans text-slate-900 antialiased">
     <main class="mx-auto max-w-4xl space-y-6 p-6 sm:p-10">
         <div class="no-print flex justify-end gap-2">
-            <button type="button" onclick="window.print()" class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
+            <button type="button" data-print class="btn-primary"><i class="ph ph-printer" aria-hidden="true"></i> Print or save as PDF</button>
         </div>
 
         <header class="flex flex-wrap items-start gap-4">

@@ -32,7 +32,7 @@
             <input type="hidden" name="doc" value="{{ $doc }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="heading-6 text-ink">{{ $draft ? 'Draft: version '.$draft->version : 'Write a new version' }}</h2>
-                @if ($draft)<button form="discard" class="btn-ghost text-brand-crimson" onclick="return confirm('Discard this draft?')">Discard draft</button>@endif
+                @if ($draft)<button form="discard" class="btn-ghost text-brand-crimson" data-confirm="Discard this draft?">Discard draft</button>@endif
             </div>
             <p class="caption-5 text-muted">{{ $draft ? 'Keep editing, then publish it on the right.' : 'This starts from the live text. Saving makes a draft that users do not see.' }}</p>
             <div class="grid gap-3 sm:grid-cols-2">

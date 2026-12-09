@@ -6,12 +6,12 @@
     <meta name="robots" content="noindex">
     <title>{{ $qr->landmark_name }} · QR poster</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/page-actions.js'])
     <style>@page { size: A4; margin: 16mm; } @media print { .no-print { display: none; } body { background: #fff; } }</style>
 </head>
 <body class="bg-brand-canvas font-sans">
     <div class="no-print flex justify-center gap-2 p-4">
-        <button onclick="window.print()" class="btn-primary">Print poster</button>
+        <button data-print class="btn-primary">Print poster</button>
         <a href="{{ route('toda.qr.index') }}" class="btn-ghost">Back to QR codes</a>
     </div>
     <main class="mx-auto flex max-w-[680px] flex-col items-center rounded-3xl bg-white p-12 text-center">

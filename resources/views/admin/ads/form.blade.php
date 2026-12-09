@@ -27,12 +27,7 @@
         </section>
     @else
     <form method="POST" action="{{ $editing ? route('admin.ads.update', $campaign) : route('admin.ads.store') }}" enctype="multipart/form-data"
-          x-data="{
-              title: @js($old('title', '')), body: @js($old('body', '')), cta: @js($old('cta_type', 'LINK')),
-              image: @js($campaign->imageUrl()), sponsor: '',
-              pick(e) { const f = e.target.files[0]; if (f) this.image = URL.createObjectURL(f); },
-          }"
-          x-init="sponsor = $refs.adv.selectedOptions[0]?.text ?? ''"
+          x-data="adForm({ title: @alpine($old('title', '')), body: @alpine($old('body', '')), cta: @alpine($old('cta_type', 'LINK')), image: @alpine($campaign->imageUrl()) })"
           class="grid gap-6 xl:grid-cols-[1fr_360px]">
         @csrf
         @if ($editing) @method('PUT') @endif
@@ -43,7 +38,7 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="advertiser_id" class="label">Advertiser</label>
-                        <select id="advertiser_id" name="advertiser_id" x-ref="adv" @change="sponsor = $event.target.selectedOptions[0]?.text ?? ''" class="input" required>
+                        <select id="advertiser_id" name="advertiser_id" x-ref="adv" @change="syncSponsor" class="input" required>
                             <option value="">Choose a business</option>
                             @foreach ($advertisers as $a)<option value="{{ $a->id }}" @selected($old('advertiser_id') === $a->id)>{{ $a->business_name }}</option>@endforeach
                         </select>

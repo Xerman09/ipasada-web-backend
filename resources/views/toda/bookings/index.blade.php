@@ -10,7 +10,7 @@
 @endphp
 
 @section('content')
-    <div x-data="assistedBooking({ terminals: @js($terminalData), landmarks: @js($landmarkData), quoteUrl: @js(route('toda.bookings.quote')), feedUrl: @js(route('toda.bookings.feed')), feed: @js($feed), old: @js(old()) })"
+    <div x-data="assistedBooking({ terminals: @alpine($terminalData), landmarks: @alpine($landmarkData), quoteUrl: @alpine(route('toda.bookings.quote')), feedUrl: @alpine(route('toda.bookings.feed')), feed: @alpine($feed), old: @alpine(old()) })"
          class="space-y-6">
         <form method="POST" action="{{ route('toda.bookings.store') }}" class="card space-y-5 p-6">
             @csrf
@@ -24,7 +24,7 @@
                 <div class="grid grid-cols-2 gap-2">
                     @foreach (['WALK_IN' => ['At the terminal', 'ph-person-simple-walk'], 'HOTLINE' => ['Phoned in', 'ph-phone-call']] as $v => [$l, $icon])
                         <label class="button-sm flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 transition duration-300 ease-brand"
-                               :class="channel === @js($v) ? 'border-transparent chip-on' : 'border-line bg-surface text-ink-2 hover:bg-surface-3'">
+                               :class="channel === @alpine($v) ? 'border-transparent chip-on' : 'border-line bg-surface text-ink-2 hover:bg-surface-3'">
                             <input type="radio" name="channel" value="{{ $v }}" x-model="channel" class="sr-only"><i class="ph {{ $icon }}" aria-hidden="true"></i>{{ $l }}
                         </label>
                     @endforeach
@@ -101,7 +101,7 @@
 
             <div class="flex flex-wrap items-center gap-4 border-t border-line-soft pt-4">
                 <p class="body-6 flex-1 text-ink-3">
-                    <span x-show="fare !== null">Fare <strong class="text-ink" x-text="'₱' + Number(fare).toFixed(2)"></strong>, cash.</span>
+                    <span x-show="fare !== null">Fare <strong class="text-ink" x-text="$peso(fare)"></strong>, cash.</span>
                     <span x-show="fare === null" class="text-faint">The fare shows once the drop-off is pinned.</span>
                 </p>
                 <button class="btn-primary"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Find a tricycle</button>
@@ -124,9 +124,9 @@
                         </div>
                         <span x-show="b.pin" class="rounded-lg bg-amber-50 dark:bg-amber-400/10 px-2 py-1 font-mono text-sm text-amber-900 dark:text-amber-300" x-text="'PIN ' + b.pin"></span>
                         <span class="caption-4 rounded-full px-2.5 py-1"
-                              :class="{ PENDING: 'tone-amber', ACCEPTED: 'tone-sky', BOARDED: 'tone-sky', COMPLETED: 'tone-emerald', NO_SHOW: 'tone-red' }[b.status] ?? 'tone-slate'"
-                              x-text="{ PENDING: 'Finding driver', ACCEPTED: 'Driver coming', BOARDED: 'On the way', COMPLETED: 'Done', CANCELLED: 'Cancelled', NO_SHOW: 'Missed pickup' }[b.status] ?? b.status"></span>
-                        <form x-show="b.can_cancel" method="POST" :action="b.cancel_url" @submit="if (!confirm('Cancel this booking?')) $event.preventDefault()">
+                              :class="{ PENDING: 'tone-amber', ACCEPTED: 'tone-sky', BOARDED: 'tone-sky', COMPLETED: 'tone-emerald', NO_SHOW: 'tone-red' }[b.status] || 'tone-slate'"
+                              x-text="{ PENDING: 'Finding driver', ACCEPTED: 'Driver coming', BOARDED: 'On the way', COMPLETED: 'Done', CANCELLED: 'Cancelled', NO_SHOW: 'Missed pickup' }[b.status] || b.status"></span>
+                        <form x-show="b.can_cancel" method="POST" :action="b.cancel_url" data-confirm="Cancel this booking?">
                             @csrf
                             <button class="btn-ghost px-2 text-brand-crimson">Cancel</button>
                         </form>

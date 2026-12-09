@@ -80,7 +80,7 @@
                 <p class="caption-5 text-muted">Every decided request, newest first.</p>
             </div>
             <form method="GET" class="flex gap-2">
-                <select name="toda" class="input" aria-label="TODA" onchange="this.form.submit()">
+                <select name="toda" class="input" aria-label="TODA" data-autosubmit>
                     <option value="">All TODAs</option>
                     @foreach ($todas as $t)<option value="{{ $t->id }}" @selected($toda === $t->id)>{{ $t->code }} · {{ $t->name }}</option>@endforeach
                 </select>

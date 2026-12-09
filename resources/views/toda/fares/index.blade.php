@@ -42,8 +42,7 @@
     @csrf @method('PUT')
     <div class="grid gap-6 xl:grid-cols-2">
         @foreach ($rules as $type => $rule)
-            <section class="card p-6" x-data="{ base: {{ (float) old("fares.$type.base_fare", $rule->base_fare) }}, dist: {{ (int) old("fares.$type.base_distance_meters", $rule->base_distance_meters) }}, rate: {{ (float) old("fares.$type.per_km_rate", $rule->per_km_rate) }}, km: 3,
-                       get sample() { const excess = Math.max(0, this.km * 1000 - this.dist) / 1000; return (Number(this.base) + excess * Number(this.rate)).toFixed(2) } }">
+            <section class="card p-6" x-data="fareCard({ base: @alpine((float) old('fares.'.$type.'.base_fare', $rule->base_fare)), dist: @alpine((int) old('fares.'.$type.'.base_distance_meters', $rule->base_distance_meters)), rate: @alpine((float) old('fares.'.$type.'.per_km_rate', $rule->per_km_rate)) })">
                 <div class="flex items-center gap-3">
                     <x-status-badge :status="$type" class="px-3 py-1" />
                     <h2 class="heading-6 flex-1 text-ink">{{ $type === 'IRIDE' ? 'Solo express' : 'Shared ride' }}</h2>

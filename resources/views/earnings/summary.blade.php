@@ -11,6 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Earnings summary {{ $summary['year'] }} · iPasada</title>
+    @vite(['resources/js/page-actions.js'])
     <style>
         :root { color-scheme: light; }
         body { margin: 0; background: #F1F5F9; color: #0F172A; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -71,7 +72,7 @@
         </p>
 
         <div class="actions">
-            <button class="btn" type="button" onclick="window.print()">Print or save as PDF</button>
+            <button class="btn" type="button" data-print>Print or save as PDF</button>
             <a class="btn alt" href="{{ $csvUrl }}">Download spreadsheet (CSV)</a>
         </div>
     </div>

@@ -20,7 +20,7 @@
     </section>
 
     <section class="card mt-6 overflow-hidden"
-             x-data="queueBoard({ url: @js(route('dashboard.queue')), terminalIds: @js($terminals->pluck('id')), initial: @js($rows) })">
+             x-data="queueBoard({ url: @alpine(route('dashboard.queue')), terminalIds: @alpine($terminals->pluck('id')), initial: @alpine($rows) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
                 <h2 class="heading-6 text-ink">Live terminal queue</h2>
@@ -35,7 +35,7 @@
         @include('partials.queue-table', ['showToda' => ! $isPresident])
     </section>
 
-    <section class="card mt-6 overflow-hidden" x-data="overviewMap({ terminals: @js($terminals), sos: @js($sos) })">
+    <section class="card mt-6 overflow-hidden" x-data="overviewMap({ terminals: @alpine($terminals), sos: @alpine($sos) })">
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
                 <h2 class="heading-6 text-ink">Geofence map</h2>

@@ -64,8 +64,16 @@ class SecurityHardeningTest extends TestCase
             $this->assertStringContainsString($rule, $csp);
         }
         $this->assertStringNotContainsString('unpkg.com', $csp);
+        // Phase 31.6: no scripts from strings or attributes (Alpine's CSP build, data-* actions).
+        $this->assertStringContainsString("script-src 'self'", $csp);
+        $this->assertStringContainsString("script-src-attr 'none'", $csp);
+        $this->assertStringNotContainsString("'unsafe-eval'", $csp);
+        $this->assertStringNotContainsString("'unsafe-inline'", str_replace("style-src 'self' 'unsafe-inline'", '', $csp));
         $this->assertStringNotContainsString('googleapis', $res->getContent());
         $this->assertStringNotContainsString('unpkg.com', $res->getContent());
+
+        $this->assertSame(0, preg_match('/\son[a-z]+="|javascript:|@js\(/', implode('', array_map('file_get_contents', glob(resource_path('views/{,*/,*/*/,*/*/*/}*.blade.php'), GLOB_BRACE)))),
+            'views use data-confirm, data-print and data-autosubmit, not inline handlers or javascript: links');
 
         config(['operations.csp' => 'report']);
         $this->get('/login')->assertHeaderMissing('Content-Security-Policy')->assertHeader('Content-Security-Policy-Report-Only');

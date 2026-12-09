@@ -5,6 +5,21 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Stricter portal security policy (Phase 31.6).** The portal now runs Alpine's CSP build, so
+  its Content Security Policy no longer allows `'unsafe-eval'`. Scripts in `onclick`/`onchange`
+  attributes and `javascript:` links are blocked too (`script-src-attr 'none'`). An injected
+  script in a page now has far fewer ways to run. What changed for that:
+  - The 27 inline handlers and confirm prompts became `data-confirm`, `data-print` and
+    `data-autosubmit`, handled by `resources/js/page-actions.js`. The error page's "Go back"
+    link is now a plain link.
+  - Views use the new `@alpine()` instead of `@js()`, which the CSP build cannot run.
+  - Expressions that build doesn't accept (`??`, `?.`, inline methods, `confirm`, `Math`) moved
+    into small components in `resources/js/components/portal.js`: `loginForm`, `adForm`,
+    `fareCard`, `queueManager`, `autoReload`, `$join` and `$peso`.
+  - `npm run check:alpine` checks every view expression with the CSP build's own parser and runs
+    in CI. Checked in the browser: sign-in and the TODA application map work, with no policy
+    errors.
+
 - **Backups are copied off the server (Phase 31.5).** With `BACKUP_COPY_DISK=backups_offsite` and
   the `BACKUP_S3_*` values, every nightly backup is also copied to an S3-compatible bucket on
   another machine (AWS, Backblaze, Wasabi, Spaces or MinIO), and old copies are pruned there too.

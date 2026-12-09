@@ -7,7 +7,7 @@
 
 @section('content')
 <form method="POST" action="{{ $editing ? route('admin.todas.update', $toda) : route('admin.todas.store') }}"
-      x-data="polygonPicker({ points: @js(old('boundary') ? json_decode(old('boundary'), true) : $points) })" class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      x-data="polygonPicker({ points: @alpine(old('boundary') ? json_decode(old('boundary'), true) : $points) })" class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
     @csrf
     @if ($editing) @method('PUT') @endif
 
@@ -67,7 +67,7 @@
 
 @if ($editing)
     <form method="POST" action="{{ route('admin.todas.destroy', $toda) }}" class="card mt-6 flex flex-wrap items-center gap-4 p-6"
-          x-data @submit="if (!confirm('Remove {{ addslashes($toda->name) }}? The record is kept in the audit trail.')) $event.preventDefault()">
+          data-confirm="Remove {{ $toda->name }}? The record is kept in the audit trail.">
         @csrf @method('DELETE')
         <div class="flex-1">
             <p class="title-3 text-ink">Remove this TODA</p>

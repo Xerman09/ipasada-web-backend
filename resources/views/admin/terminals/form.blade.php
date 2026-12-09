@@ -19,8 +19,8 @@
     </div>
 @else
 <form method="POST" action="{{ $editing ? route('admin.terminals.update', $terminal) : route('admin.terminals.store') }}"
-      x-data="pointPicker({ lat: @js($lat !== null ? (float) $lat : null), lng: @js($lng !== null ? (float) $lng : null), radius: @js((int) old('geofence_radius_meters', $terminal->geofence_radius_meters ?? 50)),
-               context: @js($todas->firstWhere('id', $selected)['boundary'] ?? []) })"
+      x-data="pointPicker({ lat: @alpine($lat !== null ? (float) $lat : null), lng: @alpine($lng !== null ? (float) $lng : null), radius: @alpine((int) old('geofence_radius_meters', $terminal->geofence_radius_meters ?? 50)),
+               context: @alpine($todas->firstWhere('id', $selected)['boundary'] ?? []) })"
       class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
     @csrf
     @if ($editing) @method('PUT') @endif
@@ -77,7 +77,7 @@
 
 @if ($editing)
     <form method="POST" action="{{ route('admin.terminals.destroy', $terminal) }}" class="card mt-6 flex flex-wrap items-center gap-4 p-6"
-          x-data @submit="if (!confirm('Remove this terminal?')) $event.preventDefault()">
+          data-confirm="Remove this terminal?">
         @csrf @method('DELETE')
         <div class="flex-1">
             <p class="title-3 text-ink">Remove this terminal</p>

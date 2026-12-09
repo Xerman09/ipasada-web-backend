@@ -13,7 +13,7 @@
     @if ($towns->count() > 1)
         <form method="GET" class="flex items-center gap-2">
             <label for="town-pick" class="caption-4 text-muted">Town</label>
-            <select id="town-pick" name="town" class="input py-2" onchange="this.form.submit()">
+            <select id="town-pick" name="town" class="input py-2" data-autosubmit>
                 @foreach ($towns as $t)<option value="{{ $t }}" @selected($t === $town)>{{ $t }}</option>@endforeach
             </select>
         </form>
@@ -45,7 +45,7 @@
                                     <td class="table-cell caption-4">{{ $o->effective_from->format('M j, Y') }}@if ($inEffect)<span class="caption-3 ml-1 rounded-full bg-emerald-100 dark:bg-emerald-400/15 px-2 text-emerald-800 dark:text-emerald-300">In effect</span>@elseif ($o->effective_from->isFuture())<span class="caption-3 ml-1 rounded-full bg-sky-100 dark:bg-sky-400/15 px-2 text-sky-800 dark:text-sky-300">Upcoming</span>@endif
                                         <span class="caption-5 block text-muted">by {{ $o->creator?->full_name ?? '—' }}</span></td>
                                     <td class="table-cell text-right">
-                                        <form method="POST" action="{{ route('admin.ordinances.destroy', $o) }}" x-data @submit="if (!confirm('Remove ordinance {{ addslashes($o->ordinance_number) }}?')) $event.preventDefault()">
+                                        <form method="POST" action="{{ route('admin.ordinances.destroy', $o) }}" data-confirm="Remove ordinance {{ $o->ordinance_number }}?">
                                             @csrf @method('DELETE')
                                             <button class="btn-ghost text-brand-crimson">Remove</button>
                                         </form>

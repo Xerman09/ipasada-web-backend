@@ -34,6 +34,15 @@ jobs:
       - name: Static analysis
         run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The portal runs Alpine's CSP build: every expression in the views must parse without eval.
+      - name: Check Alpine expressions
+        run: npm ci --no-audit --no-fund && npm run check:alpine
+
   phpunit:
     name: PHPUnit
     runs-on: ubuntu-latest

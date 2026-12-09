@@ -22,7 +22,10 @@
             @else
                 <a href="{{ route('login') }}" class="btn-primary">Go to sign in</a>
             @endauth
-            <a href="javascript:history.back()" class="btn-ghost">Go back</a>
+            {{-- A plain link: the security policy blocks script links. --}}
+            @if (url()->previous() !== url()->current())
+                <a href="{{ url()->previous() }}" class="btn-ghost">Go back</a>
+            @endif
         </div>
     </main>
 </body>

@@ -24,7 +24,7 @@
                             </p>
                         </div>
                         <a href="{{ route('toda.qr.poster', $qr) }}" target="_blank" rel="noopener" class="btn-ghost"><i class="ph ph-printer" aria-hidden="true"></i> Print poster</a>
-                        <form method="POST" action="{{ route('toda.qr.destroy', $qr) }}" x-data @submit="if (!confirm('Retire this QR code? Printed posters stop working.')) $event.preventDefault()">@csrf @method('DELETE')
+                        <form method="POST" action="{{ route('toda.qr.destroy', $qr) }}" data-confirm="Retire this QR code? Printed posters stop working.">@csrf @method('DELETE')
                             <button class="btn-ghost px-2 text-brand-crimson" title="Retire"><i class="ph ph-trash" aria-hidden="true"></i><span class="sr-only">Retire</span></button>
                         </form>
                     </li>
@@ -37,7 +37,7 @@
 @section('inspector')
     @php $first = $terminals->first(); @endphp
     <form method="POST" action="{{ route('toda.qr.store') }}" class="card space-y-4 p-6"
-          x-data="{ type: @js(old('qr_type', 'DESTINATION_LANDMARK')) }">
+          x-data="{ type: @alpine(old('qr_type', 'DESTINATION_LANDMARK')) }">
         @csrf
         <h2 class="heading-6 text-ink">New QR poster</h2>
         <fieldset>
@@ -45,7 +45,7 @@
             <div class="grid grid-cols-2 gap-2">
                 @foreach (['DESTINATION_LANDMARK' => 'Landmark', 'TERMINAL_CHECKIN' => 'Terminal check-in'] as $v => $l)
                     <label class="button-sm flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 transition duration-300 ease-brand"
-                           :class="type === @js($v) ? 'border-transparent chip-on' : 'border-line bg-surface text-ink-2 hover:bg-surface-3'">
+                           :class="type === @alpine($v) ? 'border-transparent chip-on' : 'border-line bg-surface text-ink-2 hover:bg-surface-3'">
                         <input type="radio" name="qr_type" value="{{ $v }}" x-model="type" class="sr-only">{{ $l }}
                     </label>
                 @endforeach
@@ -61,7 +61,7 @@
             <p class="caption-5 mt-1 text-muted">Drivers scan this when indoor GPS drifts outside the geofence.</p>
         </div>
 
-        <div x-show="type === 'DESTINATION_LANDMARK'" x-data="pointPicker({ lat: @js(old('latitude') ? (float) old('latitude') : null), lng: @js(old('longitude') ? (float) old('longitude') : null), radius: 25, context: @js($first ? [[$first->location->latitude, $first->location->longitude]] : []) })">
+        <div x-show="type === 'DESTINATION_LANDMARK'" x-data="pointPicker({ lat: @alpine(old('latitude') ? (float) old('latitude') : null), lng: @alpine(old('longitude') ? (float) old('longitude') : null), radius: 25, context: @alpine($first ? [[$first->location->latitude, $first->location->longitude]] : []) })">
             <p class="label">Landmark location</p>
             <div x-ref="map" class="h-56 w-full overflow-hidden rounded-xl bg-surface-3" role="application" aria-label="Click to place the landmark"></div>
             <input type="hidden" name="latitude" :value="lat"><input type="hidden" name="longitude" :value="lng">
