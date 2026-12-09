@@ -15,6 +15,7 @@
         "league/flysystem-aws-s3-v3": "^3.0",
         "matanyadaev/laravel-eloquent-spatial": "^4.0",
         "predis/predis": "^3.8",
+        "sentry/sentry-laravel": "^4.31",
         "simplesoftwareio/simple-qrcode": "^4.2"
     },
     "require-dev": {

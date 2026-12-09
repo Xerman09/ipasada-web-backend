@@ -127,6 +127,11 @@ php artisan migrate --force
   - background jobs fail,
   - SMS credits run low,
   - a breach notice to the National Privacy Commission is due.
+- Optional but recommended: make a Sentry project (PHP / Laravel) and set `SENTRY_LARAVEL_DSN`.
+  Every unhandled error in the portal, the API, queue jobs and scheduled commands then shows up
+  there within a minute, grouped and with a stack trace, tagged `area` = api, portal or console.
+  Reports carry no user, request body, cookies, headers, query strings, phone numbers or
+  coordinates (`App\Support\SentryScrub`). The alert emails above keep working either way.
 - Point an uptime monitor (UptimeRobot, Better Stack and the like) at
   `https://portal.example.ph/health/ping`. It answers 200 when the database, Redis and the
   scheduler are fine and 503 otherwise. This also catches the case where the scheduler itself

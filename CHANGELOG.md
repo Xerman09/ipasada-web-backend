@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Error reports from the portal and API (Phase 32.2).** With `SENTRY_LARAVEL_DSN` set, every
+  unhandled error in the portal, the API, queue jobs and scheduled commands goes to Sentry, tagged
+  api, portal or console. Before it leaves the server, the user, request body, cookies, headers,
+  query string, log details, phone numbers and coordinates are removed (`App\Support\SentryScrub`,
+  tested in `ErrorReportingTest`). The existing alert emails are unchanged. Empty DSN = off, and
+  tests never report.
+
 - **The apps learn the driver's town (Phase 32.1).** `/auth/me` and the sign-in reply now include
   `town`: the town of a driver's TODA, or null for passengers. The apps only use it to tag their
   crash reports by town.

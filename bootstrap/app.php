@@ -12,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -47,6 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Emails ALERT_EMAIL about unhandled errors in production (once per hour per error).
         $exceptions->report(fn (Throwable $e) => AlertService::exception($e));
+
+        // Sends unhandled errors, including queue jobs and scheduled commands, to Sentry when
+        // SENTRY_LARAVEL_DSN is set (Phase 32.2). Personal data is stripped first (SentryScrub).
+        Integration::handles($exceptions);
 
         // A unique index caught a duplicate that slipped past validation (e.g. two
         // endorsements at once): answer 422 like a validation error, not 500.
