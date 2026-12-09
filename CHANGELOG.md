@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Deploying no longer resets Configuration.** `deploy.sh` runs `SystemConfigurationSeeder` on
+  every deploy, and the seeder overwrote every setting with its default, so changes made on the
+  Configuration page (fare commission, passenger capacity, money approval limit, retention days)
+  were silently undone by the next deploy. It now only adds missing settings and refreshes their
+  descriptions (tested in `OperationsTest`).
+
 - **Dispatch numbers on System health (Phase 32.3).** A new "Dispatch, last 7 days" section shows,
   by town and by hour of the day: rides asked for, rides that found no driver (nobody waiting, or
   nobody accepted), the average time to the first offer and to a driver accepting, and offers

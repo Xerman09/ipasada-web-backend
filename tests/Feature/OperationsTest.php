@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\SystemActivityLog;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Services\AlertService;
@@ -16,6 +17,7 @@ use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -165,6 +167,19 @@ class OperationsTest extends TestCase
     {
         $this->get('/login')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_deploying_keeps_the_settings_an_admin_changed(): void
+    {
+        SystemConfiguration::where('key', 'STANDARD_PASSENGER_CAPACITY')->update(['value' => '4', 'description' => 'old text']);
+        DB::table('system_configurations')->where('key', 'ERRAND_MAX_BUDGET')->delete();
+
+        $this->seed(SystemConfigurationSeeder::class);   // deploy.sh runs this on every deploy
+
+        $capacity = SystemConfiguration::where('key', 'STANDARD_PASSENGER_CAPACITY')->first();
+        $this->assertSame('4', $capacity->value, 'an admin value stays');
+        $this->assertNotSame('old text', $capacity->description, 'descriptions are refreshed');
+        $this->assertSame('1000', SystemConfiguration::where('key', 'ERRAND_MAX_BUDGET')->value('value'), 'missing settings are added');
     }
 
     public function test_staging_follows_the_production_rules(): void

@@ -37,8 +37,11 @@ class SystemConfigurationSeeder extends Seeder
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 
+        // Runs on every deploy (deploy.sh): adds missing settings and refreshes descriptions, but
+        // never overwrites a value an admin changed in Configuration.
         foreach ($configs as $key => [$value, $description]) {
-            SystemConfiguration::updateOrCreate(['key' => $key], ['value' => $value, 'description' => $description]);
+            SystemConfiguration::firstOrCreate(['key' => $key], ['value' => $value, 'description' => $description])
+                ->fill(['description' => $description])->save();
         }
     }
 }
