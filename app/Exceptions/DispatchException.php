@@ -33,6 +33,9 @@ class DispatchException extends RuntimeException
     /** Phase 28: the town is still being set up, or paused. */
     public const TOWN_NOT_OPEN = 'TOWN_NOT_OPEN';
 
+    /** The pickup is outside every TODA's area (a TODA only picks up inside its own area). */
+    public const OUTSIDE_SERVICE_AREA = 'OUTSIDE_SERVICE_AREA';
+
     public function __construct(public readonly string $reason, string $message, public readonly int $status = 409)
     {
         parent::__construct($message);

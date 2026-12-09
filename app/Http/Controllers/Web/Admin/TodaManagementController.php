@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Toda;
 use App\Models\User;
 use App\Services\ActivityLoggerService;
+use App\Services\TodaAreaService;
 use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ use MatanYadaev\EloquentSpatial\Objects\Polygon;
 
 class TodaManagementController extends Controller
 {
-    public function __construct(private ActivityLoggerService $logger) {}
+    public function __construct(private ActivityLoggerService $logger, private TodaAreaService $areas) {}
 
     public function index(Request $request): View
     {
@@ -29,7 +30,10 @@ class TodaManagementController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.todas.index', compact('todas'));
+        // TODA areas decide who serves a pickup, so mistakes in them are shown here.
+        $areaProblems = $this->areas->problems(TownScope::limited($request->user()) ? $todas->pluck('id') : null);
+
+        return view('admin.todas.index', compact('todas', 'areaProblems'));
     }
 
     public function create(): View
@@ -67,7 +71,7 @@ class TodaManagementController extends Controller
     public function update(Request $request, Toda $toda): RedirectResponse
     {
         $data = $this->validated($request, $toda);
-        $old = $toda->only(['name', 'code', 'lgu_municipality', 'president_user_id']);
+        $old = $toda->only(['name', 'code', 'lgu_municipality', 'president_user_id', 'neighbors_can_help']);
 
         DB::transaction(function () use ($toda, $data) {
             if ($toda->president_user_id && $toda->president_user_id !== $data['attributes']['president_user_id']) {
@@ -105,6 +109,7 @@ class TodaManagementController extends Controller
             'accreditation_valid_until' => ['nullable', 'date_format:Y-m-d'],
             'president_user_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where('role', UserRole::TODA_PRESIDENT->value)->where('is_delete', 0)],
             'boundary' => ['required', 'json'],
+            'neighbors_can_help' => ['nullable', 'boolean'],
         ]);
 
         $points = json_decode($input['boundary'], true);
@@ -123,6 +128,7 @@ class TodaManagementController extends Controller
             'accreditation_valid_until' => $input['accreditation_valid_until'] ?? null,
             'president_user_id' => $input['president_user_id'] ?? null,
             'boundary_polygon' => new Polygon([new LineString($ring, 4326)], 4326),
+            'neighbors_can_help' => $request->boolean('neighbors_can_help'),
         ]];
     }
 

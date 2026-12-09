@@ -25,7 +25,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
+use MatanYadaev\EloquentSpatial\Objects\LineString;
 use MatanYadaev\EloquentSpatial\Objects\Point;
+use MatanYadaev\EloquentSpatial\Objects\Polygon;
 use Tests\TestCase;
 
 class DispatchServiceTest extends TestCase
@@ -167,6 +169,11 @@ class DispatchServiceTest extends TestCase
     public function test_drivers_too_far_away_are_not_offered(): void
     {
         $this->queuedDriver(1);
+        // A TODA area big enough to hold a pickup 6 km from the terminal, so only the distance limit applies.
+        [$s, $w] = $this->at(-10000, -10000);
+        [$n, $e] = $this->at(10000, 10000);
+        $ring = array_map(fn ($p) => new Point($p[0], $p[1], 4326), [[$s, $w], [$s, $e], [$n, $e], [$n, $w], [$s, $w]]);
+        $this->terminal->toda->update(['boundary_polygon' => new Polygon([new LineString($ring, 4326)], 4326)]);
 
         $this->book($this->passenger(), pickup: [6000, 0], dropoff: [7000, 0])->assertStatus(409)->assertJsonPath('reason', 'NO_DRIVER_AVAILABLE');
     }

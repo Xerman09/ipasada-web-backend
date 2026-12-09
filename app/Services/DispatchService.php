@@ -16,6 +16,7 @@ use App\Models\ScheduledRide;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
+use App\Models\Toda;
 use App\Models\Town;
 use App\Models\Trip;
 use App\Models\User;
@@ -133,6 +134,9 @@ class DispatchService
         // Phase 25: no pickups or drop-offs on roads the town closed to tricycles.
         app(RoadRestrictionService::class)->assertAllowed($pickup, $dropoff);
 
+        // TODA areas: only the TODA whose area holds the pickup (or its neighbours, if it allows) serves it.
+        $areaToda = app(TodaAreaService::class)->todaAtOrFail($pickup);
+
         // Phase 23: points or a voucher, checked before anything is dispatched.
         $reward = array_filter(['points' => (bool) ($data['use_points'] ?? false), 'voucher_id' => $data['voucher_id'] ?? null]);
         if ($reward) {
@@ -162,8 +166,8 @@ class DispatchService
 
         // Pooled rides first try to join a trip that has a free seat.
         $trip = match ($type) {
-            'WERIDE' => $this->openTerminalPool($this->terminalAt($pickup)),
-            'WERIDE_SHARED' => $this->matchingSharedTrip($pickup, $dropoff),
+            'WERIDE' => $this->openTerminalPool($this->terminalAt($pickup, $areaToda)),
+            'WERIDE_SHARED' => $this->matchingSharedTrip($pickup, $dropoff, $areaToda),
             default => null,
         };
 
@@ -171,7 +175,7 @@ class DispatchService
             return $this->joinTrip($trip, $base, $passenger, $data['payment_method']);
         }
 
-        $terminal = $type === 'WERIDE' ? $this->terminalAt($pickup) : $this->nearestTerminalWithDriver($pickup);
+        $terminal = $type === 'WERIDE' ? $this->terminalAt($pickup, $areaToda) : $this->nearestTerminalForArea($areaToda, $pickup);
 
         return $this->offerToQueue($terminal, $base, $passenger, $data['payment_method']);
     }
@@ -230,7 +234,7 @@ class DispatchService
             return $booking;
         }
 
-        $terminal = $this->nearestTerminalWithDriver($ride->pickupPoint());
+        $terminal = $this->nearestTerminalForArea($ride->toda, $ride->pickupPoint());
 
         return $this->offerToQueue($terminal, $base, $passenger, 'CASH')['booking'];
     }
@@ -413,7 +417,8 @@ class DispatchService
         // The same terminal first; iRide and en-route shared rides may also try the nearest other terminal.
         $terminals = array_values(array_unique(array_filter([
             $terminalId,
-            $booking->trip_type === 'WERIDE' ? null : rescue(fn () => $this->nearestTerminalWithDriver($booking->pickup_location, $tried)->id, null, false),
+            $booking->trip_type === 'WERIDE' ? null : rescue(fn () => $this->nearestTerminalForArea(
+                app(TodaAreaService::class)->todaAtOrFail($booking->pickup_location), $booking->pickup_location, $tried)->id, null, false),
         ])));
 
         foreach ($terminals as $id) {
@@ -634,28 +639,49 @@ class DispatchService
      *
      * @param  list<string>  $excludeDrivers  drivers who already passed on this booking
      */
-    private function nearestTerminalWithDriver(Point $pickup, array $excludeDrivers = [], ?string $todaId = null): Terminal
+    /**
+     * TODA areas: the nearest terminal with a waiting driver of the TODA whose area holds the
+     * pickup. Only when that TODA has nobody waiting, and it lets neighbours help, does the ride
+     * go to the nearest terminal of another TODA in the same town.
+     */
+    private function nearestTerminalForArea(Toda $toda, Point $pickup, array $excludeDrivers = []): Terminal
     {
-        $id = DB::table('terminals')
+        $id = $this->nearestWaitingTerminalId($pickup, [$toda->id], $excludeDrivers);
+        $neighbors = $id ? [] : app(TodaAreaService::class)->neighborIds($toda);
+        $id ??= $neighbors ? $this->nearestWaitingTerminalId($pickup, $neighbors, $excludeDrivers) : null;
+
+        return Terminal::find($id) ?? throw new DispatchException(DispatchException::NO_DRIVER,
+            "No {$toda->name} tricycle is free right now. Try again in a few minutes.");
+    }
+
+    /** One TODA's own nearest terminal with a waiting driver (bookings a TODA makes for its own riders). */
+    private function nearestTerminalWithDriver(Point $pickup, array $excludeDrivers, string $todaId): Terminal
+    {
+        return Terminal::find($this->nearestWaitingTerminalId($pickup, [$todaId], $excludeDrivers))
+            ?? throw new DispatchException(DispatchException::NO_DRIVER, 'No tricycles are available near you right now. Try again in a few minutes.');
+    }
+
+    /** @param  list<string>  $todaIds */
+    private function nearestWaitingTerminalId(Point $pickup, array $todaIds, array $excludeDrivers): ?string
+    {
+        return DB::table('terminals')
             ->selectRaw('terminals.id, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
-            ->when($todaId, fn ($q) => $q->where('terminals.toda_id', $todaId))
+            ->whereIn('terminals.toda_id', $todaIds)
             ->whereExists(fn ($q) => $q->from('terminal_queues')->whereColumn('terminal_queues.terminal_id', 'terminals.id')
                 ->where('terminal_queues.status', 'WAITING')->where('terminal_queues.is_delete', 0)
                 ->when($excludeDrivers, fn ($w) => $w->whereNotIn('terminal_queues.driver_id', $excludeDrivers)))
             ->havingRaw('meters <= ?', [self::MAX_DISPATCH_METERS])
             ->orderBy('meters')->value('id');
-
-        return Terminal::find($id)
-            ?? throw new DispatchException(DispatchException::NO_DRIVER, 'No tricycles are available near you right now. Try again in a few minutes.');
     }
 
-    /** WERIDE: the terminal the passenger is at. */
-    private function terminalAt(Point $pickup): Terminal
+    /** WERIDE: the terminal the passenger is at, if it belongs to the area's TODA (or a neighbour it allows). */
+    private function terminalAt(Point $pickup, Toda $toda): Terminal
     {
         $id = DB::table('terminals')
             ->selectRaw('id, ST_Distance_Sphere(location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('is_active', true)->where('is_delete', 0)
+            ->whereIn('toda_id', [$toda->id, ...app(TodaAreaService::class)->neighborIds($toda)])
             ->havingRaw('meters <= ?', [self::TERMINAL_POOL_RADIUS_METERS])
             ->orderBy('meters')->value('id');
 
@@ -676,11 +702,13 @@ class DispatchService
      * WERIDE_SHARED: an IN_PROGRESS shared trip with a free seat whose driver is near the
      * new pickup and whose route heads the same way (within 30 degrees).
      */
-    private function matchingSharedTrip(Point $pickup, Point $dropoff): ?Trip
+    private function matchingSharedTrip(Point $pickup, Point $dropoff, Toda $toda): ?Trip
     {
         $heading = self::bearing($pickup, $dropoff);
 
-        return Trip::with(['bookings' => fn ($q) => $q->oldest()])->where('trip_type', 'WERIDE_SHARED')->where('status', 'IN_PROGRESS')->get()
+        // TODA areas: a passing tricycle may only pick up in its own TODA's area (or a neighbour's that allows it).
+        return Trip::with(['bookings' => fn ($q) => $q->oldest()])->where('trip_type', 'WERIDE_SHARED')->where('status', 'IN_PROGRESS')
+            ->whereIn('toda_id', [$toda->id, ...app(TodaAreaService::class)->neighborIds($toda)])->get()
             ->filter(fn (Trip $t) => $this->seatedCount($t) < self::capacity())
             ->map(function (Trip $t) use ($pickup, $heading) {
                 $first = $t->bookings->first();

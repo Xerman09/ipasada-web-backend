@@ -138,4 +138,21 @@
         </ul>
     @endif
 </section>
+
+<section class="card mt-6 p-6">
+    <h2 class="heading-6 text-ink">Your area</h2>
+    <p class="caption-5 mt-1 text-muted">Only {{ $currentToda->name }} picks up passengers inside your TODA's area. Drop-offs can be anywhere.</p>
+    <form method="POST" action="{{ route('toda.area.update') }}" class="mt-4 flex flex-wrap items-center gap-4">
+        @csrf @method('PUT')
+        <label class="flex flex-1 items-start gap-3">
+            <input type="hidden" name="neighbors_can_help" value="0">
+            <input type="checkbox" name="neighbors_can_help" value="1" class="mt-1 accent-brand-amber" @checked($currentToda->neighbors_can_help)>
+            <span>
+                <span class="body-5 text-ink">Let neighbouring TODAs help</span>
+                <span class="caption-5 block text-muted">When none of your drivers is waiting, a TODA in {{ $currentToda->lgu_municipality }} may take the ride instead of the passenger waiting. Useful at night.</span>
+            </span>
+        </label>
+        <button type="submit" class="btn-primary">Save</button>
+    </form>
+</section>
 @endsection

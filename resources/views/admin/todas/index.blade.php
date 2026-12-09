@@ -8,6 +8,15 @@
 @endsection
 
 @section('content')
+    @if ($areaProblems)
+        <div class="card mb-6 border-l-4 border-l-amber-500 p-5" role="status">
+            <h2 class="heading-6 text-ink"><i class="ph ph-warning text-amber-700 dark:text-amber-300" aria-hidden="true"></i> Check the TODA areas</h2>
+            <p class="caption-5 mt-1 text-muted">A ride goes to the TODA whose area holds the pickup, so these need fixing.</p>
+            <ul class="body-6 mt-3 list-disc space-y-1 pl-5 text-ink-3">
+                @foreach ($areaProblems as $problem)<li>{{ $problem }}</li>@endforeach
+            </ul>
+        </div>
+    @endif
     <div class="card overflow-hidden">
         @if ($todas->isEmpty())
             <x-empty-state icon="ph-users-three" title="No TODAs yet" body="Add the first Tricycle Operators and Drivers Association to start registering terminals and drivers.">

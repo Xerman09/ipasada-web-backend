@@ -12,6 +12,7 @@ use App\Services\DispatchService;
 use App\Services\ErrandService;
 use App\Services\FareCalculatorService;
 use App\Services\RoadRestrictionService;
+use App\Services\TodaAreaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,16 +62,20 @@ class FareEstimateController extends Controller
         // Same refusal as booking (BookingOriginException renders a 422 with a reason).
         $assessment = $this->origin->assess($passenger, ($data['errand_kind'] ?? null) === 'PABILI' ? $dropoff : $pickup, $booker, (float) $data['gps_accuracy_meters'], (bool) $data['is_mock_gps']);
 
-        $terminal = DB::table('terminals')
+        // TODA areas: the TODA whose area holds the pickup prices and serves the ride, even when
+        // another TODA's terminal is nearer.
+        $areaToda = app(TodaAreaService::class)->todaAt($pickup);
+        $terminal = $areaToda ? DB::table('terminals')
             ->join('todas', 'todas.id', '=', 'terminals.toda_id')
             ->selectRaw('terminals.id, terminals.name, terminals.toda_id, todas.name AS toda_name, todas.lgu_municipality AS town, ST_Distance_Sphere(terminals.location, ST_SRID(Point(?, ?), 4326)) AS meters', [$pickup->longitude, $pickup->latitude])
             ->where('terminals.is_active', true)->where('terminals.is_delete', 0)
+            ->where('terminals.toda_id', $areaToda->id)
             ->havingRaw('meters <= ?', [DispatchService::MAX_DISPATCH_METERS])
-            ->orderBy('meters')->first();
+            ->orderBy('meters')->first() : null;
 
         if (! $terminal) {
             return response()->json([
-                'message' => 'No iTrike TODA serves this pickup point yet. Move the pickup closer to a TODA terminal.',
+                'message' => $areaToda ? "{$areaToda->name} has no open terminal near this pickup yet." : TodaAreaService::OUTSIDE_AREA_MESSAGE,
                 'reason' => 'OUTSIDE_SERVICE_AREA',
             ], 422);
         }

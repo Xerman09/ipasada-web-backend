@@ -35,6 +35,14 @@
             </select>
             <p class="caption-5 mt-1 text-muted">Need a new account? <a href="{{ route('admin.users.create') }}" class="text-brand-sky hover:underline">Create a TODA president</a>.</p>
         </div>
+        <label class="flex items-start gap-3">
+            <input type="hidden" name="neighbors_can_help" value="0">
+            <input type="checkbox" name="neighbors_can_help" value="1" class="mt-1 accent-brand-amber" @checked(old('neighbors_can_help', $toda->neighbors_can_help))>
+            <span>
+                <span class="body-5 text-ink">Neighbouring TODAs can help</span>
+                <span class="caption-5 block text-muted">Only this TODA picks up inside its area. Tick this to let the other TODAs of the same town take a ride here when this TODA has no driver waiting. The TODA president can change it too.</span>
+            </span>
+        </label>
         <div class="flex flex-wrap gap-2 pt-2">
             <button type="submit" class="btn-primary">{{ $editing ? 'Save changes' : 'Create TODA' }}</button>
             <a href="{{ route('admin.todas.index') }}" class="btn-ghost">Cancel</a>
@@ -45,7 +53,7 @@
         <div class="flex flex-wrap items-center gap-3 p-6">
             <div class="flex-1">
                 <h2 class="heading-6 text-ink">Service boundary</h2>
-                <p class="caption-5 text-muted">Click the map to add corners in order. Stored as an SRID 4326 polygon.</p>
+                <p class="caption-5 text-muted">Click the map to add corners in order. Only this TODA picks up passengers inside this area; drop-offs can be anywhere. Neighbouring areas should share an edge, not overlap.</p>
             </div>
             <span class="caption-4 rounded-full bg-surface-3 px-3 py-1 text-ink-3" x-text="points.length + ' points'"></span>
             <button type="button" class="btn-ghost" @click="undo()" :disabled="!points.length"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Undo</button>

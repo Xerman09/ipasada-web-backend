@@ -41,6 +41,19 @@ class FareScheduleController extends Controller
         ]);
     }
 
+    /** TODA areas: whether the town's other TODAs may take a ride in this TODA's area when it has no driver waiting. */
+    public function updateArea(Request $request): RedirectResponse
+    {
+        $toda = $request->attributes->get('currentToda');
+        $old = $toda->only(['neighbors_can_help']);
+        $toda->update(['neighbors_can_help' => $request->boolean('neighbors_can_help')]);
+        $this->logger->log('toda_area_sharing_changed', $toda, $old, $toda->only(['neighbors_can_help']));
+
+        return back()->with('status', $toda->neighbors_can_help
+            ? 'Neighbouring TODAs in your town can now take rides in your area when none of your drivers is waiting.'
+            : 'Only your TODA picks up in your area now.');
+    }
+
     public function updateFares(Request $request): RedirectResponse
     {
         $data = $request->validate([

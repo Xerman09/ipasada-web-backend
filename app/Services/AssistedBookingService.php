@@ -12,6 +12,7 @@ use App\Support\Assistance;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
 /**
@@ -90,6 +91,10 @@ class AssistedBookingService
         } else {
             $pickup = new Point((float) $data['pickup_latitude'], (float) $data['pickup_longitude'], 4326);
             $pickupAddress = $data['pickup_address'] ?? null;
+            // TODA areas: a TODA books pickups inside its own area only.
+            if (! app(TodaAreaService::class)->contains($toda, $pickup)) {
+                throw ValidationException::withMessages(['pickup_latitude' => "That pickup is outside the area of {$toda->name}. Your TODA can only pick up inside its own area."]);
+            }
             $terminal ??= $this->dispatch->nearestTodaTerminalWithDriver($toda->id, $pickup);
         }
 

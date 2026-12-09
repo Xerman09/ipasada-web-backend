@@ -3,6 +3,24 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-09
+
+- **TODA areas are now enforced**: a TODA's franchise lets it pick up passengers only inside its
+  own area, and dispatch now follows that. Before, a ride went to the nearest terminal of any TODA
+  within 5 km, so near a border, or when a TODA had nobody waiting, another TODA's driver could
+  pick up in its area.
+  - The TODA whose drawn area holds the pickup serves the ride: its fares are quoted and only its
+    drivers get the offer, even when another TODA's terminal is nearer. Drop-offs can be anywhere.
+  - A pickup outside every TODA's area is refused with "No iPasada TODA picks up at this spot yet".
+  - **Neighbouring TODAs can help** (off by default): when a TODA has no driver waiting, the other
+    TODAs of the same town may take the ride. The TODA president switches it on in Fare setup →
+    Your area, or an admin on the TODA's page. Useful at night.
+  - Shared rides only pick up a passenger with a passing tricycle of that area's TODA, and booked
+    ahead rides, retries after a driver declines, and the president's hotline bookings keep to the
+    area too.
+  - The TODAs page warns when two areas overlap or an open terminal sits outside its own TODA's
+    area, since either stops rides from going to the right TODA.
+
 ## 2026-12-08
 
 - **Dark mode, phase 7: wrap-up**: corrected an old note in the portal's theme code. The default has
