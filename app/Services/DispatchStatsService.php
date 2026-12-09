@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\DispatchMiss;
+use App\Models\SystemConfiguration;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Phase 32.3: how well dispatch is doing, by town and by hour of the day (Manila time, the app's
@@ -25,7 +28,18 @@ class DispatchStatsService
      */
     public function byTown(?Collection $towns, int $days = self::DAYS): Collection
     {
-        return $this->rows('todas.lgu_municipality', $towns, null, $days)
+        return $this->byTownSince(now()->subDays($days), $towns);
+    }
+
+    /**
+     * Per town since a moment, e.g. the last hour for the dispatch alerts (32.4).
+     *
+     * @param  Collection<int, string>|null  $towns
+     */
+    public function byTownSince(CarbonInterface $since, ?Collection $towns = null): Collection
+    {
+        return $this->rows('todas.lgu_municipality', $towns, null, $since)
+            ->map(fn (array $r) => $r + ['timed_out_rate' => $r['offers'] ? round($r['timed_out'] / $r['offers'] * 100, 1) : 0.0])
             ->sortByDesc('requests')->values();
     }
 
@@ -35,12 +49,49 @@ class DispatchStatsService
      */
     public function byHour(?Collection $towns, ?string $town = null, int $days = self::DAYS): Collection
     {
-        return $this->rows('HOUR(%s.created_at)', $towns, $town, $days)
+        return $this->rows('HOUR(%s.created_at)', $towns, $town, now()->subDays($days))
             ->map(fn (array $r) => ['key' => (int) $r['key']] + $r)
             ->sortBy('key')->values();
     }
 
-    /** Totals for a set of rows, for the alerts (32.4) and the page's summary line. */
+    /**
+     * Phase 32.4: towns where, in the last hour, too many rides found no driver or too many offers
+     * timed out. The limits are in Configuration (0 turns an alert off), and a town needs
+     * DISPATCH_ALERT_MIN_RIDES rides in the hour first, so one or two unlucky rides never alert.
+     *
+     * @return list<array{key: string, subject: string, body: string}>
+     */
+    public function alerts(): array
+    {
+        $setting = fn (string $key, int $default) => (int) (SystemConfiguration::where('key', $key)->value('value') ?? $default);
+        $noDriverLimit = $setting('DISPATCH_ALERT_NO_DRIVER_PERCENT', 25);
+        $timeoutLimit = $setting('DISPATCH_ALERT_TIMEOUT_PERCENT', 50);
+        $minRides = max(1, $setting('DISPATCH_ALERT_MIN_RIDES', 5));
+
+        $alerts = [];
+        foreach ($this->byTownSince(now()->subHour()) as $r) {
+            if ($r['requests'] < $minRides) {
+                continue;
+            }
+            $town = (string) $r['key'];
+            if ($noDriverLimit > 0 && $r['no_driver_rate'] >= $noDriverLimit) {
+                $alerts[] = ['key' => 'dispatch-no-driver-'.Str::slug($town),
+                    'subject' => "{$town}: {$r['no_driver_rate']}% of rides found no driver",
+                    'body' => "In the last hour, {$r['no_driver']} of {$r['requests']} rides in {$town} found no driver (the limit is {$noDriverLimit}%).\n"
+                        .'Check that drivers are online at the terminals, or ask the TODAs to send more.'];
+            }
+            if ($timeoutLimit > 0 && $r['offers'] >= $minRides && $r['timed_out_rate'] >= $timeoutLimit) {
+                $alerts[] = ['key' => 'dispatch-timeouts-'.Str::slug($town),
+                    'subject' => "{$town}: {$r['timed_out_rate']}% of ride offers timed out",
+                    'body' => "In the last hour, drivers in {$town} let {$r['timed_out']} of {$r['offers']} ride offers run out (the limit is {$timeoutLimit}%).\n"
+                        .'Drivers may be in the line but away from their phones, or their app may not be getting offers.'];
+            }
+        }
+
+        return $alerts;
+    }
+
+    /** Totals for the page's summary line. */
     public function totals(?Collection $towns, int $days = self::DAYS): array
     {
         $rows = $this->byTown($towns, $days);
@@ -55,9 +106,8 @@ class DispatchStatsService
         ];
     }
 
-    private function rows(string $groupBy, ?Collection $towns, ?string $town, int $days): Collection
+    private function rows(string $groupBy, ?Collection $towns, ?string $town, CarbonInterface $since): Collection
     {
-        $since = now()->subDays($days);
         $scope = function ($query) use ($towns, $town) {
             $query->when($towns !== null, fn ($q) => $q->whereIn('todas.lgu_municipality', $towns))
                 ->when($town !== null, fn ($q) => $q->where('todas.lgu_municipality', $town));

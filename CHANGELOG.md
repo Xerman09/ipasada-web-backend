@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Dispatch alerts (Phase 32.4).** The 15-minute health check now emails `ALERT_EMAIL` when, in a
+  town over the last hour, too many rides found no driver (default 25%) or too many ride offers
+  timed out (default 50%). Both limits, and the rides a town needs in the hour before either can
+  fire (default 5), are on the Configuration page; 0 turns an alert off. Each town's alert goes
+  out at most once per alert window. Tested in `DispatchTest`.
+
 - **Deploying no longer resets Configuration.** `deploy.sh` runs `SystemConfigurationSeeder` on
   every deploy, and the seeder overwrote every setting with its default, so changes made on the
   Configuration page (fare commission, passenger capacity, money approval limit, retention days)

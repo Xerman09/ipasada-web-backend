@@ -127,6 +127,8 @@ php artisan migrate --force
   - background jobs fail,
   - SMS credits run low,
   - a breach notice to the National Privacy Commission is due.
+  - in a town, in the last hour, too many rides found no driver or too many offers timed out.
+    The limits are on the Configuration page (`DISPATCH_ALERT_*`; 0 turns one off).
 - Optional but recommended: make a Sentry project (PHP / Laravel) and set `SENTRY_LARAVEL_DSN`.
   Every unhandled error in the portal, the API, queue jobs and scheduled commands then shows up
   there within a minute, grouped and with a stack trace, tagged `area` = api, portal or console.

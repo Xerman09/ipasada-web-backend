@@ -14,6 +14,7 @@ use App\Services\BackupService;
 use App\Services\ComplaintService;
 use App\Services\DataRetentionService;
 use App\Services\DispatchService;
+use App\Services\DispatchStatsService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
 use App\Services\FraudScanService;
@@ -180,6 +181,10 @@ Artisan::command('itrike:health-alerts', function (SystemHealthService $health, 
     $owed = DataBreach::where('serious_harm_likely', true)->whereNull('npc_notified_at')->get();
     foreach ($owed as $b) {
         AlertService::problem('breach-'.$b->id, 'Breach notice due: '.$b->title, 'Notify the National Privacy Commission and the people affected by '.$b->notifyBy()->format('M j, Y g:i A').'.');
+    }
+    // Phase 32.4: too many rides with no driver, or offers timing out, in a town in the last hour.
+    foreach (app(DispatchStatsService::class)->alerts() as $alert) {
+        AlertService::problem($alert['key'], $alert['subject'], $alert['body']);
     }
 })->purpose('Email the operator about health problems');
 

@@ -14,6 +14,7 @@ use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\PassengerProfile;
 use App\Models\QueueLog;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
@@ -143,6 +144,36 @@ class DispatchTest extends TestCase
         $this->assertSame([14], $stats->byHour(null)->pluck('key')->all(), 'grouped by the hour in Manila time');
         $this->assertSame(['requests' => 2, 'no_driver' => 1, 'timed_out' => 1, 'offers' => 2, 'no_driver_rate' => 50.0], $stats->totals(null));
         $this->assertTrue($stats->byTown(collect(['Another Town']))->isEmpty(), 'an admin of another town sees none of it');
+    }
+
+    /** Phase 32.4: an alert email when a town's rides find no driver, with limits from Configuration. */
+    public function test_too_many_rides_with_no_driver_send_an_alert(): void
+    {
+        $town = $this->terminal->toda->lgu_municipality;
+        $key = 'dispatch-no-driver-'.Str::slug($town);
+        // Nobody is waiting: five refused rides in the hour.
+        foreach (range(1, 5) as $i) {
+            $this->bookRide('+63900400007'.$i)->assertStatus(409);
+        }
+        $stats = app(DispatchStatsService::class);
+        $setting = fn (string $k, string $v) => SystemConfiguration::where('key', $k)->update(['value' => $v]);
+
+        $this->assertSame([$key], array_column($stats->alerts(), 'key'));
+        $setting('DISPATCH_ALERT_MIN_RIDES', '6');
+        $this->assertSame([], $stats->alerts(), 'too few rides in the hour to judge');
+        $setting('DISPATCH_ALERT_MIN_RIDES', '5');
+        $setting('DISPATCH_ALERT_NO_DRIVER_PERCENT', '0');
+        $this->assertSame([], $stats->alerts(), '0 turns the alert off');
+        $setting('DISPATCH_ALERT_NO_DRIVER_PERCENT', '25');
+
+        config(['mail.default' => 'array', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        $this->artisan('itrike:health-alerts')->assertSuccessful();
+        $subjects = collect(app('mail.manager')->mailer('array')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage()->getSubject());
+        $this->assertContains("[iPasada] {$town}: 100% of rides found no driver", $subjects->all());
+
+        // An hour later the window has moved on.
+        $this->travel(61)->minutes();
+        $this->assertSame([], $stats->alerts());
     }
 
     public function test_a_ride_nobody_accepts_counts_as_no_driver(): void

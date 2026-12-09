@@ -34,6 +34,9 @@ class SystemConfigController extends Controller
         'RETENTION_GPS_TRACK_DAYS' => ['required', 'integer', 'between:0,36500'],
         'RETENTION_HELP_REQUEST_DAYS' => ['required', 'integer', 'between:0,36500'],
         'RETENTION_AUDIT_LOG_DAYS' => ['required', 'integer', 'between:0,36500'],
+        'DISPATCH_ALERT_NO_DRIVER_PERCENT' => ['required', 'integer', 'between:0,100'],
+        'DISPATCH_ALERT_TIMEOUT_PERCENT' => ['required', 'integer', 'between:0,100'],
+        'DISPATCH_ALERT_MIN_RIDES' => ['required', 'integer', 'between:1,1000'],
     ];
 
     public function index(): View

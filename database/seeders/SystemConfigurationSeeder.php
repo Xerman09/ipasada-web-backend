@@ -34,6 +34,9 @@ class SystemConfigurationSeeder extends Seeder
             'SUPPORT_REMINDER_HOURS' => ['6', 'Hours before the deadline when the team handling a request gets a reminder.'],
             'COMPLAINT_REVIEW_COUNT' => ['3', 'Complaints about one driver that open a conduct review for the TODA and admins.'],
             'COMPLAINT_REVIEW_DAYS' => ['30', 'Days counted for the conduct review above.'],
+            'DISPATCH_ALERT_NO_DRIVER_PERCENT' => ['25', 'Email an alert when this share (%) of rides in a town found no driver in the last hour. 0 turns it off.'],
+            'DISPATCH_ALERT_TIMEOUT_PERCENT' => ['50', 'Email an alert when this share (%) of ride offers in a town timed out in the last hour. 0 turns it off.'],
+            'DISPATCH_ALERT_MIN_RIDES' => ['5', 'Rides a town needs in the last hour before the two dispatch alerts above can go out.'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 
