@@ -11,6 +11,7 @@ use App\Exceptions\DispatchException;
 use App\Jobs\CheckDriverOfferTimeoutJob;
 use App\Models\Booking;
 use App\Models\DispatchLog;
+use App\Models\DispatchMiss;
 use App\Models\Payment;
 use App\Models\ScheduledRide;
 use App\Models\SystemConfiguration;
@@ -175,9 +176,32 @@ class DispatchService
             return $this->joinTrip($trip, $base, $passenger, $data['payment_method']);
         }
 
-        $terminal = $type === 'WERIDE' ? $this->terminalAt($pickup, $areaToda) : $this->nearestTerminalForArea($areaToda, $pickup);
+        return $this->countingMisses($areaToda->id, function () use ($type, $pickup, $areaToda, $base, $passenger, $data) {
+            $terminal = $type === 'WERIDE' ? $this->terminalAt($pickup, $areaToda) : $this->nearestTerminalForArea($areaToda, $pickup);
 
-        return $this->offerToQueue($terminal, $base, $passenger, $data['payment_method']);
+            return $this->offerToQueue($terminal, $base, $passenger, $data['payment_method']);
+        });
+    }
+
+    /**
+     * Phase 32.3: runs a booking step and records a "no driver" refusal as a dispatch miss.
+     * Called outside the booking transaction, so the record survives its rollback.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $step
+     * @return T
+     */
+    private function countingMisses(string $todaId, callable $step): mixed
+    {
+        try {
+            return $step();
+        } catch (DispatchException $e) {
+            if ($e->reason === DispatchException::NO_DRIVER) {
+                DispatchMiss::record($todaId, DispatchMiss::NONE_WAITING);
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -234,9 +258,8 @@ class DispatchService
             return $booking;
         }
 
-        $terminal = $this->nearestTerminalForArea($ride->toda, $ride->pickupPoint());
-
-        return $this->offerToQueue($terminal, $base, $passenger, 'CASH')['booking'];
+        return $this->countingMisses($ride->toda_id, fn () => $this->offerToQueue(
+            $this->nearestTerminalForArea($ride->toda, $ride->pickupPoint()), $base, $passenger, 'CASH')['booking']);
     }
 
     /**
@@ -252,19 +275,19 @@ class DispatchService
      */
     public function dispatchAssisted(User $account, array $base, Terminal $terminal): Booking
     {
-        return $this->offerToQueue($terminal, $base + [
+        return $this->countingMisses($terminal->toda_id, fn () => $this->offerToQueue($terminal, $base + [
             'passenger_id' => $account->id,
             'trip_type' => 'IRIDE',
             'origin_risk_score' => 0,
             'boarding_pin' => self::boardingPin(),
             'share_token' => Str::random(64),
-        ], $account, 'CASH')['booking'];
+        ], $account, 'CASH')['booking']);
     }
 
     /** Phase 21: the nearest terminal of one TODA with a waiting driver (for phoned-in bookings). */
     public function nearestTodaTerminalWithDriver(string $todaId, Point $pickup): Terminal
     {
-        return $this->nearestTerminalWithDriver($pickup, [], $todaId);
+        return $this->countingMisses($todaId, fn () => $this->nearestTerminalWithDriver($pickup, [], $todaId));
     }
 
     /** Offers the booking to the first WAITING driver at the terminal, under the queue lock. */
@@ -453,6 +476,7 @@ class DispatchService
             $booking->update(['status' => 'CANCELLED']);
             $booking->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
         });
+        DispatchMiss::record($booking->toda_id, DispatchMiss::NONE_ACCEPTED, $booking->id);
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', $message);
     }
 
@@ -537,8 +561,9 @@ class DispatchService
         // Phase 24: the errand fee is added to the fare (rewards come off the ride part only).
         $pay = round($quote->total - $off + (float) ($errand['errand_fee'] ?? 0), 2);
 
-        $booking = DB::transaction(function () use ($attributes, $quote, $off, $points, $voucher, $pay, $passenger, $paymentMethod, $rewards, $errand) {
+        $booking = DB::transaction(function () use ($todaId, $attributes, $quote, $off, $points, $voucher, $pay, $passenger, $paymentMethod, $rewards, $errand) {
             $booking = Booking::create($attributes + [
+                'toda_id' => $todaId,
                 'calculated_fare' => $pay,
                 'discount_type' => $quote->discountType,
                 'discount_amount_applied' => $quote->discountAmount,

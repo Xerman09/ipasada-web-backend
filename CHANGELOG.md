@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Dispatch numbers on System health (Phase 32.3).** A new "Dispatch, last 7 days" section shows,
+  by town and by hour of the day: rides asked for, rides that found no driver (nobody waiting, or
+  nobody accepted), the average time to the first offer and to a driver accepting, and offers
+  that timed out. Admins limited to some towns only see theirs. To count this:
+  - bookings now record their TODA (`bookings.toda_id`; older rides get their trip's TODA);
+  - a new `dispatch_misses` table records each ride that found no driver, including refusals
+    that made no booking at all, which left no trace before.
+  Tested in `DispatchTest` and `ContentAndHealthTest`.
+
 - **Static checks pass again.** Larastan (run in CI) found 5 problems in code from Phases 31.4
   and 32.1: the load test account command in `routes/console.php`, and the driver's town lookup
   in `AuthController`. Both are fixed without changing what they do.

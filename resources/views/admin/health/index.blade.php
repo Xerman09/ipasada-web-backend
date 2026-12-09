@@ -44,6 +44,8 @@
         @endforeach
     </div>
 
+    @include('admin.health._dispatch')
+
     <div class="mb-6 grid gap-6 lg:grid-cols-2">
         <section class="card overflow-hidden">
             <div class="p-6">

@@ -9,6 +9,7 @@ use App\Events\TerminalQueueUpdated;
 use App\Jobs\CheckDriverOfferTimeoutJob;
 use App\Models\Booking;
 use App\Models\DispatchLog;
+use App\Models\DispatchMiss;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\PassengerProfile;
@@ -17,6 +18,7 @@ use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\DispatchStatsService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +91,74 @@ class DispatchTest extends TestCase
         foreach (DispatchLog::whereNull('outcome')->pluck('id') as $id) {
             app()->call([new CheckDriverOfferTimeoutJob($id), 'handle']);
         }
+    }
+
+    /** Books an iRide from just north of the terminal; returns the response. */
+    private function bookRide(string $phone)
+    {
+        $passenger = User::create(['full_name' => 'Rider '.$phone, 'phone_number' => $phone, 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        PassengerProfile::create(['user_id' => $passenger->id, 'kyc_tier' => 'TIER_2_VERIFIED']);
+        $t = $this->terminal->location;
+        $key = (string) Str::uuid();
+        $this->redisKeys[] = 'idempotency:booking:'.$passenger->id.':'.hash('sha256', $key);
+        $this->app['auth']->forgetGuards();
+
+        return $this->actingAs($passenger, 'sanctum')->withHeader('Idempotency-Key', $key)->postJson('/api/v1/passenger/bookings', [
+            'trip_type' => 'IRIDE', 'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
+            'dropoff_latitude' => $t->latitude + 0.02, 'dropoff_longitude' => $t->longitude, 'payment_method' => 'CASH',
+            'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
+        ]);
+    }
+
+    /** Phase 32.3: rides with no driver, offers timed out and time to accept, by town and hour. */
+    public function test_dispatch_numbers_by_town_and_hour(): void
+    {
+        $town = $this->terminal->toda->lgu_municipality;
+        $stats = app(DispatchStatsService::class);
+
+        // 2 PM: nobody is waiting, so the ride is refused and counted as a miss.
+        $this->bookRide('+639004000081')->assertStatus(409)->assertJsonPath('reason', 'NO_DRIVER_AVAILABLE');
+        $this->assertSame(1, DispatchMiss::where('reason', DispatchMiss::NONE_WAITING)->where('toda_id', $this->terminal->toda_id)->count());
+
+        // Two drivers join. Ana lets the next ride time out; Ben accepts it 25 seconds after booking.
+        $this->driver('Ana', 1);
+        $ben = $this->driver('Ben', 2);
+        $bookingId = $this->bookRide('+639004000082')->assertCreated()->json('booking.id');
+        $this->assertSame($this->terminal->toda_id, Booking::find($bookingId)->toda_id, 'bookings remember their TODA');
+        $this->after20Seconds();
+        $this->travel(5)->seconds();
+        $offer = DispatchLog::whereNull('outcome')->firstOrFail();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($ben, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+
+        $row = $stats->byTown(null)->firstWhere('key', $town);
+        $this->assertSame(2, $row['requests']);
+        $this->assertSame(1, $row['no_driver']);
+        $this->assertSame(50.0, $row['no_driver_rate']);
+        $this->assertSame(2, $row['offers']);
+        $this->assertSame(1, $row['timed_out']);
+        $this->assertSame(0, $row['first_offer_s']);
+        $this->assertSame(25, $row['accept_s']);
+
+        $this->assertSame([14], $stats->byHour(null)->pluck('key')->all(), 'grouped by the hour in Manila time');
+        $this->assertSame(['requests' => 2, 'no_driver' => 1, 'timed_out' => 1, 'offers' => 2, 'no_driver_rate' => 50.0], $stats->totals(null));
+        $this->assertTrue($stats->byTown(collect(['Another Town']))->isEmpty(), 'an admin of another town sees none of it');
+    }
+
+    public function test_a_ride_nobody_accepts_counts_as_no_driver(): void
+    {
+        $this->driver('Ana', 1);
+        $bookingId = $this->bookRide('+639004000083')->assertCreated()->json('booking.id');
+
+        // Ana, the only driver, lets it run out: nobody else is left, so the booking is given up.
+        $this->after20Seconds();
+
+        $this->assertSame('CANCELLED', Booking::find($bookingId)->status);
+        $this->assertSame(1, DispatchMiss::where('reason', DispatchMiss::NONE_ACCEPTED)->where('booking_id', $bookingId)->count());
+        $row = app(DispatchStatsService::class)->byTown(null)->first();
+        $this->assertSame(1, $row['requests']);
+        $this->assertSame(1, $row['no_driver']);
+        $this->assertNull($row['accept_s']);
     }
 
     public function test_20_second_offer_timeout_rotates_the_queue_until_someone_accepts(): void

@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\DispatchMiss;
 use App\Models\HelpArticle;
 use App\Models\LegalDocument;
+use App\Models\Toda;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Services\LegalContentService;
@@ -115,6 +117,14 @@ class ContentAndHealthTest extends TestCase
 
         SystemHealthService::beat();
         $this->get('/admin/health')->assertSee('Running');
+
+        // Phase 32.3: dispatch numbers by town and hour.
+        $this->get('/admin/health')->assertSee('Dispatch, last 7 days')->assertSee('No rides in this period');
+        $toda = Toda::firstOrFail();
+        DispatchMiss::record($toda->id, DispatchMiss::NONE_WAITING);
+        $this->get('/admin/health?town='.urlencode($toda->lgu_municipality))->assertOk()
+            ->assertSee('1 rides asked for')->assertSee('1 found no driver (100%)')
+            ->assertSee($toda->lgu_municipality)->assertSee(now()->format('g A'));
 
         $uuid = DB::table('failed_jobs')->value('uuid');
         $this->post("/admin/health/jobs/{$uuid}/forget")->assertSessionHas('status');

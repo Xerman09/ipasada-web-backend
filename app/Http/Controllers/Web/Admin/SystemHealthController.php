@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\SystemActivityLog;
 use App\Services\ActivityLoggerService;
 use App\Services\BackupService;
+use App\Services\DispatchStatsService;
 use App\Services\GoLiveChecklist;
 use App\Services\SystemHealthService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
@@ -18,9 +21,19 @@ class SystemHealthController extends Controller
 {
     public function __construct(private SystemHealthService $health) {}
 
-    public function index(GoLiveChecklist $checklist, BackupService $backups): View
+    public function index(Request $request, GoLiveChecklist $checklist, BackupService $backups, DispatchStatsService $dispatch): View
     {
+        // Phase 32.3: dispatch numbers, only for the towns this admin covers.
+        $towns = TownScope::towns($request->user());
+        $town = TownScope::names($request->user())->contains($request->query('town')) ? (string) $request->query('town') : null;
+
         return view('admin.health.index', [
+            'dispatchTotals' => $dispatch->totals($towns),
+            'dispatchByTown' => $dispatch->byTown($towns),
+            'dispatchByHour' => $dispatch->byHour($towns, $town),
+            'dispatchTown' => $town,
+            'dispatchTowns' => TownScope::names($request->user()),
+            'dispatchDays' => DispatchStatsService::DAYS,
             'checklist' => collect($checklist->items())->groupBy('group'),
             'backups' => collect(rescue(fn () => $backups->list(), [], false))->take(6),
             'lastBackup' => $checklist->lastBackup(),
