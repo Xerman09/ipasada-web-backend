@@ -54,6 +54,11 @@ export default function () {
   const jitter = () => (Math.random() - 0.5) * 0.004; // about ±200 m
   const pickup = { latitude: LAT + jitter(), longitude: LNG + jitter() };
   const dropoff = { latitude: LAT + 0.015 + jitter(), longitude: LNG + jitter() };
+  const trip = {
+    pickup_latitude: pickup.latitude, pickup_longitude: pickup.longitude,
+    dropoff_latitude: dropoff.latitude, dropoff_longitude: dropoff.longitude,
+  };
+  const gps = { booker_latitude: pickup.latitude, booker_longitude: pickup.longitude, gps_accuracy_meters: 8, is_mock_gps: false };
 
   // 1. Ride tab.
   http.get(`${BASE}/announcements`, { ...headers(token), tags: { step: 'home' } });
@@ -63,7 +68,8 @@ export default function () {
   // 2. Fare estimate.
   const estimate = http.post(
     `${BASE}/passenger/fare-estimate`,
-    JSON.stringify({ pickup_latitude: pickup.latitude, pickup_longitude: pickup.longitude, dropoff_latitude: dropoff.latitude, dropoff_longitude: dropoff.longitude }),
+    // The same GPS fields as booking: the estimate runs the same pickup checks.
+    JSON.stringify({ ...trip, ...gps, payment_method: 'CASH' }),
     { ...headers(token), tags: { step: 'estimate' } },
   );
   check(estimate, { 'estimate 200': (r) => r.status === 200 });
@@ -74,10 +80,7 @@ export default function () {
     `${BASE}/passenger/bookings`,
     JSON.stringify({
       trip_type: Math.random() < 0.7 ? 'IRIDE' : 'WERIDE',
-      pickup_latitude: pickup.latitude, pickup_longitude: pickup.longitude,
-      dropoff_latitude: dropoff.latitude, dropoff_longitude: dropoff.longitude,
-      booker_latitude: pickup.latitude, booker_longitude: pickup.longitude,
-      gps_accuracy_meters: 8, is_mock_gps: false, payment_method: 'CASH',
+      ...trip, ...gps, payment_method: 'CASH',
     }),
     { ...headers(token, { 'Idempotency-Key': uuidv4() }), tags: { step: 'book' } },
   );

@@ -31,6 +31,30 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame(0, User::where('phone_number', 'like', '+63999%')->count());
     }
 
+    public function test_load_test_accounts_are_removed_afterwards_and_real_ones_are_never_touched(): void
+    {
+        $file = 'storage/framework/testing/loadtest-tokens.txt';
+        $this->artisan("itrike:loadtest:tokens 2 --file={$file}")->assertSuccessful();
+        $this->assertCount(2, file(base_path($file), FILE_SKIP_EMPTY_LINES));
+
+        $this->artisan("itrike:loadtest:cleanup --file={$file}")->assertSuccessful();
+        $this->assertSame(0, User::where('full_name', 'like', 'Load Test %')->count());
+        $this->assertFileDoesNotExist(base_path($file));
+
+        // Runs again after a clean-up, reusing the removed accounts.
+        $this->artisan("itrike:loadtest:tokens 2 --file={$file}")->assertSuccessful();
+        $this->assertSame(2, User::where('full_name', 'like', 'Load Test %')->count());
+        $this->artisan("itrike:loadtest:cleanup --file={$file}")->assertSuccessful();
+
+        // 0999 is a real prefix: a real account on a load test number stops the command.
+        $real = User::create(['full_name' => 'Real Person', 'phone_number' => '+639990000003', 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        $this->artisan("itrike:loadtest:tokens 3 --file={$file}")->assertFailed();
+        $this->assertSame(0, $real->tokens()->count());
+        $this->assertSame(0, User::where('full_name', 'like', 'Load Test %')->count(), 'nothing was made');
+        $this->artisan("itrike:loadtest:cleanup --file={$file}")->assertSuccessful();
+        $this->assertNotNull(User::find($real->id));
+    }
+
     public function test_the_portal_sends_a_content_security_policy_and_loads_nothing_from_outside(): void
     {
         $this->withoutVite();

@@ -5,6 +5,17 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Load test fixed and ready for staging (Phase 31.4).** The peak-hour load test's fare-estimate
+  request left out the GPS fields the app sends, so every estimate failed and the test could never
+  pass its 1% error limit. Now it sends the same fields as booking. New
+  `php artisan itrike:loadtest:cleanup` removes the test passengers and revokes their tokens.
+  `itrike:loadtest:tokens` now makes nothing when one of its +63999 numbers belongs to a real
+  account (0999 is a real network prefix); before, it would have made a token for that person's
+  account. New `LoadPathQueryBudgetTest` caps the database queries of each request the load test
+  makes, so a slow change is caught before a load test. `loadtest/README.md` says how to run it
+  and keeps the results. Measured one request at a time on a local PC, nothing was slow (booking
+  190 ms). The real run with k6 against staging is still to do.
+
 - **Staging secrets (Phase 31.2).** New `deploy/env.staging.example` with staging's own keys,
   database, Redis databases and Reverb port, and a "Secrets" section in `docs/STAGING.md`: nothing
   is copied from production, so a leaked staging `.env` cannot open production. New
