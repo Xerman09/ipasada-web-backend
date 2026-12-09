@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Outside security test brief (Phase 31.8).** New `docs/OUTSIDE_SECURITY_TEST.md` for the person
+  who will try to break staging before launch. It covers the rules (staging only, no denial of
+  service), the focus areas (TODA scoping, staff roles, admins per town, the payment, release and
+  SMS webhooks, the booking API, sign-in and uploads), the test accounts to make for each role
+  and town, and what to do with the findings. `docs/SECURITY_REVIEW.md` now has an "Outside test
+  findings" table and marks the off-server backup and `.env` items done. The test itself still
+  needs the staging server and a tester.
+
 - **Stricter portal security policy (Phase 31.6).** The portal now runs Alpine's CSP build, so
   its Content Security Policy no longer allows `'unsafe-eval'`. Scripts in `onclick`/`onchange`
   attributes and `javascript:` links are blocked too (`script-src-attr 'none'`). An injected

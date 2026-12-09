@@ -62,11 +62,23 @@ Before launch, have someone outside the team try to break a staging copy.
    `POST /passenger/bookings/{id}/cancel`, and a Cancel button in the app (tested in
    `PassengerCancelTest`).
 4. **Outside test.** Ask someone outside the team to try to break a staging copy before launch,
-   especially TODA scoping, staff roles and the payment webhooks.
-5. **Off-server backups and secrets** (from Phase 11):
-   - keep backups on another machine or S3;
-   - keep `.env` readable only by the web user;
-   - rotate the Semaphore, FCM and webhook secrets if they ever leak.
+   especially TODA scoping, staff roles and the payment webhooks. The brief, rules and the
+   accounts to make are in `docs/OUTSIDE_SECURITY_TEST.md` (Phase 31.8). Not run yet: it needs
+   the staging server and a tester.
+5. ~~**Off-server backups and secrets**~~ (from Phase 11), done in Phase 31:
+   - ~~keep backups on another machine or S3~~: `BACKUP_COPY_DISK`, and the weekly restore check
+     reads the copy (31.5);
+   - ~~keep `.env` readable only by the web user~~: preflight fails otherwise (31.2);
+   - rotate the Semaphore, FCM and webhook secrets if they ever leak. Staging has its own, so a
+     staging leak does not touch production (31.2).
+
+## Outside test findings
+
+Filled in after the outside test (`docs/OUTSIDE_SECURITY_TEST.md`). One row per finding.
+
+| # | Found | Area | What | Severity | Fixed in | Test |
+|---|---|---|---|---|---|---|
+| | | | Not run yet | | | |
 
 ## Load and end-to-end tests
 
@@ -76,6 +88,7 @@ Before launch, have someone outside the team try to break a staging copy.
 - **Load:** `loadtest/peak-hour.js` is a k6 script for a staging copy. It ramps to 150
   passengers booking at once, and its pass marks are 95% of requests under 800 ms with under 1%
   errors. Make test passengers on staging with `php artisan itrike:loadtest:tokens 200`, which
-  refuses to run in production. It has not been run yet because k6 is not installed here.
+  refuses to run in production, and remove them with `itrike:loadtest:cleanup`. Steps and
+  results: `loadtest/README.md`. It has not been run with k6 yet (31.4 fixed the script).
 - **On real phones:** taps and screens in the two apps (for example with Maestro on an Android
   emulator) are not automated yet. They need an emulator or a test phone set up first.
