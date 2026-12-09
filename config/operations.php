@@ -9,6 +9,10 @@ return [
         // Filesystem disk the backups are written to ("local" = storage/app/private/backups).
         'disk' => env('BACKUP_DISK', 'local'),
         'path' => env('BACKUP_PATH', 'backups'),
+        // A second disk on another machine (normally "backups_offsite", see config/filesystems.php).
+        // Every backup is copied there, and the weekly restore check reads the copy, so the copy is
+        // proven to work. Empty: no copy.
+        'copy_disk' => env('BACKUP_COPY_DISK'),
         // Days of daily backups to keep.
         'keep_days' => (int) env('BACKUP_KEEP_DAYS', 14),
         // Hours after which the last good backup counts as too old (health page, alerts).

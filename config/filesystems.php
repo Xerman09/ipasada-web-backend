@@ -102,6 +102,25 @@ return [
 
     'links' => [
         public_path('storage') => storage_path('app/public'),
+        /*
+         | Off-server copy of the nightly backups (BACKUP_COPY_DISK=backups_offsite). Any S3-compatible
+         | storage: AWS S3, Backblaze B2, Wasabi, DigitalOcean Spaces, or MinIO on another machine
+         | (BACKUP_S3_ENDPOINT). Use its own bucket and a key that can only reach that bucket.
+         */
+        'backups_offsite' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_KEY'),
+            'secret' => env('BACKUP_S3_SECRET'),
+            'region' => env('BACKUP_S3_REGION', 'ap-southeast-1'),
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('BACKUP_S3_PATH_STYLE', false),
+            'visibility' => 'private',
+            'options' => ['ServerSideEncryption' => 'AES256'],
+            'throw' => true,
+            'report' => true,
+        ],
+
     ],
 
 ];

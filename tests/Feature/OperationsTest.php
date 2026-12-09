@@ -13,6 +13,7 @@ use App\Services\SmsService;
 use App\Services\SystemHealthService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -65,6 +66,59 @@ class OperationsTest extends TestCase
         $this->assertFalse($disk->exists('backups/ipasada-db-20200101-020000.sql.gz'), 'older than 14 days is pruned');
         $this->assertDatabaseHas('system_activity_logs', ['action' => 'backup_completed']);
         $this->assertCount(1, app(BackupService::class)->list() ? array_filter(app(BackupService::class)->list(), fn ($b) => str_ends_with($b['path'], '.sql.gz')) : []);
+    }
+
+    public function test_backups_are_copied_off_the_server(): void
+    {
+        config(['operations.backups.copy_disk' => 'offsite-test']);
+        config(['filesystems.disks.offsite-test' => ['driver' => 'local', 'root' => storage_path('framework/testing/disks/offsite-test')]]);
+        $offsite = Storage::fake('offsite-test');
+        $offsite->put('backups/ipasada-db-20200101-020000.sql.gz', 'old');
+
+        $this->artisan('itrike:backup')->expectsOutputToContain('Copied off the server to: offsite-test')->assertSuccessful();
+
+        $local = collect(Storage::disk('backups-test')->files('backups'));
+        $this->assertNotEmpty($local);
+        foreach ($local as $file) {
+            $this->assertTrue($offsite->exists($file), "{$file} was copied");
+            $this->assertSame(Storage::disk('backups-test')->size($file), $offsite->size($file));
+        }
+        $this->assertFalse($offsite->exists('backups/ipasada-db-20200101-020000.sql.gz'), 'old copies are pruned too');
+        $this->assertSame('offsite-test', SystemActivityLog::where('action', 'backup_completed')->latest()->first()->new_values['copied_to']);
+
+        $this->app['env'] = 'production';
+        $copy = collect(app(GoLiveChecklist::class)->items())->firstWhere('label', 'Off-server copy');
+        $this->assertSame('ok', $copy['status']);
+    }
+
+    public function test_a_failed_copy_keeps_the_local_backup_and_alerts(): void
+    {
+        config(['mail.default' => 'array']);
+        Cache::flush();
+        config(['operations.backups.copy_disk' => 'offsite-test', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        $broken = \Mockery::mock(Filesystem::class);
+        $broken->shouldReceive('writeStream')->andThrow(new \RuntimeException('Could not reach the bucket'));
+        Storage::set('offsite-test', $broken);
+
+        $this->artisan('itrike:backup')->expectsOutputToContain('Not copied off the server: Could not reach the bucket')->assertSuccessful();
+
+        $this->assertNotEmpty(Storage::disk('backups-test')->files('backups'), 'the local backup is kept');
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'backup_copy_failed']);
+        $subjects = collect(app('mail.manager')->mailer('array')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage()->getSubject())->all();
+        $this->assertSame(['[iPasada] Backups were not copied off the server'], $subjects);
+
+        $this->app['env'] = 'production';
+        $copy = collect(app(GoLiveChecklist::class)->items())->firstWhere('label', 'Off-server copy');
+        $this->assertSame('fail', $copy['status']);
+        $this->assertStringContainsString('Could not reach the bucket', $copy['detail']);
+    }
+
+    public function test_production_without_an_off_server_copy_fails_preflight(): void
+    {
+        config(['operations.backups.disk' => 'local', 'operations.backups.copy_disk' => null]);
+        $this->app['env'] = 'production';
+        $copy = collect(app(GoLiveChecklist::class)->items())->firstWhere('label', 'Off-server copy');
+        $this->assertSame('fail', $copy['status']);
     }
 
     public function test_preflight_checklist_and_health_page(): void

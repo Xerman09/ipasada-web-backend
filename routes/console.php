@@ -130,11 +130,16 @@ Artisan::command('itrike:backup', function (BackupService $backups) {
     $this->info('Database: '.$r['database'].' ('.number_format($r['database_bytes'] / 1024, 1).' KB)');
     $this->info('Vault: '.($r['vault'] ? $r['vault'].' ('.number_format($r['vault_bytes'] / 1024, 1).' KB)' : 'not archived (empty or on S3)'));
     $this->info("Old backups removed: {$r['pruned']}");
+    if ($r['copied_to']) {
+        $this->info("Copied off the server to: {$r['copied_to']}");
+    } elseif ($r['copy_error']) {
+        $this->error("Not copied off the server: {$r['copy_error']}");
+    }
 })->purpose('Back up the database and the private document vault');
 
 Artisan::command('itrike:backup:check', function (BackupService $backups) {
     $r = $backups->checkRestore();
-    $this->info("Restored {$r['file']}: {$r['tables']} tables, ".number_format($r['rows']).' rows.');
+    $this->info("Restored {$r['file']} from the {$r['disk']} disk: {$r['tables']} tables, ".number_format($r['rows']).' rows.');
     foreach ($r['mismatches'] as $m) {
         $this->error($m);
     }

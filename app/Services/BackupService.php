@@ -13,8 +13,12 @@ use RuntimeException;
  * and works the same on Windows and Linux) and the private document vault as a zip when it is on
  * local disk (an S3 vault relies on the bucket's own versioning). Old backups are pruned.
  *
+ * With BACKUP_COPY_DISK set, every backup is also copied to that disk (another machine or S3), so
+ * losing the server does not lose the backups. A failed copy keeps the local backup and alerts.
+ *
  * checkRestore() loads the newest dump into a scratch database, compares row counts with the live
- * database and drops it again: a backup is only trusted once it has been restored.
+ * database and drops it again: a backup is only trusted once it has been restored. It reads the
+ * off-server copy when there is one, which proves the copy can be restored too.
  */
 class BackupService
 {
@@ -22,7 +26,7 @@ class BackupService
 
     public function __construct(private ActivityLoggerService $logger) {}
 
-    /** @return array{database: string, database_bytes: int, vault: ?string, vault_bytes: ?int, pruned: int} */
+    /** @return array{database: string, database_bytes: int, vault: ?string, vault_bytes: ?int, pruned: int, copied_to: ?string, copy_error: ?string} */
     public function run(): array
     {
         $stamp = now()->format('Ymd-His');
@@ -39,22 +43,72 @@ class BackupService
             @unlink($tmp);
 
             [$vaultName, $vaultBytes] = $this->archiveVault("{$dir}/ipasada-vault-{$stamp}.zip");
-            $pruned = $this->prune();
+            $pruned = $this->prune(config('operations.backups.disk'));
         } catch (\Throwable $e) {
             $this->logger->log('backup_failed', null, null, ['error' => Str::limit($e->getMessage(), 300)]);
             throw $e;
         }
 
-        $result = ['database' => $dbName, 'database_bytes' => $dbBytes, 'vault' => $vaultName, 'vault_bytes' => $vaultBytes, 'pruned' => $pruned];
+        [$copiedTo, $copyError] = $this->copyOffServer(array_filter([$dbName, $vaultName]));
+
+        $result = ['database' => $dbName, 'database_bytes' => $dbBytes, 'vault' => $vaultName, 'vault_bytes' => $vaultBytes, 'pruned' => $pruned,
+            'copied_to' => $copiedTo, 'copy_error' => $copyError];
         $this->logger->log('backup_completed', null, null, $result);
 
         return $result;
     }
 
-    /** Backups on the backup disk, newest first. @return list<array{path: string, bytes: int, at: Carbon}> */
-    public function list(): array
+    /** The off-server disk, or null when backups are not copied. */
+    public static function copyDisk(): ?string
     {
-        $disk = Storage::disk(config('operations.backups.disk'));
+        $copy = config('operations.backups.copy_disk');
+
+        return $copy && $copy !== config('operations.backups.disk') ? $copy : null;
+    }
+
+    /**
+     * Copies the new files to the off-server disk and prunes old copies there. Never throws: the
+     * local backup is still good, so a failed copy is logged and alerted instead.
+     *
+     * @param  list<string>  $files
+     * @return array{0: ?string, 1: ?string} the disk copied to, and the error if it failed
+     */
+    private function copyOffServer(array $files): array
+    {
+        $copy = self::copyDisk();
+        if (! $copy) {
+            return [null, null];
+        }
+
+        try {
+            $from = Storage::disk(config('operations.backups.disk'));
+            $to = Storage::disk($copy);
+            foreach ($files as $file) {
+                $to->writeStream($file, $in = $from->readStream($file));
+                if (is_resource($in)) {
+                    fclose($in);
+                }
+                if ($to->size($file) !== $from->size($file)) {
+                    throw new RuntimeException("{$file} has a different size on {$copy}.");
+                }
+            }
+            $this->prune($copy);
+
+            return [$copy, null];
+        } catch (\Throwable $e) {
+            $error = Str::limit($e->getMessage(), 300);
+            $this->logger->log('backup_copy_failed', null, null, ['disk' => $copy, 'error' => $error]);
+            AlertService::problem('backup-copy', 'Backups were not copied off the server',
+                "Last night's backup was saved on the server but could not be copied to {$copy}: {$error}");
+
+            return [null, $error];
+        }
+    }
+
+    /** Backups on the backup disk (or another), newest first. @return list<array{path: string, bytes: int, at: Carbon}> */
+    public function list(?string $diskName = null): array
+    {
+        $disk = Storage::disk($diskName ?? config('operations.backups.disk'));
 
         return collect($disk->files(trim(config('operations.backups.path'), '/')))
             ->filter(fn ($f) => preg_match('/ipasada-(db|vault)-\d{8}-\d{6}\.(sql\.gz|zip)$/', $f))
@@ -66,12 +120,13 @@ class BackupService
      * Restores the newest database dump into "<database>_restore_check" and compares every
      * table's row count with the live database (live rows written since the backup may be more).
      *
-     * @return array{file: string, tables: int, rows: int, mismatches: list<string>}
+     * @return array{file: string, disk: string, tables: int, rows: int, mismatches: list<string>}
      */
     public function checkRestore(): array
     {
-        $latest = collect($this->list())->first(fn ($b) => str_ends_with($b['path'], '.sql.gz'))
-            ?? throw new RuntimeException('There is no database backup to check yet.');
+        $source = self::copyDisk() ?? config('operations.backups.disk');
+        $latest = collect($this->list($source))->first(fn ($b) => str_ends_with($b['path'], '.sql.gz'))
+            ?? throw new RuntimeException("There is no database backup on the {$source} disk to check yet.");
         $live = DB::connection()->getDatabaseName();
         $scratch = $live.'_restore_check';
         $pdo = DB::connection()->getPdo();
@@ -82,7 +137,7 @@ class BackupService
             $pdo->exec("USE `{$scratch}`");
 
             $tmp = tempnam(sys_get_temp_dir(), 'ipasada-restore');
-            file_put_contents($tmp, Storage::disk(config('operations.backups.disk'))->readStream($latest['path']));
+            file_put_contents($tmp, Storage::disk($source)->readStream($latest['path']));
             $gz = gzopen($tmp, 'rb');
             $statement = '';
             while (($line = gzgets($gz)) !== false) {
@@ -116,7 +171,7 @@ class BackupService
             $pdo->exec("DROP DATABASE IF EXISTS `{$scratch}`");
         }
 
-        $result = ['file' => $latest['path'], 'tables' => $restored->count(), 'rows' => $rows, 'mismatches' => $mismatches];
+        $result = ['file' => $latest['path'], 'disk' => $source, 'tables' => $restored->count(), 'rows' => $rows, 'mismatches' => $mismatches];
         $this->logger->log($mismatches ? 'backup_restore_check_failed' : 'backup_restore_checked', null, null, $result);
 
         return $result;
@@ -202,11 +257,11 @@ class BackupService
         return [$name, $bytes];
     }
 
-    private function prune(): int
+    private function prune(string $diskName): int
     {
         $cutoff = now()->subDays(max(1, config('operations.backups.keep_days')));
-        $disk = Storage::disk(config('operations.backups.disk'));
-        $old = collect($this->list())->filter(fn ($b) => $b['at']->lt($cutoff))->pluck('path')->all();
+        $disk = Storage::disk($diskName);
+        $old = collect($this->list($diskName))->filter(fn ($b) => $b['at']->lt($cutoff))->pluck('path')->all();
         if ($old) {
             $disk->delete($old);
         }

@@ -47,7 +47,7 @@ class GoLiveChecklist
 
             ['Backups', 'Last backup', $backup && $backup->gt(now()->subHours($staleHours)) ? 'ok' : 'fail', $backup ? 'Made '.$backup->diffForHumans().'.' : 'None yet. Run php artisan itrike:backup, and keep the scheduler running.'],
             ['Backups', 'Restore check', ! $restore ? 'warn' : ($restore->action === 'backup_restore_checked' ? 'ok' : 'fail'), ! $restore ? 'Never checked. Run php artisan itrike:backup:check.' : ($restore->action === 'backup_restore_checked' ? 'Last backup restored cleanly '.$restore->created_at->diffForHumans().'.' : 'The last restore check found problems. See the audit trail.')],
-            ['Backups', 'Off-server copy', config('operations.backups.disk') === 'local' ? 'warn' : 'ok', config('operations.backups.disk') === 'local' ? 'Backups stay on this server. Set BACKUP_DISK to an S3 disk, or copy storage/app/private/backups elsewhere every night.' : 'Backups go to the '.config('operations.backups.disk').' disk.'],
+            ['Backups', 'Off-server copy', ...$this->offServerCopy($prod)],
 
             ['Services', 'SMS (Semaphore)', ! $credits['configured'] ? ($prod ? 'fail' : 'warn') : ($credits['credits'] === null ? 'warn' : ($credits['credits'] < config('operations.sms_low_credits') ? 'warn' : 'ok')),
                 ! $credits['configured'] ? 'SEMAPHORE_API_KEY is empty: sign-in codes and SOS texts are not sent.' : ($credits['credits'] === null ? 'Key set, but the credit balance could not be read.' : number_format($credits['credits']).' credits left.')],
@@ -62,6 +62,23 @@ class GoLiveChecklist
         ];
 
         return array_map(fn ($i) => ['group' => $i[0], 'label' => $i[1], 'status' => $i[2], 'detail' => $i[3]], $items);
+    }
+
+    /** @return array{0: string, 1: string} status and detail */
+    private function offServerCopy(bool $live): array
+    {
+        $copy = BackupService::copyDisk();
+        if (! $copy) {
+            return config('operations.backups.disk') === 'local'
+                ? [$live ? 'fail' : 'warn', 'Backups stay on this server and are lost with it. Set BACKUP_COPY_DISK=backups_offsite and the BACKUP_S3_* values (docs/DEPLOY.md).']
+                : ['ok', 'Backups go straight to the '.config('operations.backups.disk').' disk.'];
+        }
+        $last = SystemActivityLog::where('action', 'backup_completed')->latest()->first();
+        if ($last && ($last->new_values['copy_error'] ?? null)) {
+            return ['fail', "The last backup could not be copied to {$copy}: ".$last->new_values['copy_error']];
+        }
+
+        return ['ok', "Every backup is copied to the {$copy} disk, and the restore check reads that copy."];
     }
 
     /** "private" (no access for other users), "open" (others can read it) or "unknown" (Windows, no file). */

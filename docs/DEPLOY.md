@@ -88,14 +88,30 @@ tasks as running, and `php artisan itrike:preflight` lists anything still missin
 
 - `php artisan itrike:backup` saves the database (gzipped SQL) and the document vault (zip, when
   it is on local disk) to `storage/app/private/backups`, and keeps 14 days. It runs nightly at 2 AM.
-- `php artisan itrike:backup:check` restores the newest backup into a scratch database, compares
-  it with the live one and drops it again. It runs every Sunday. A backup that was never restored
-  is not a backup.
-- **Keep a copy off the server.** Either set `BACKUP_DISK` to an S3 disk, or copy the backups
-  folder elsewhere every night (for example with `rclone`). If the server is lost, local backups
-  are lost with it.
+- **Every backup is copied off the server.** If the server is lost, backups kept only on it are
+  lost with it. Make a bucket on any S3-compatible storage (AWS S3, Backblaze B2, Wasabi,
+  DigitalOcean Spaces, or MinIO on another machine) with a key that can only reach that bucket,
+  and set:
 
-**To restore** after a disaster (on a fresh install, steps 1 to 3):
+  ```env
+  BACKUP_COPY_DISK=backups_offsite
+  BACKUP_S3_KEY=...
+  BACKUP_S3_SECRET=...
+  BACKUP_S3_REGION=ap-southeast-1
+  BACKUP_S3_BUCKET=ipasada-backups
+  BACKUP_S3_ENDPOINT=             # empty for AWS; the provider's address otherwise
+  ```
+
+  The nightly backup is then copied there, old copies are pruned after the same 14 days, and a
+  failed copy keeps the local backup and emails an alert. Preflight fails in production without
+  a copy, and after a failed one.
+- `php artisan itrike:backup:check` restores the newest backup into a scratch database, compares
+  it with the live one and drops it again. It runs every Sunday. With an off-server copy it
+  restores **from the copy**, so the copy is proven to work. A backup that was never restored is
+  not a backup.
+
+**To restore** after a disaster (on a fresh install, steps 1 to 3), download the newest
+`ipasada-db-…` (and `ipasada-vault-…`) file from the off-server bucket, then:
 
 ```bash
 gunzip -c ipasada-db-YYYYMMDD-HHMMSS.sql.gz | mysql -u ipasada -p ipasada
@@ -132,6 +148,6 @@ Run `php artisan itrike:preflight`. Every item should be OK, and none may be FAI
 - production mode with error details hidden,
 - HTTPS with secure cookies,
 - scheduled tasks running,
-- a recent backup that passed a restore check, with a copy off the server,
+- a recent backup that passed a restore check, copied off the server,
 - SMS and push keys set,
 - email and alerts working.

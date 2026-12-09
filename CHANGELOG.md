@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Backups are copied off the server (Phase 31.5).** With `BACKUP_COPY_DISK=backups_offsite` and
+  the `BACKUP_S3_*` values, every nightly backup is also copied to an S3-compatible bucket on
+  another machine (AWS, Backblaze, Wasabi, Spaces or MinIO), and old copies are pruned there too.
+  The weekly restore check now restores from that copy, which proves it works. If the copy fails,
+  the local backup is kept and an alert email goes out. Preflight now fails in production when
+  backups stay only on the server, or when the last copy failed. `docs/DEPLOY.md` and both `.env`
+  templates show the settings.
+
 - **Load test fixed and ready for staging (Phase 31.4).** The peak-hour load test's fare-estimate
   request left out the GPS fields the app sends, so every estimate failed and the test could never
   pass its 1% error limit. Now it sends the same fields as booking. New
