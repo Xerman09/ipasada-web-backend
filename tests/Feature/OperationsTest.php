@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AlertService;
 use App\Services\BackupService;
 use App\Services\GoLiveChecklist;
+use App\Services\SmsService;
 use App\Services\SystemHealthService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -123,5 +124,22 @@ class OperationsTest extends TestCase
         $this->assertTrue(AlertService::enabled());
 
         $this->get('https://localhost/login')->assertHeader('Strict-Transport-Security');
+    }
+
+    public function test_staging_only_texts_the_allowed_numbers(): void
+    {
+        $this->app['env'] = 'staging';
+        $sms = fn () => collect(app(GoLiveChecklist::class)->items())->firstWhere('label', 'Texts only to testers');
+        $this->assertSame('fail', $sms()['status']);
+        $this->assertTrue(SmsService::mayText('+639171234567'));
+
+        config(['services.semaphore.allowed_numbers' => '0917 123 4567, +639181112222']);
+        $this->assertSame('ok', $sms()['status']);
+        $this->assertTrue(SmsService::mayText('+639171234567'));
+        $this->assertTrue(SmsService::mayText('09181112222'));
+        $this->assertFalse(SmsService::mayText('+639990000000'));
+
+        $this->app['env'] = 'production';
+        $this->assertNull($sms());
     }
 }

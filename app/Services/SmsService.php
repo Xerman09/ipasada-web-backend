@@ -8,8 +8,9 @@ use Throwable;
 
 /**
  * Outgoing SMS through Semaphore (SEMAPHORE_API_KEY). Without a key, or in local and
- * testing, messages are written to the log instead. Never throws: an SOS must go ahead
- * even if a text cannot be delivered.
+ * testing, messages are written to the log instead. With SMS_ALLOWED_NUMBERS set (staging),
+ * only those numbers are texted. Never throws: an SOS must go ahead even if a text cannot be
+ * delivered.
  */
 class SmsService
 {
@@ -20,6 +21,12 @@ class SmsService
 
         if (! $apiKey || app()->environment('local', 'testing')) {
             Log::info('SMS (not sent)', ['to' => $this->mask($phoneNumber), 'message' => $message]);
+
+            return false;
+        }
+
+        if (! self::mayText($phoneNumber)) {
+            Log::info('SMS (not sent: number not in SMS_ALLOWED_NUMBERS)', ['to' => $this->mask($phoneNumber)]);
 
             return false;
         }
@@ -44,6 +51,17 @@ class SmsService
         }
 
         return $response->successful();
+    }
+
+    /** False when SMS_ALLOWED_NUMBERS is set and this number is not in it (matched on the last 10 digits). */
+    public static function mayText(string $phoneNumber): bool
+    {
+        $allowed = array_filter(array_map(
+            fn ($n) => substr(preg_replace('/\D/', '', $n), -10),
+            explode(',', (string) config('services.semaphore.allowed_numbers')),
+        ));
+
+        return ! $allowed || in_array(substr(preg_replace('/\D/', '', $phoneNumber), -10), $allowed, true);
     }
 
     /** For the System health page: a text that did not go out (number masked, no message text). */

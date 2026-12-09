@@ -14,6 +14,7 @@ changes below. It can share a server with production or have its own (a small VP
 | Database user | `ipasada` | `ipasada_staging` |
 | Redis | databases 0 and 1 | databases 2 and 3 (`REDIS_DB`, `REDIS_CACHE_DB`) |
 | Reverb port | 8080 | 8081 |
+| `.env` values | production's keys | staging's own keys (see "Secrets") |
 | Workers | `ipasada-queue`, `ipasada-reverb` | `ipasada-staging-queue`, `ipasada-staging-reverb` |
 
 Never point staging at the production database or Redis: its queue workers would run production
@@ -30,9 +31,8 @@ jobs, and a test booking would reach real drivers.
    GRANT ALL ON ipasada_staging_restore_check.* TO 'ipasada_staging'@'localhost';
    ```
 
-2. **App** (DEPLOY.md step 2) in `/var/www/ipasada-staging`. In `.env` set `APP_ENV=staging`,
-   `APP_NAME="iPasada Staging"`, the staging database, `REDIS_DB=2`, `REDIS_CACHE_DB=3`,
-   `REVERB_SERVER_PORT=8081` and the staging domain. Check out the branch staging should follow (for example
+2. **App** (DEPLOY.md step 2) in `/var/www/ipasada-staging`, starting from the staging template:
+   `cp deploy/env.staging.example .env`, then fill it in (see "Secrets" below). Check out the branch staging should follow (for example
    `staging`); `deploy/deploy.sh` keeps pulling that branch.
 
 3. **Site files.** Make the Nginx, Supervisor and cron files with the staging names, folder and
@@ -55,6 +55,22 @@ jobs, and a test booking would reach real drivers.
 
 5. **Test data.** `php artisan db:seed --force` gives the settings and super admin. Add towns,
    TODAs and test accounts from the portal.
+
+## Secrets
+
+Every key on staging is its own, never a copy of production's: a leaked staging `.env` must not
+open production. `deploy/env.staging.example` lists them:
+
+- **App key, Reverb app id, key and secret, webhook secrets:** new ones
+  (`php artisan key:generate`, `openssl rand -hex 32`).
+- **Semaphore (SMS):** a separate key or sub-account with a small credit limit. Set
+  `SMS_ALLOWED_NUMBERS` to the testers' numbers: staging then texts no one else, and sign-in
+  codes to other numbers are refused. Preflight fails on staging while it is empty.
+- **FCM (push):** a separate Firebase project for the staging apps.
+- **Database, Redis and S3:** their own passwords, bucket and access key.
+- **Payments:** the gateway's test-mode secrets only.
+- **`.env` readable only by you and the site:** `chmod 640 .env && sudo chgrp www-data .env`.
+  Preflight fails while other users on the server can read it.
 
 ## Updating staging
 

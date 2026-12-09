@@ -39,6 +39,7 @@ sudo mkdir -p /var/www/ipasada && sudo chown $USER:www-data /var/www/ipasada
 git clone <repository-url> /var/www/ipasada
 cd /var/www/ipasada
 cp deploy/env.production.example .env      # then fill in every empty value
+chmod 640 .env && sudo chgrp www-data .env # passwords and keys: you and the site only
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 php artisan key:generate

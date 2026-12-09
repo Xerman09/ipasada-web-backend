@@ -26,10 +26,19 @@ class GoLiveChecklist
         $credits = $this->health->smsCredits();
         $staleHours = (int) config('operations.backups.stale_hours');
 
+        $env = $this->envFileAccess();
+        $staging = app()->environment('staging');
+        $smsLimited = (string) config('services.semaphore.allowed_numbers') !== '';
+
         $items = [
             ['App', 'Production mode', app()->isProduction() ? 'ok' : 'warn', app()->isProduction() ? 'APP_ENV is production.' : 'APP_ENV is '.app()->environment().'. Set APP_ENV=production on the server.'],
             ['App', 'Error details hidden', config('app.debug') ? ($prod ? 'fail' : 'warn') : 'ok', config('app.debug') ? 'APP_DEBUG is on, so errors show code and settings to visitors. Set APP_DEBUG=false.' : 'APP_DEBUG is off.'],
             ['App', 'HTTPS address', $https ? 'ok' : ($prod ? 'fail' : 'warn'), $https ? 'APP_URL uses https.' : 'APP_URL is '.config('app.url').'. Use the https:// address, so links and cookies are secure.'],
+            ['App', 'Settings file private', $env === 'private' ? 'ok' : ($env === 'open' ? ($prod ? 'fail' : 'warn') : 'warn'), match ($env) {
+                'private' => 'Only the owner and the web server group can read .env.',
+                'open' => 'Every user on the server can read .env (passwords and keys). Run: chmod 640 .env',
+                default => 'Could not check who can read .env on this system.',
+            }],
             ['App', 'Secure cookies', config('session.secure') ? 'ok' : ($prod ? 'fail' : 'warn'), config('session.secure') ? 'Sign-in cookies are only sent over HTTPS.' : 'Set SESSION_SECURE_COOKIE=true once HTTPS works.'],
 
             ['Background work', 'Scheduled tasks', $scheduler['ok'] ? 'ok' : 'fail', $scheduler['ok'] ? 'Ran '.$scheduler['last_run']->diffForHumans().'.' : 'Not running. Add the cron line from docs/DEPLOY.md.'],
@@ -42,6 +51,9 @@ class GoLiveChecklist
 
             ['Services', 'SMS (Semaphore)', ! $credits['configured'] ? ($prod ? 'fail' : 'warn') : ($credits['credits'] === null ? 'warn' : ($credits['credits'] < config('operations.sms_low_credits') ? 'warn' : 'ok')),
                 ! $credits['configured'] ? 'SEMAPHORE_API_KEY is empty: sign-in codes and SOS texts are not sent.' : ($credits['credits'] === null ? 'Key set, but the credit balance could not be read.' : number_format($credits['credits']).' credits left.')],
+            ...($staging ? [['Services', 'Texts only to testers', $smsLimited ? 'ok' : 'fail', $smsLimited
+                ? 'Staging only texts the numbers in SMS_ALLOWED_NUMBERS.'
+                : 'Set SMS_ALLOWED_NUMBERS to the testers\' numbers, so staging can never text a real passenger.']] : []),
             ['Services', 'Push notifications (FCM)', config('services.fcm.project_id') && config('services.fcm.credentials') ? 'ok' : ($prod ? 'fail' : 'warn'), config('services.fcm.project_id') && config('services.fcm.credentials') ? 'FCM project and credentials are set.' : 'FCM_PROJECT_ID or FCM_CREDENTIALS is empty: phones get no notifications.'],
             ['Services', 'Email', in_array(config('mail.default'), ['log', 'array'], true) ? 'warn' : 'ok', in_array(config('mail.default'), ['log', 'array'], true) ? 'MAIL_MAILER is '.config('mail.default').': emails are not sent.' : 'Mail goes through '.config('mail.default').'.'],
             ['Services', 'Error alerts', config('operations.alerts.email') ? 'ok' : 'warn', config('operations.alerts.email') ? 'Errors are emailed to '.config('operations.alerts.email').'.' : 'Set ALERT_EMAIL to get an email when something breaks.'],
@@ -50,6 +62,17 @@ class GoLiveChecklist
         ];
 
         return array_map(fn ($i) => ['group' => $i[0], 'label' => $i[1], 'status' => $i[2], 'detail' => $i[3]], $items);
+    }
+
+    /** "private" (no access for other users), "open" (others can read it) or "unknown" (Windows, no file). */
+    private function envFileAccess(): string
+    {
+        $file = app()->environmentFilePath();
+        if (DIRECTORY_SEPARATOR === '\\' || ! is_file($file)) {
+            return 'unknown';
+        }
+
+        return (fileperms($file) & 0o007) === 0 ? 'private' : 'open';
     }
 
     public function lastBackup(): ?Carbon

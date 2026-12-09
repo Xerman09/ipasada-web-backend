@@ -39,6 +39,9 @@ return [
     'semaphore' => [
         'key' => env('SEMAPHORE_API_KEY'),
         'sender' => env('SEMAPHORE_SENDER_NAME', 'iTrike'),
+        // Comma-separated numbers that may be texted. Empty texts anyone. Set it on staging, so
+        // a test server can never text a real passenger or driver.
+        'allowed_numbers' => env('SMS_ALLOWED_NUMBERS', ''),
     ],
 
     // Phase 21: texts to the iPasada number ("SAKAY BAY1 City Hall") arrive at POST /api/v1/sms/inbound

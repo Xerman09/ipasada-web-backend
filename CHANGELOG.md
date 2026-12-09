@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Staging secrets (Phase 31.2).** New `deploy/env.staging.example` with staging's own keys,
+  database, Redis databases and Reverb port, and a "Secrets" section in `docs/STAGING.md`: nothing
+  is copied from production, so a leaked staging `.env` cannot open production. New
+  `SMS_ALLOWED_NUMBERS`: when set, texts and sign-in codes only go to those numbers, so staging
+  can never text a real passenger. Preflight now fails when other users on the server can read
+  `.env`, and on staging when `SMS_ALLOWED_NUMBERS` is empty. `docs/DEPLOY.md` makes `.env`
+  private on install.
+
 - **Staging server setup (Phase 31.1).** New `docs/STAGING.md` says how to run a staging copy
   that is kept apart from production: its own folder, domain, database, Redis databases, Reverb
   port and workers. `deploy/make-site.sh` makes its Nginx, Supervisor and cron files from the

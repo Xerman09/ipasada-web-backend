@@ -126,6 +126,9 @@ class OtpService
         if (! $apiKey) {
             throw new RuntimeException('SEMAPHORE_API_KEY is not set; cannot send OTP SMS.');
         }
+        if (! SmsService::mayText($phoneNumber)) {
+            throw new RuntimeException('This server only texts the numbers in SMS_ALLOWED_NUMBERS.');
+        }
 
         // Semaphore expects 09XXXXXXXXX.
         $response = Http::asForm()->timeout(10)->post('https://api.semaphore.co/api/v4/messages', [
