@@ -7,6 +7,24 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## How tests run
+
+Every push and pull request runs `.github/workflows/tests.yml` on GitHub:
+
+| Check (job name) | What it runs | Run it yourself |
+|---|---|---|
+| **PHPUnit** | the whole test suite on MySQL 8.4 and Redis 7 | `php artisan test` (needs the `itrike-mysql` and `itrike-redis` containers, `docker compose up -d`) |
+| **Code style and static analysis** | Pint, then Larastan level 3 | `vendor/bin/pint --test` (or `vendor/bin/pint` to fix), `vendor/bin/phpstan analyse --memory-limit=2G` |
+
+- The tests use the `itrike_test` database (see `phpunit.xml`) and reset it themselves. The full
+  suite takes about 12 minutes on a laptop: run it in a second terminal.
+- Larastan ignores the problems listed in `phpstan-baseline.neon`, the ones that existed when it
+  was added. New code must pass. After fixing old ones, regenerate the list with
+  `vendor/bin/phpstan analyse --generate-baseline --memory-limit=2G`.
+- Protect `main` so a pull request can only merge when **PHPUnit** and
+  **Code style and static analysis** are green (Settings → Branches → rule for `main` →
+  "Require status checks to pass").
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

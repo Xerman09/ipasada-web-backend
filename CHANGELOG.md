@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **README: "How tests run"**: what GitHub checks on every push (PHPUnit, then code style and
+  static analysis), how to run each one locally, and that `main` should only accept pull requests
+  whose checks are green.
+
 - **Static analysis with Larastan** (`phpstan.neon`, level 3): it reads the code and catches
   mistakes such as calling a method that doesn't exist or passing the wrong type, without running
   anything. The 679 problems it finds in today's code are listed in `phpstan-baseline.neon` and
