@@ -7,6 +7,7 @@ use App\Models\TerminalQueue;
 use App\Services\FareCalculatorService;
 use App\Services\TerminalQueueService;
 use App\Support\Assistance;
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -60,6 +61,6 @@ class DispatchOfferSent implements ShouldBroadcastNow
 
     public static function safeDispatch(DispatchLog $offer): void
     {
-        rescue(fn () => broadcast(new static($offer)), report: true);
+        SafeBroadcast::send(new static($offer));
     }
 }

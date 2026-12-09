@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -35,6 +36,6 @@ class DispatchOfferWithdrawn implements ShouldBroadcastNow
 
     public static function safeDispatch(string $driverId, string $offerId, string $reason = 'PASSENGER_CANCELLED'): void
     {
-        rescue(fn () => broadcast(new static($driverId, $offerId, $reason)), report: true);
+        SafeBroadcast::send(new static($driverId, $offerId, $reason));
     }
 }

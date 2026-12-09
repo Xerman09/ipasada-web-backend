@@ -9,6 +9,7 @@ use App\Models\TripLocationTrack;
 use App\Services\ActivityLoggerService;
 use App\Services\TerminalQueueService;
 use App\Services\TripSafetyService;
+use App\Support\SafeBroadcast;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -134,7 +135,7 @@ class DetectRouteDeviationJob
             return false;
         }
 
-        rescue(fn () => broadcast(new TripSafetyAlert($trip, $type, $message, $here->latitude, $here->longitude)), report: true);
+        SafeBroadcast::send(new TripSafetyAlert($trip, $type, $message, $here->latitude, $here->longitude));
         $logger->log($type === TripSafetyAlert::ROUTE_DEVIATION ? 'trip_route_deviation' : 'trip_stationary_alert', $trip, null,
             ['lat' => $here->latitude, 'lng' => $here->longitude, ...$extra]);
 

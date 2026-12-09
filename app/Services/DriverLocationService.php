@@ -7,6 +7,7 @@ use App\Exceptions\LocationRejectedException;
 use App\Models\Trip;
 use App\Models\TripLocationTrack;
 use App\Models\User;
+use App\Support\SafeBroadcast;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -70,7 +71,7 @@ class DriverLocationService
         $trip = Trip::where('driver_id', $driver->id)->whereIn('status', self::ACTIVE_TRIP_STATUSES)->latest()->first();
         $stored = false;
         if ($trip) {
-            rescue(fn () => broadcast(new DriverLocationUpdated($trip->id, $location->latitude, $location->longitude, $speedKmh, $heading, $now->toIso8601String())), report: true);
+            SafeBroadcast::send(new DriverLocationUpdated($trip->id, $location->latitude, $location->longitude, $speedKmh, $heading, $now->toIso8601String()));
 
             // SET NX with a 15-second expiry: only the first fix in each window is written.
             if (Redis::set("trip:track:last:{$trip->id}", $now->timestamp, 'EX', self::TRACK_INTERVAL_SECONDS, 'NX')) {

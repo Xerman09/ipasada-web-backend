@@ -11,6 +11,7 @@ use App\Models\Trip;
 use App\Models\TripMessage;
 use App\Models\User;
 use App\Models\UserEmergencyContact;
+use App\Support\SafeBroadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -141,8 +142,8 @@ class TripSafetyService
         foreach ($late as $check) {
             $check->update(['status' => 'NO_ANSWER']);
             $this->logger->log('ride_check_no_answer', $check, null, ['reason' => $check->reason]);
-            rescue(fn () => broadcast(new TripSafetyAlert($check->trip, 'RIDE_CHECK_NO_ANSWER',
-                'A passenger did not answer "Is everything OK?" within 3 minutes.', (float) $check->latitude, (float) $check->longitude)), report: true);
+            SafeBroadcast::send(new TripSafetyAlert($check->trip, 'RIDE_CHECK_NO_ANSWER',
+                'A passenger did not answer "Is everything OK?" within 3 minutes.', (float) $check->latitude, (float) $check->longitude));
         }
 
         return $late->count();

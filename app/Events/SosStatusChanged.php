@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Models\SosIncident;
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -45,6 +46,6 @@ class SosStatusChanged implements ShouldBroadcastNow
 
     public static function safeDispatch(SosIncident $incident): void
     {
-        rescue(fn () => broadcast(new static($incident)), report: true);
+        SafeBroadcast::send(new static($incident));
     }
 }

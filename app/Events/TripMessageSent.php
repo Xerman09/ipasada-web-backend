@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -37,6 +38,6 @@ class TripMessageSent implements ShouldBroadcastNow
 
     public static function safeDispatch(array $passengerIds, ?string $driverId, array $payload): void
     {
-        rescue(fn () => broadcast(new static($passengerIds, $driverId, $payload)), report: true);
+        SafeBroadcast::send(new static($passengerIds, $driverId, $payload));
     }
 }

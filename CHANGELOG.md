@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Fix: booking a ride no longer fails when the live-update server (Reverb) is down.** The
+  booking was saved and offered to a driver, but the passenger got "Something went wrong", and
+  trying again said they already had a ride in progress. Live updates were meant to fail quietly, but the way they were sent
+  let the error slip past. All 12 places that send live updates (ride offers, queue changes, trip
+  status, chat, SOS, safety alerts, driver location) now use `App\Support\SafeBroadcast`, which
+  logs the error and carries on, so the apps fall back to polling. New test:
+  `tests/Feature/BroadcastOutageTest.php`.
+
 - **README: "How tests run"**: what GitHub checks on every push (PHPUnit, then code style and
   static analysis), how to run each one locally, and that `main` should only accept pull requests
   whose checks are green.

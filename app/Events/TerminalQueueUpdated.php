@@ -3,6 +3,7 @@
 namespace App\Events;
 
 use App\Services\QueueBoardService;
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -41,6 +42,6 @@ class TerminalQueueUpdated implements ShouldBroadcastNow
      */
     public static function safeDispatch(string $terminalId, string $reason = 'updated'): void
     {
-        rescue(fn () => broadcast(new static($terminalId, $reason)), report: true);
+        SafeBroadcast::send(new static($terminalId, $reason));
     }
 }

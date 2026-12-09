@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\Booking;
 use App\Models\Trip;
+use App\Support\SafeBroadcast;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -51,6 +52,6 @@ class TripStatusChanged implements ShouldBroadcastNow
 
     public static function safeDispatch(Trip $trip, string $event, ?Booking $booking = null): void
     {
-        rescue(fn () => broadcast(new static($trip, $event, $booking)), report: true);
+        SafeBroadcast::send(new static($trip, $event, $booking));
     }
 }
