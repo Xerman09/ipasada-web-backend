@@ -17,7 +17,8 @@ class GoLiveChecklist
     /** @return list<array{group: string, label: string, status: string, detail: string}> */
     public function items(): array
     {
-        $prod = app()->isProduction();
+        // Staging is held to production's rules, except that it is not production.
+        $prod = app()->environment('production', 'staging');
         $https = str_starts_with((string) config('app.url'), 'https://');
         $scheduler = $this->health->scheduler();
         $backup = $this->lastBackup();
@@ -26,7 +27,7 @@ class GoLiveChecklist
         $staleHours = (int) config('operations.backups.stale_hours');
 
         $items = [
-            ['App', 'Production mode', $prod ? 'ok' : 'warn', $prod ? 'APP_ENV is production.' : 'APP_ENV is '.app()->environment().'. Set APP_ENV=production on the server.'],
+            ['App', 'Production mode', app()->isProduction() ? 'ok' : 'warn', app()->isProduction() ? 'APP_ENV is production.' : 'APP_ENV is '.app()->environment().'. Set APP_ENV=production on the server.'],
             ['App', 'Error details hidden', config('app.debug') ? ($prod ? 'fail' : 'warn') : 'ok', config('app.debug') ? 'APP_DEBUG is on, so errors show code and settings to visitors. Set APP_DEBUG=false.' : 'APP_DEBUG is off.'],
             ['App', 'HTTPS address', $https ? 'ok' : ($prod ? 'fail' : 'warn'), $https ? 'APP_URL uses https.' : 'APP_URL is '.config('app.url').'. Use the https:// address, so links and cookies are secure.'],
             ['App', 'Secure cookies', config('session.secure') ? 'ok' : ($prod ? 'fail' : 'warn'), config('session.secure') ? 'Sign-in cookies are only sent over HTTPS.' : 'Set SESSION_SECURE_COOKIE=true once HTTPS works.'],

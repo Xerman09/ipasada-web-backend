@@ -8,6 +8,7 @@ use App\Models\Terminal;
 use App\Models\User;
 use App\Services\AlertService;
 use App\Services\BackupService;
+use App\Services\GoLiveChecklist;
 use App\Services\SystemHealthService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -109,5 +110,18 @@ class OperationsTest extends TestCase
     {
         $this->get('/login')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_staging_follows_the_production_rules(): void
+    {
+        $this->app['env'] = 'staging';
+        config(['app.debug' => true, 'operations.alerts.email' => 'ops@example.test']);
+
+        $items = collect(app(GoLiveChecklist::class)->items())->keyBy('label');
+        $this->assertSame('warn', $items['Production mode']['status']);
+        $this->assertSame('fail', $items['Error details hidden']['status']);
+        $this->assertTrue(AlertService::enabled());
+
+        $this->get('https://localhost/login')->assertHeader('Strict-Transport-Security');
     }
 }

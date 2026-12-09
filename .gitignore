@@ -35,3 +35,4 @@ Thumbs.db
 database/database.sqlite
 
 /loadtest/tokens.txt
+/deploy/out

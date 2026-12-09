@@ -5,6 +5,17 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Staging server setup (Phase 31.1).** New `docs/STAGING.md` says how to run a staging copy
+  that is kept apart from production: its own folder, domain, database, Redis databases, Reverb
+  port and workers. `deploy/make-site.sh` makes its Nginx, Supervisor and cron files from the
+  production ones. A staging server (`APP_ENV=staging`) now gets production's rules: HTTPS links,
+  the HTTPS-only header, alert emails, and preflight failures instead of warnings. Fixes to
+  `docs/DEPLOY.md` found on the way:
+  - Ubuntu 24.04 has PHP 8.3, not 8.2, and its MySQL is 8.0 (the tests use 8.4).
+  - `php artisan` (run as you) and the site (run as `www-data`) can now both write logs and caches.
+  - `deploy/env.production.example` was missing the `VITE_REVERB_*` values, so the portal's
+    live map and trip pages would only ever have polled.
+
 - **Fix: booking a ride no longer fails when the live-update server (Reverb) is down.** The
   booking was saved and offered to a driver, but the passenger got "Something went wrong", and
   trying again said they already had a ride in progress. Live updates were meant to fail quietly, but the way they were sent

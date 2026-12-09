@@ -28,7 +28,7 @@ class SecurityHeaders
         if (in_array($mode, ['enforce', 'report'], true) && ! $headers->has('Content-Security-Policy')) {
             $headers->set($mode === 'report' ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy', self::policy($request), false);
         }
-        if ($request->isSecure() && app()->isProduction()) {
+        if ($request->isSecure() && app()->environment('production', 'staging')) {
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains', false);
         }
 

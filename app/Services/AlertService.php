@@ -16,7 +16,7 @@ class AlertService
 {
     public static function enabled(): bool
     {
-        return (bool) config('operations.alerts.email') && (app()->isProduction() || config('operations.alerts.always'));
+        return (bool) config('operations.alerts.email') && (app()->environment('production', 'staging') || config('operations.alerts.always'));
     }
 
     /** An unhandled exception, reported from bootstrap/app.php. Personal data never leaves: no request input. */

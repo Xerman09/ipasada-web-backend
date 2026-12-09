@@ -63,8 +63,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Production behind HTTPS: every generated link and redirect uses https.
-        if ($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://')) {
+        // Production or staging behind HTTPS: every generated link and redirect uses https.
+        if ($this->app->environment('production', 'staging') && str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
 

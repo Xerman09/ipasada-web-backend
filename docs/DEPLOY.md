@@ -1,16 +1,26 @@
 # Deploying iPasada
 
 How to put the portal and API on a server and keep it running. Written for an Ubuntu 24.04 VPS
-(any provider) with Nginx, PHP 8.2, MySQL 8.4 and Redis. The files referred to are in `deploy/`.
+(any provider) with Nginx, PHP 8.3, MySQL and Redis. The files referred to are in `deploy/`. For a
+staging copy next to (or instead of) production, follow this guide with the changes in
+[STAGING.md](STAGING.md).
 
 ## 1. Install the server software (once)
 
 ```bash
 sudo apt update
 sudo apt install -y nginx mysql-server redis-server supervisor certbot python3-certbot-nginx unzip git \
-  php8.2-fpm php8.2-cli php8.2-mysql php8.2-redis php8.2-mbstring php8.2-xml php8.2-curl php8.2-zip php8.2-gd php8.2-bcmath php8.2-intl
+  php8.3-fpm php8.3-cli php8.3-mysql php8.3-redis php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip php8.3-gd php8.3-bcmath php8.3-intl
 # Composer and Node 20+ as in their official install guides.
 ```
+
+- Ubuntu 24.04 ships PHP 8.3; there are no `php8.2-*` packages without an extra repository.
+  The app needs PHP 8.2 or newer.
+- Ubuntu's `mysql-server` is MySQL 8.0. The tests run on 8.4; to match them, install 8.4 from
+  MySQL's own APT repository instead.
+- Add the deploy user to the web server's group, so files made by `php artisan` (as you) and by
+  the site (as `www-data`) can both be written: `sudo usermod -aG www-data $USER`, then sign in
+  again.
 
 Create the database and a user that can also create and drop the `ipasada_restore_check`
 database (used by the weekly restore check):
@@ -35,14 +45,19 @@ php artisan key:generate
 php artisan migrate --force
 php artisan db:seed --force                # settings, the super admin, Help center and legal texts
 php artisan storage:link
-sudo chown -R www-data:www-data storage bootstrap/cache
+sudo chown -R $USER:www-data storage bootstrap/cache
+sudo chmod -R ug+rwX storage bootstrap/cache
+sudo find storage bootstrap/cache -type d -exec chmod g+s {} +   # new files keep the www-data group
 ```
+
+`npm run build` bakes the `VITE_REVERB_*` values from `.env` into the portal's JavaScript, so fill
+them in before building. Without them the live map and trip pages quietly fall back to polling.
 
 ## 3. Web server and HTTPS
 
 ```bash
 sudo cp deploy/nginx/ipasada.conf /etc/nginx/sites-available/ipasada
-# edit server_name (and the PHP socket if not 8.2)
+# edit server_name (and the PHP socket if not 8.3)
 sudo ln -s /etc/nginx/sites-available/ipasada /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d portal.example.ph
