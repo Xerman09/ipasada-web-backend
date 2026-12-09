@@ -1,0 +1,2797 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/CheckDocumentExpiries.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/CheckDocumentExpiries.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/RemindDocumentExpiries.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/BookingDispatchUpdated.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$assistance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$calculated_fare\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_location\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$errand\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$has_baggage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$location\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_location\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_note\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$trip_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/DispatchOfferSent.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/DispatchOfferWithdrawn.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/PassengerJoinedTrip.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/RideCheckChanged.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/SosStatusChanged.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/SosStatusChanged.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$role\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Events/SosStatusChanged.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/SosStatusChanged.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/TerminalQueueUpdated.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/TripMessageSent.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Events/TripStatusChanged.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Events/TripStatusChanged.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Events/TripStatusChanged.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$body_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$endorsed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$todaMemberships\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\AdminDriverApprovalController\:\:profileOf\(\) should return App\\Models\\DriverProfile but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/AdminDriverApprovalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$body_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/AuthController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DestinationQrCode\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DestinationQrController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$geofence_radius_meters\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DestinationQrController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DestinationQrController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DestinationQrController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/DestinationQrController.php
+
+		-
+			message: '#^Cannot access property \$age on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DiscountApplicationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverAccountController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverAccountController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverAccountController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverAccountController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$assistance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$calculated_fare\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_location\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$errand\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$has_baggage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_location\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_note\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Cannot call method diffInSeconds\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOfferController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$body_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$endorsed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$license_expiration_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$license_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rejection_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$verification_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\DriverOnboardingController\:\:profileOf\(\) should return App\\Models\\DriverProfile but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverOnboardingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$geofence_radius_meters\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverQueueController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$verification_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverRenewalController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverRenewalController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverRenewalController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$commission_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverTripHistoryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverTripHistoryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/DriverTripHistoryController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Http/Controllers/Api/V1/DriverTripHistoryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kyc_tier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/FareEstimateController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/InboxController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/InboxController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/InboxController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kyc_tier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/KycController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kyc_tier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerAccountController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerAccountController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerAccountController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_suspended\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:toApi\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/PassengerBookingController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/ScheduledRideController.php
+
+		-
+			message: '#^Cannot call method timezone\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/SupportTicketController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TodaPresidentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TodaPresidentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TodaPresidentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicles\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TodaPresidentController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/TodaPresidentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_arrived_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:wallet\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\TripExecutionController\:\:tripOf\(\) should return App\\Models\\Trip but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/TripExecutionController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/V1/VehicleCareController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/DiscountReviewController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/FareOrdinanceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/LiveSosCommandCenterController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$role\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/LiveSosCommandCenterController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/LiveSosCommandCenterController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Web\\Admin\\PassengerManagementController\:\:profileOf\(\) should return App\\Models\\PassengerProfile but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Web/Admin/PassengerManagementController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/PrivacyController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Web/Admin/PrivacyController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasRole\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/PrivacyController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/PrivacyController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Web/Admin/RenewalReviewController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RenewalReviewController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RenewalReviewController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RenewalReviewController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$completed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RideLogController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$responded_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RideLogController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RideLogController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Support\\HigherOrderCollectionProxy\<string, Illuminate\\Database\\Eloquent\\Model, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\>\:\:toMap\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Admin/RoadRestrictionController.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/Admin/SupportTicketController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Web/DashboardController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Web\\DashboardController\:\:pendingVetting\(\) should return Illuminate\\Support\\Collection\<int, array\{name\: string, status\: string, url\: string, submitted\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{name\: mixed, status\: string, url\: string, submitted\: string\}\>\.$#'
+			identifier: return.type
+			count: 2
+			path: app/Http/Controllers/Web/DashboardController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_location\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_location\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plate_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/LiveMapController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Cannot call method diffForHumans\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Web/PublicTrackingController.php
+
+		-
+			message: '#^Offset ''todas'' does not exist on array\{from\: string, to\: string, toda\: null\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Http/Controllers/Web/ServiceReportController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Web/Toda/AssistedBookingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$verification_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/EnsureDriverIsApproved.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$terminal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/EnsureTodaScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Middleware/EnsureTodaScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$location\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/DetectRouteDeviationJob.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Jobs/DetectRouteDeviationJob.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Jobs/DetectRouteDeviationJob.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AdCampaign\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AdCampaign\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AdCampaign\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:live\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/AdCampaign.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Advertiser\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Advertiser.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Advertiser\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Advertiser.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Advertiser\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Advertiser.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Advertiser.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Announcement\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Announcement\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Announcement\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Announcement.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AppRelease\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/AppRelease.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AppRelease\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/AppRelease.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AppRelease\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/AppRelease.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/AppRelease.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Booking\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Booking.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Booking\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Booking.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Booking\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Booking.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Booking.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CommissionRecord\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/CommissionRecord.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CommissionRecord\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/CommissionRecord.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CommissionRecord\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/CommissionRecord.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/CommissionRecord.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DataBreach.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DestinationQrCode\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DestinationQrCode.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DestinationQrCode\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DestinationQrCode.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DestinationQrCode\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DestinationQrCode.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DestinationQrCode.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DiscountApplication\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DiscountApplication\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DiscountApplication\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DiscountApplication.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverConductAction\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverConductAction\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverConductAction\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DriverConductAction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverDocument\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverDocument.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverDocument\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverDocument.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverDocument\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DriverDocument.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DriverDocument.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/DriverIncentive.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/DriverIncentive.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverProfile\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverProfile\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverProfile\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DriverProfile.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DriverProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverTodaMembership\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverTodaMembership.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverTodaMembership\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverTodaMembership.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverTodaMembership\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DriverTodaMembership.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DriverTodaMembership.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverWallet\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverWallet.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverWallet\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/DriverWallet.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DriverWallet\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/DriverWallet.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/DriverWallet.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/Errand.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareOrdinance\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/FareOrdinance.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareOrdinance\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/FareOrdinance.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareOrdinance\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/FareOrdinance.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/FareOrdinance.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareRule\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/FareRule.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareRule\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/FareRule.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FareRule\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/FareRule.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/FareRule.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/LegalDocument.php
+
+		-
+			message: '#^Offset ''body'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Models/LegalDocument.php
+
+		-
+			message: '#^Offset ''heading'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Models/LegalDocument.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PassengerProfile\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/PassengerProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PassengerProfile\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/PassengerProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PassengerProfile\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/PassengerProfile.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/PassengerProfile.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PassengerVoucher.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Payment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Payment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payment\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Payment.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Payment.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PeakHourSchedule\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/PeakHourSchedule.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PeakHourSchedule\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/PeakHourSchedule.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\PeakHourSchedule\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/PeakHourSchedule.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/PeakHourSchedule.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PromoCode.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PromoCode.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RatingFeedback\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/RatingFeedback.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RatingFeedback\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/RatingFeedback.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RatingFeedback\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/RatingFeedback.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/RatingFeedback.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/RecurringRide.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/RideCheck.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RoadRestriction\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RoadRestriction\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RoadRestriction\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/RoadRestriction.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/ScheduledRide.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/ScheduledRide.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/ScheduledRide.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SosIncident\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SosIncident.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SosIncident\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SosIncident.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SosIncident\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/SosIncident.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/SosIncident.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SupportTicket\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SupportTicket\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SupportTicket\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/SupportTicket.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemConfiguration\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SystemConfiguration.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemConfiguration\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/SystemConfiguration.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemConfiguration\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/SystemConfiguration.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/SystemConfiguration.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Terminal\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Terminal.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Terminal\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Terminal.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Terminal\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Terminal.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Terminal.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\TerminalQueue\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/TerminalQueue.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\TerminalQueue\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/TerminalQueue.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\TerminalQueue\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/TerminalQueue.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/TerminalQueue.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Toda\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Toda.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Toda\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Toda.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Toda\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Toda.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Toda.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Town\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Town.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Town\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Town.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Town\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Town.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Town.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Trip\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Trip.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Trip\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Trip.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Trip\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Trip.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Trip.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/User.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\UserEmergencyContact\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/UserEmergencyContact.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\UserEmergencyContact\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/UserEmergencyContact.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\UserEmergencyContact\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/UserEmergencyContact.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/UserEmergencyContact.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Vehicle\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Vehicle.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Vehicle\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/Vehicle.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Vehicle\:\:\$is_delete\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Models/Vehicle.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Models/Vehicle.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$deleted_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/AuditObserver.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$deleted_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Observers/AuditObserver.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Policies/BookingPolicy.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_suspended\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Policies/BookingPolicy.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Policies/BookingPolicy.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Rules/UniqueActiveTodaMembership.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_suspended\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountErasureService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unpaid_penalty_balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountErasureService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$business_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AdAnalyticsService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/AdAnalyticsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AdCampaignService.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/AdCampaignService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/AdCampaignService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$business_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AdServingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AssistedBookingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AssistedBookingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kyc_tier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/BookingOriginTrackerService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/ComplaintService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$trip\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ComplaintService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasRole\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/ComplaintService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Booking\:\:\$assistance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScheduledRide\:\:\$assistance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_location\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 8
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$offered_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$pickup_location\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$trip_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:vehicles\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Cannot call method lte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Method App\\Services\\DispatchService\:\:nextSlot\(\) should return App\\Models\\TerminalQueue\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 2
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/DispatchService.php
+
+		-
+			message: '#^Missing parameter \$messages \(list\<Anthropic\\Beta\\Messages\\BetaAssistantMessageParam\|Anthropic\\Beta\\Messages\\BetaSystemMessageParam\|Anthropic\\Beta\\Messages\\BetaUserMessageParam\|array\<string, Anthropic\\Beta\\Messages\\BetaSystemMessageOutputConfig\|Anthropic\\Beta\\Messages\\BetaSystemMessageParam\\ClearAt\|array\<int\|string, Anthropic\\Beta\\Messages\\BetaAdvisorToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaBashCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaCompactionBlockParam\|Anthropic\\Beta\\Messages\\BetaContainerUploadBlockParam\|Anthropic\\Beta\\Messages\\BetaFallbackBlockParam\|Anthropic\\Beta\\Messages\\BetaImageBlockParam\|Anthropic\\Beta\\Messages\\BetaMCPToolListingBlockParam\|Anthropic\\Beta\\Messages\\BetaMCPToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaRedactedThinkingBlockParam\|Anthropic\\Beta\\Messages\\BetaRequestDocumentBlock\|Anthropic\\Beta\\Messages\\BetaRequestMCPToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaRequestToolAdditionBlock\|Anthropic\\Beta\\Messages\\BetaRequestToolRemovalBlock\|Anthropic\\Beta\\Messages\\BetaSearchResultBlockParam\|Anthropic\\Beta\\Messages\\BetaServerToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaSystemMessageOutputConfig\\Effort\|Anthropic\\Beta\\Messages\\BetaTextBlockParam\|Anthropic\\Beta\\Messages\\BetaTextEditorCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaThinkingBlockParam\|Anthropic\\Beta\\Messages\\BetaToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaToolSearchToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaWebFetchToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaWebSearchToolResultBlockParam\|array\<string, mixed\>\|string\|null\>\|string\|null\>\>\) in call to method Anthropic\\Services\\Beta\\MessagesService\:\:create\(\)\.$#'
+			identifier: argument.missing
+			count: 1
+			path: app/Services/DocumentCheck/ClaudeDocumentVerifier.php
+
+		-
+			message: '#^Missing parameter \$model \(Anthropic\\Messages\\Model\|string\) in call to method Anthropic\\Services\\Beta\\MessagesService\:\:create\(\)\.$#'
+			identifier: argument.missing
+			count: 1
+			path: app/Services/DocumentCheck/ClaudeDocumentVerifier.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/DriverActivityTracker.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:todaMemberships\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Services/DriverApprovalService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/DriverConductService.php
+
+		-
+			message: '#^Cannot call method toDateTimeString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/DriverConductService.php
+
+		-
+			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Services/DriverLocationService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/DriverVettingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$budget\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/ErrandService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kind\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/ErrandService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ErrandService.php
+
+		-
+			message: '#^Method App\\Services\\ErrandService\:\:deliver\(\) should return App\\Models\\Errand but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/ErrandService.php
+
+		-
+			message: '#^Method App\\Services\\ErrandService\:\:pickUp\(\) should return App\\Models\\Errand but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/ErrandService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$discount_expires_on\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FareCalculatorService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$discount_id_verified\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FareCalculatorService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$discount_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FareCalculatorService.php
+
+		-
+			message: '#^Argument of an invalid type string supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: app/Services/FareChangeService.php
+
+		-
+			message: '#^Offset ''multiplier'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Services/FareChangeService.php
+
+		-
+			message: '#^Only iterables can be unpacked, string given\.$#'
+			identifier: arrayUnpacking.nonIterable
+			count: 1
+			path: app/Services/FareChangeService.php
+
+		-
+			message: '#^Method App\\Services\\FareOrdinanceService\:\:matrix\(\) should return Illuminate\\Support\\Collection\<int, array\> but returns Illuminate\\Support\\Collection\<int, array\{toda\: App\\Models\\Toda, rules\: array\<string, App\\Models\\FareRule\|null\>, problems\: array\<string, list\<string\>\>, peaks\: Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\PeakHourSchedule\>, peak_above\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>, compliant\: bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/FareOrdinanceService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemActivityLog\:\:\$jumps\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FraudScanService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemActivityLog\:\:\$last_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FraudScanService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemActivityLog\:\:\$mock\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FraudScanService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SystemActivityLog\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/FraudScanService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/IncentiveService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kind\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/IncentiveService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/IncentiveService.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/IncentiveService.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/IncentiveService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$license_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/KycVerificationService.php
+
+		-
+			message: '#^Cannot call method gte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/LguReportService.php
+
+		-
+			message: '#^Method App\\Services\\LguReportService\:\:registry\(\) should return Illuminate\\Support\\Collection\<int, array\> but returns Illuminate\\Support\\Collection\<int, array\{driver_id\: mixed, name\: mixed, body_number\: mixed, toda_id\: mixed, toda_code\: mixed, driver_status\: mixed, plate\: mixed, mtop\: mixed, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/LguReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LostItemService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$passenger_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LostItemService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$role\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LostItemService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$trip\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/LostItemService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$booking_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MoneyAdjustmentService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$passenger\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/MoneyAdjustmentService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/NoShowService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:bookings\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/NoShowService.php
+
+		-
+			message: '#^Cannot call method diffInSeconds\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/NoShowService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Cannot call method diffInSeconds\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Method App\\Services\\QueueBoardService\:\:rows\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{id\: string, terminal_id\: string, terminal_name\: mixed, toda_code\: mixed, position\: int, status\: string, driver_id\: string, driver_name\: mixed, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Method App\\Services\\QueueBoardService\:\:terminalsForMap\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{id\: string, name\: string, toda_code\: mixed, lat\: mixed, lng\: mixed, radius\: int, is_active\: bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/QueueBoardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/RewardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/RewardService.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/RewardService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/RewardService.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/RewardService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_suspended\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kyc_tier\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$verification_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 5
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method isToday\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method isTomorrow\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Cannot call method lt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/ScheduledRideService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$calculated_fare\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SettlementService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reward_discount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SettlementService.php
+
+		-
+			message: '#^Method App\\Services\\SettlementService\:\:topUpWallet\(\) should return array\{wallet\: App\\Models\\DriverWallet, transaction\: App\\Models\\WalletTransaction, duplicate\: bool\} but returns array\{wallet\: Illuminate\\Database\\Eloquent\\Model\|null, transaction\: App\\Models\\WalletTransaction, duplicate\: true\}\.$#'
+			identifier: return.type
+			count: 2
+			path: app/Services/SettlementService.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Services/SosService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_locked\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TerminalQueueService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TerminalQueueService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$verification_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TerminalQueueService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/TerminalQueueService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/TodaDocumentCheckService.php
+
+		-
+			message: '#^Method App\\Services\\TownService\:\:compare\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{town\: App\\Models\\Town, todas\: mixed, terminals\: int, drivers\: mixed, rides\: mixed, gross\: float, commission\: float, rating\: float\|null, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/TownService.php
+
+		-
+			message: '#^Only iterables can be unpacked, string given\.$#'
+			identifier: arrayUnpacking.nonIterable
+			count: 1
+			path: app/Services/TownService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$auto_share_trips\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/TripSafetyService.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Services/VehicleCareService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Booking\:\:\$assistance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/DriverBookingView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/DriverBookingView.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:toApi\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Support/DriverBookingView.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Support/DriverBookingView.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Support/DriverBookingView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vehicle\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: app/Support/PassengerTripView.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Support/StaffAccess.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lgu_municipality\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$terminal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$terminal_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$toda_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$trip_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Support/TownScope.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 2
+			path: database/seeders/DemoDataSeeder.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 3
+			path: database/seeders/SuperAdminSeeder.php
+
+		-
+			message: '#^Offset ''body'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: routes/console.php
+
+		-
+			message: '#^Offset ''heading'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 2
+			path: routes/console.php

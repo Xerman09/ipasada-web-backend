@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   style:
-    name: Code style (Pint)
+    name: Code style and static analysis
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,6 +28,11 @@ jobs:
       # Fails when a file is not formatted. Fix locally with: vendor/bin/pint
       - name: Check code style
         run: vendor/bin/pint --test
+
+      # Larastan (level 3). Problems that existed on 2026-12-09 are listed in
+      # phpstan-baseline.neon and ignored; anything new fails.
+      - name: Static analysis
+        run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
 
   phpunit:
     name: PHPUnit

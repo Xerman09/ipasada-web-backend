@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-09
 
+- **Static analysis with Larastan** (`phpstan.neon`, level 3): it reads the code and catches
+  mistakes such as calling a method that doesn't exist or passing the wrong type, without running
+  anything. The 679 problems it finds in today's code are listed in `phpstan-baseline.neon` and
+  ignored, so the check passes now and only new problems fail it. Run
+  `vendor/bin/phpstan analyse` locally. It also runs on GitHub, in the code style job.
+
 - **Code style is checked on GitHub too**: a new "Code style (Pint)" job runs
   `vendor/bin/pint --test` and fails when a PHP file isn't formatted the project's way. Run
   `vendor/bin/pint` locally to fix it. Every file already passes, so the check starts green.

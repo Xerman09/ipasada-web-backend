@@ -1,0 +1,15 @@
+# Static analysis (Larastan). Run: vendor/bin/phpstan analyse
+# phpstan-baseline.neon lists the problems that existed when this was set up (2026-12-09), so only
+# new problems fail. Fix old ones over time and regenerate it with:
+#   vendor/bin/phpstan analyse --generate-baseline
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 3
+    paths:
+        - app
+        - routes
+        - database
+    tmpDir: storage/phpstan
