@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Payment gateway decided (Phase 33.1).** GCash and Maya will go through a payment gateway behind
+  one interface, with PayMongo (the default, lower fees) and Xendit as the two choices, picked by
+  `PAYMENTS_GATEWAY`. `docs/PAYMENTS.md` records the comparison, how a ride is paid (GCash and
+  Maya cannot hold money, so the payment is taken when the driver accepts and refunded in full if
+  the ride is cancelled), the settings, and what to check before going live.
+
 - **Security updates for Symfony and Carbon.** `composer audit` reported known vulnerabilities in
   the libraries under Laravel, so they are updated to patched versions: `symfony/http-kernel` and
   `symfony/http-foundation` 7.4.25, `symfony/mailer` and `symfony/mime` 7.4.24 (an attacker in the
