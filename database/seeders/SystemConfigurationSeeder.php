@@ -37,6 +37,8 @@ class SystemConfigurationSeeder extends Seeder
             'DISPATCH_ALERT_NO_DRIVER_PERCENT' => ['25', 'Email an alert when this share (%) of rides in a town found no driver in the last hour. 0 turns it off.'],
             'DISPATCH_ALERT_TIMEOUT_PERCENT' => ['50', 'Email an alert when this share (%) of ride offers in a town timed out in the last hour. 0 turns it off.'],
             'DISPATCH_ALERT_MIN_RIDES' => ['5', 'Rides a town needs in the last hour before the two dispatch alerts above can go out.'],
+            'ADS_RATE_PER_1000_VIEWS' => ['50', 'Pesos an advertiser pays per 1,000 views of their ads, unless their own rate is set on the Advertisers page.'],
+            'ADS_RATE_PER_TAP' => ['2', 'Pesos an advertiser pays per tap on their ads (taps the fraud guard blocked are free), unless their own rate is set.'],
             'MONEY_APPROVAL_THRESHOLD' => ['500', 'Wallet adjustments and refunds of this many pesos or more need a second admin to approve.'],
         ];
 

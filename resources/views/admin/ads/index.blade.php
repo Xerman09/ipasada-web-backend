@@ -6,6 +6,9 @@
 @section('breadcrumb', 'Advertising')
 @section('actions')
     <a href="{{ route('admin.ads.advertisers.index') }}" class="btn-ghost"><i class="ph ph-storefront" aria-hidden="true"></i> Advertisers</a>
+    @if (\App\Support\StaffAccess::allows(auth()->user(), 'admin.ad-invoices.index'))
+        <a href="{{ route('admin.ad-invoices.index') }}" class="btn-ghost"><i class="ph ph-receipt" aria-hidden="true"></i> Invoices</a>
+    @endif
     <a href="{{ route('admin.ads.create', array_filter(['advertiser' => $advertiser])) }}" class="btn-primary"><i class="ph ph-plus" aria-hidden="true"></i> New campaign</a>
 @endsection
 

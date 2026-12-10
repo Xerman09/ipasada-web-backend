@@ -214,6 +214,13 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('ads/{campaign}/edit', [Admin\AdCampaignController::class, 'edit'])->whereUuid('campaign')->name('ads.edit');
         Route::put('ads/{campaign}', [Admin\AdCampaignController::class, 'update'])->whereUuid('campaign')->name('ads.update');
         Route::delete('ads/{campaign}', [Admin\AdCampaignController::class, 'destroy'])->whereUuid('campaign')->name('ads.destroy');
+        // Phase 33.8: monthly invoices for advertisers (per 1,000 views plus per tap).
+        Route::get('ad-invoices', [Admin\AdInvoiceController::class, 'index'])->name('ad-invoices.index');
+        Route::post('ad-invoices/generate', [Admin\AdInvoiceController::class, 'generate'])->middleware('throttle:10,1')->name('ad-invoices.generate');
+        Route::get('ad-invoices/{invoice}', [Admin\AdInvoiceController::class, 'show'])->whereUuid('invoice')->name('ad-invoices.show');
+        Route::post('ad-invoices/{invoice}/paid', [Admin\AdInvoiceController::class, 'markPaid'])->whereUuid('invoice')->name('ad-invoices.paid');
+        Route::post('ad-invoices/{invoice}/pay-link', [Admin\AdInvoiceController::class, 'payLink'])->whereUuid('invoice')->middleware('throttle:20,1')->name('ad-invoices.pay-link');
+        Route::post('ad-invoices/{invoice}/void', [Admin\AdInvoiceController::class, 'void'])->whereUuid('invoice')->name('ad-invoices.void');
         foreach (['submit', 'withdraw', 'approve', 'reject', 'pause', 'resume', 'end'] as $step) {
             Route::post("ads/{campaign}/{$step}", [Admin\AdCampaignController::class, $step])->whereUuid('campaign')->name("ads.{$step}");
         }

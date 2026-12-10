@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Ads billing (Phase 33.8).** Advertisers now pay per 1,000 views plus per tap. The standard rates
+  (â‚±50 per 1,000 views and â‚±2 per tap to start) are on the Configuration page, and each advertiser
+  can have its own on the Advertisers page. Taps the fraud guard blocked are not charged. On the
+  1st of each month, `itrike:ads:invoice` makes one invoice per advertiser for the month before,
+  with a line per campaign; admins can also make them by hand. The new Ad invoices page (from Ad
+  campaigns, for marketing and finance staff) lists them by status with the total unpaid, and each
+  invoice can be printed or saved as PDF, marked paid (bank, cash, GCash, Maya, with a reference),
+  voided with a reason, or sent as a GCash / Maya pay link that marks it paid by itself. Tested in
+  `AdBillingTest`.
+
 - **Link a GCash or Maya account (Phase 33.7, server side).** With Xendit as the gateway, a
   passenger can link GCash or Maya once (`/me/wallet-links`): they approve it in the wallet app,
   Xendit's webhook activates it, and from then on their GCash / Maya rides are charged from the

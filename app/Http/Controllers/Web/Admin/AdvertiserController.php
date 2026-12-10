@@ -52,8 +52,10 @@ class AdvertiserController extends Controller
             'phone' => ['nullable', 'regex:/^(\+63|0)[\d\s-]{9,13}$/'],
             'email' => ['nullable', 'email', 'max:150'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'rate_per_1000_views' => ['nullable', 'numeric', 'between:0,100000'],
+            'rate_per_tap' => ['nullable', 'numeric', 'between:0,10000'],
         ], ['phone.regex' => 'Use a Philippine number, for example 0917 123 4567.']);
 
-        return array_map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v, $data);
+        return array_map(fn ($v) => is_string($v) ? (trim($v) === '' ? null : trim($v)) : $v, $data);
     }
 }

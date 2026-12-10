@@ -48,6 +48,14 @@ GCash and Maya cannot hold money the way a card can. So:
   with no checkout page. Only a masked hint of the number is kept. PayMongo cannot link GCash, so
   with PayMongo the app shows that linking is not available and each ride opens a checkout.
 
+## Ads billing (33.8)
+
+Advertisers pay per 1,000 views plus per tap (`ADS_RATE_PER_1000_VIEWS`, `ADS_RATE_PER_TAP` on the
+Configuration page, or an advertiser's own rates on the Advertisers page). Taps the fraud guard
+blocked are free. On the 1st, `itrike:ads:invoice` makes one invoice per advertiser for the month
+before, from the daily ad counts. Ad invoices (portal) can be printed, marked paid (bank, cash,
+GCash, Maya), voided with a reason, or paid through a GCash / Maya link that marks them paid.
+
 ## Settings
 
 ```

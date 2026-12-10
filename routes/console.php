@@ -9,6 +9,7 @@ use App\Models\LegalDocument;
 use App\Models\PassengerProfile;
 use App\Models\User;
 use App\Services\AdAnalyticsService;
+use App\Services\AdBillingService;
 use App\Services\AlertService;
 use App\Services\AnnouncementService;
 use App\Services\AppInstallService;
@@ -27,6 +28,7 @@ use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
 use App\Services\VehicleCareService;
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
@@ -223,6 +225,18 @@ Artisan::command('itrike:ads:rollup {--days=3 : How many days back to rebuild}',
     Cache::forever(AdAnalyticsService::LAST_ROLLUP_KEY, now()->toIso8601String());
     $this->info("Ad counts rebuilt for the last {$days} day(s).");
 })->purpose('Roll up ad views, taps and hides into daily counts');
+
+// Phase 33.8: on the 1st, invoice advertisers for the month before (after rebuilding its last days).
+Artisan::command('itrike:ads:invoice {--period= : The month, YYYY-MM (default last month)}', function (AdBillingService $billing, AdAnalyticsService $analytics) {
+    $period = (string) ($this->option('period') ?: now()->subMonthNoOverflow()->format('Y-m'));
+    $end = Carbon::createFromFormat('Y-m-d', $period.'-01')->endOfMonth();
+    for ($d = 0; $d < 3; $d++) {
+        $analytics->rollupDay($end->copy()->subDays($d));   // late events for the month's last days
+    }
+    $made = $billing->generate($period);
+    $this->info(count($made)." invoice(s) made for {$period}.");
+})->purpose('Make the monthly advertiser invoices');
+Schedule::command('itrike:ads:invoice')->monthlyOn(1, '07:00')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
 
 // Hourly: phones send events up to 48 hours late, so the last three days are rebuilt each time.
 Schedule::command('itrike:ads:rollup')->hourlyAt(5)->withoutOverlapping()->onOneServer();

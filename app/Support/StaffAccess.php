@@ -32,14 +32,14 @@ final class StaffAccess
             'admin.ratings.*', 'admin.sos.*', 'admin.live-map.*', 'admin.announcements.*',
         ],
         'FINANCE' => [
-            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.ordinances.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*',
+            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.ordinances.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*', 'admin.ad-invoices.*',
             'admin.passengers.index', 'admin.passengers.show', 'admin.passengers.settle-penalty',
         ],
         'COMPLIANCE' => [
             'admin.drivers.*', 'admin.conduct.*', 'admin.renewals.*', 'admin.discounts.*', 'admin.blacklist.*', 'admin.fraud.*',
             'admin.audit.*', 'admin.privacy.*', 'admin.toda-applications.*', 'admin.todas.*', 'admin.terminals.*', 'admin.ordinances.*', 'admin.restrictions.*', 'admin.rides.index', 'admin.rides.show',
         ],
-        'MARKETING' => ['admin.ads.*', 'admin.promos.*'],
+        'MARKETING' => ['admin.ads.*', 'admin.promos.*', 'admin.ad-invoices.*'],
     ];
 
     public static function allows(?User $user, string $routeName): bool

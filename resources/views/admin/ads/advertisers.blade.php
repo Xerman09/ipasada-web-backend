@@ -59,6 +59,18 @@
                     <label for="notes" class="label">Notes (optional)</label>
                     <textarea id="notes" name="notes" rows="3" maxlength="1000" class="input" placeholder="Agreement, DTI permit number, how they pay.">{{ old('notes', $e?->notes) }}</textarea>
                 </div>
+                {{-- Phase 33.8: this advertiser's own rates; blank uses the standard ones. --}}
+                @php [$stdK, $stdTap] = \App\Services\AdBillingService::rates(); @endphp
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="rate_per_1000_views" class="label">Per 1,000 views (₱, optional)</label>
+                        <input id="rate_per_1000_views" name="rate_per_1000_views" type="number" step="0.01" min="0" class="input" value="{{ old('rate_per_1000_views', $e?->rate_per_1000_views) }}" placeholder="{{ number_format($stdK, 2) }} standard">
+                    </div>
+                    <div>
+                        <label for="rate_per_tap" class="label">Per tap (₱, optional)</label>
+                        <input id="rate_per_tap" name="rate_per_tap" type="number" step="0.01" min="0" class="input" value="{{ old('rate_per_tap', $e?->rate_per_tap) }}" placeholder="{{ number_format($stdTap, 2) }} standard">
+                    </div>
+                </div>
                 @if ($e)
                     <label class="body-6 flex items-start gap-2"><input type="checkbox" name="is_active" value="1" class="mt-1 accent-brand-amber" @checked(old('is_active', $e->is_active))>
                         <span>Active<span class="caption-5 block text-muted">Turn off to stop all of this business’s ads at once.</span></span></label>
