@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Alerts when background work stops (Phase 32.5).** Before, only a site that was fully down
+  got noticed. Now `ALERT_EMAIL` also gets an email when:
+  - the queue workers stop: the scheduler queues a heartbeat job every minute, and no run for
+    5 minutes means the workers are down (offers stop timing out, texts stop going out);
+  - Reverb stops taking connections (the apps fall back to slower polling);
+  - the scheduler stops. It cannot report itself, so web and API requests check its heartbeat
+    after the response, at most every 5 minutes.
+  System health shows the queue workers and Reverb next to the database and Redis, and
+  `/health/ping` now answers 503 when either is down. Tested in `OperationsTest`.
+
 - **Dispatch alerts (Phase 32.4).** The 15-minute health check now emails `ALERT_EMAIL` when, in a
   town over the last hour, too many rides found no driver (default 25%) or too many ride offers
   timed out (default 50%). Both limits, and the rides a town needs in the hour before either can

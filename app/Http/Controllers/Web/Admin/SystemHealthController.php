@@ -40,6 +40,8 @@ class SystemHealthController extends Controller
             'restoreCheck' => SystemActivityLog::whereIn('action', ['backup_restore_checked', 'backup_restore_check_failed'])->latest()->first(),
             'scheduler' => $this->health->scheduler(),
             'services' => $this->health->services(),
+            'worker' => $this->health->queueWorker(),
+            'reverb' => $this->health->reverb(),
             'queue' => $this->health->queue(),
             'failedJobs' => $this->health->failedJobs(),
             'failedJobCount' => $this->health->failedJobCount(),

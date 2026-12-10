@@ -129,15 +129,19 @@ php artisan migrate --force
   - a breach notice to the National Privacy Commission is due.
   - in a town, in the last hour, too many rides found no driver or too many offers timed out.
     The limits are on the Configuration page (`DISPATCH_ALERT_*`; 0 turns one off).
+  - the queue workers have not run a job for 5 minutes (a heartbeat job the scheduler queues
+    every minute), or Reverb is not taking connections;
+  - the scheduler has stopped. It cannot report this itself, so web and API requests check its
+    heartbeat (at most every 5 minutes) and send this one.
 - Optional but recommended: make a Sentry project (PHP / Laravel) and set `SENTRY_LARAVEL_DSN`.
   Every unhandled error in the portal, the API, queue jobs and scheduled commands then shows up
   there within a minute, grouped and with a stack trace, tagged `area` = api, portal or console.
   Reports carry no user, request body, cookies, headers, query strings, phone numbers or
   coordinates (`App\Support\SentryScrub`). The alert emails above keep working either way.
 - Point an uptime monitor (UptimeRobot, Better Stack and the like) at
-  `https://portal.example.ph/health/ping`. It answers 200 when the database, Redis and the
-  scheduler are fine and 503 otherwise. This also catches the case where the scheduler itself
-  stops, which the email alerts cannot report.
+  `https://portal.example.ph/health/ping`. It answers 200 when the database, Redis, the
+  scheduler, the queue workers and Reverb are fine and 503 otherwise, with each one in the JSON.
+  This also catches a stopped scheduler at night, when there is no traffic to notice it.
 
 ## 7. Updating
 

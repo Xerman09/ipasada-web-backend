@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureStaffArea;
 use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\WatchScheduler;
 use App\Services\AlertService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
@@ -41,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
             $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
         }
         $middleware->append(SecurityHeaders::class);
+        // Phase 32.5: after each response, notice a stopped scheduler (it cannot report itself).
+        $middleware->append(WatchScheduler::class);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));

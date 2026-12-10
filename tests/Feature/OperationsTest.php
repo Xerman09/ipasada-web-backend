@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Jobs\QueueHeartbeatJob;
 use App\Models\SystemActivityLog;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
@@ -14,6 +15,7 @@ use App\Services\SmsService;
 use App\Services\SystemHealthService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -139,6 +141,59 @@ class OperationsTest extends TestCase
         $this->getJson('/health/ping')->assertStatus(503)->assertJson(['ok' => false, 'database' => true, 'scheduler' => false]);
         SystemHealthService::beat();
         $this->getJson('/health/ping')->assertOk()->assertJson(['ok' => true]);
+    }
+
+    /** Phase 32.5: alerts when the queue workers, Reverb or the scheduler stop. */
+    public function test_stopped_workers_and_reverb_are_alerted(): void
+    {
+        config(['mail.default' => 'array', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        $subjects = fn () => collect(app('mail.manager')->mailer('array')->getSymfonyTransport()->messages())
+            ->map(fn ($m) => $m->getOriginalMessage()->getSubject())->all();
+        $health = app(SystemHealthService::class);
+        SystemHealthService::beat();
+
+        // Queue workers: judged by the heartbeat job the scheduler queues every minute.
+        $this->assertNull($health->queueWorker()['ok'], 'the sync queue needs no workers');
+        config(['queue.default' => 'redis']);
+        $this->assertTrue(collect(app(Schedule::class)->events())->contains(fn ($e) => $e->description === 'queue-heartbeat'));
+        (new QueueHeartbeatJob)->handle();
+        $this->assertTrue($health->queueWorker()['ok']);
+        $this->travel(SystemHealthService::QUEUE_STALE_MINUTES + 1)->minutes();
+        SystemHealthService::beat();
+        $this->assertFalse($health->queueWorker()['ok']);
+
+        // Reverb: a TCP connect to its port.
+        $this->assertNull($health->reverb(), 'not judged when the site does not broadcast through Reverb');
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+        config(['broadcasting.default' => 'reverb', 'reverb.servers.reverb.host' => '0.0.0.0', 'reverb.servers.reverb.port' => $port]);
+        $this->assertTrue($health->reverb());
+        fclose($server);
+        $this->assertFalse($health->reverb());
+
+        $this->getJson('/health/ping')->assertStatus(503)->assertJson(['ok' => false, 'scheduler' => true, 'queue' => false, 'reverb' => false]);
+        $this->artisan('itrike:health-alerts')->assertSuccessful();
+        $this->assertContains('[iPasada] Background job workers have stopped', $subjects());
+        $this->assertContains('[iPasada] Live updates (Reverb) are down', $subjects());
+    }
+
+    public function test_web_traffic_notices_a_stopped_scheduler(): void
+    {
+        config(['mail.default' => 'array', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        $count = fn () => collect(app('mail.manager')->mailer('array')->getSymfonyTransport()->messages())
+            ->filter(fn ($m) => $m->getOriginalMessage()->getSubject() === '[iPasada] Scheduled tasks have stopped')->count();
+        SystemHealthService::beat();
+
+        $this->get('/login')->assertOk();
+        $this->assertSame(0, $count(), 'running: no alert');
+
+        $this->travel(SystemHealthService::SCHEDULER_STALE_MINUTES + 3)->minutes();
+        Cache::forget('health:scheduler-watch');
+        $this->get('/login');
+        $this->assertSame(1, $count(), 'stopped: the next request after the check window alerts');
+
+        $this->get('/login');
+        $this->assertSame(1, $count(), 'checked at most every 5 minutes');
     }
 
     public function test_errors_and_problems_are_emailed_once_per_window(): void

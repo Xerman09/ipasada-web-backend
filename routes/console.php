@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Jobs\DetectRouteDeviationJob;
+use App\Jobs\QueueHeartbeatJob;
 use App\Jobs\VerifyQueuedDriversGeofenceJob;
 use App\Models\DataBreach;
 use App\Models\LegalDocument;
@@ -125,6 +126,9 @@ Schedule::call(fn () => SystemHealthService::beat())
     ->name('health-heartbeat')
     ->everyMinute();
 
+// Phase 32.5: a queue worker running this proves the workers are alive.
+Schedule::job(new QueueHeartbeatJob)->name('queue-heartbeat')->everyMinute();
+
 // Backups (Phase 11): the database and the private vault every night, a restore check weekly.
 Artisan::command('itrike:backup', function (BackupService $backups) {
     $r = $backups->run();
@@ -181,6 +185,18 @@ Artisan::command('itrike:health-alerts', function (SystemHealthService $health, 
     $owed = DataBreach::where('serious_harm_likely', true)->whereNull('npc_notified_at')->get();
     foreach ($owed as $b) {
         AlertService::problem('breach-'.$b->id, 'Breach notice due: '.$b->title, 'Notify the National Privacy Commission and the people affected by '.$b->notifyBy()->format('M j, Y g:i A').'.');
+    }
+    // Phase 32.5: background work that stopped while the site itself still answers.
+    $worker = $health->queueWorker();
+    if ($worker['ok'] === false) {
+        AlertService::problem('queue-stopped', 'Background job workers have stopped',
+            'No queue worker has run a job since '.($worker['last_run']?->diffForHumans() ?? 'the scheduler started').'. '
+            .'Ride offers do not time out, texts and pushes are not sent. Check the ipasada-worker processes in Supervisor.');
+    }
+    if ($health->reverb() === false) {
+        AlertService::problem('reverb-down', 'Live updates (Reverb) are down',
+            'The Reverb server is not taking connections. The apps fall back to polling, so rides still work, but more slowly. '
+            .'Check the ipasada-reverb process in Supervisor.');
     }
     // Phase 32.4: too many rides with no driver, or offers timing out, in a town in the last hour.
     foreach (app(DispatchStatsService::class)->alerts() as $alert) {

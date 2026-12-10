@@ -41,9 +41,13 @@ Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class,
 Route::get('/health/ping', function (SystemHealthService $health) {
     $services = $health->services();
     $scheduler = $health->scheduler()['ok'];
-    $ok = ! in_array(false, $services, true) && $scheduler;
+    // Phase 32.5: also the queue workers and Reverb (null = not used on this site).
+    $queue = $health->queueWorker()['ok'];
+    $reverb = $health->reverb();
+    $ok = ! in_array(false, $services, true) && $scheduler && $queue !== false && $reverb !== false;
 
-    return response()->json(['ok' => $ok, 'database' => $services['Database'], 'redis' => $services['Redis'], 'scheduler' => $scheduler], $ok ? 200 : 503);
+    return response()->json(['ok' => $ok, 'database' => $services['Database'], 'redis' => $services['Redis'], 'scheduler' => $scheduler,
+        'queue' => $queue, 'reverb' => $reverb], $ok ? 200 : 503);
 })->middleware('throttle:60,1')->name('health.ping');
 
 /* ---------- Public shared-trip tracking ---------- */

@@ -21,6 +21,12 @@ class SystemHealthService
     /** Minutes without a scheduler run before it is shown as down. */
     public const SCHEDULER_STALE_MINUTES = 3;
 
+    /** Phase 32.5: the queue workers' heartbeat (QueueHeartbeatJob, queued every minute). */
+    public const QUEUE_HEARTBEAT_KEY = 'health:queue:last-run';
+
+    /** Minutes without a queue heartbeat before the workers are shown as stopped. */
+    public const QUEUE_STALE_MINUTES = 5;
+
     public const WINDOW_DAYS = 7;
 
     /** Menu badge: the scheduler is down, plus failed jobs. Cheap; never throws. */
@@ -32,6 +38,73 @@ class SystemHealthService
     public static function beat(): void
     {
         Cache::put(self::HEARTBEAT_KEY, now()->toIso8601String(), now()->addDay());
+    }
+
+    public static function queueBeat(): void
+    {
+        Cache::put(self::QUEUE_HEARTBEAT_KEY, now()->toIso8601String(), now()->addDay());
+    }
+
+    /**
+     * Are queue workers running? Only judged once the scheduler runs (it queues the heartbeat), and
+     * not with the "sync" queue, which needs no workers.
+     */
+    public function queueWorker(): array
+    {
+        if (config('queue.default') === 'sync') {
+            return ['last_run' => null, 'ok' => null];
+        }
+        $last = rescue(fn () => Cache::get(self::QUEUE_HEARTBEAT_KEY), null, false);
+        $at = $last ? Carbon::parse($last) : null;
+
+        return ['last_run' => $at, 'ok' => $at !== null && $at->gt(now()->subMinutes(self::QUEUE_STALE_MINUTES))];
+    }
+
+    /**
+     * Is the Reverb websocket server taking connections? Null when the site does not broadcast
+     * through Reverb. A plain TCP connect, so it is quick and needs no credentials.
+     */
+    public function reverb(): ?bool
+    {
+        if (config('broadcasting.default') !== 'reverb') {
+            return null;
+        }
+        $host = (string) config('reverb.servers.reverb.host', '127.0.0.1');
+        $host = in_array($host, ['0.0.0.0', '::', ''], true) ? '127.0.0.1' : $host;
+        $port = (int) config('reverb.servers.reverb.port', 8080);
+
+        return (bool) rescue(function () use ($host, $port) {
+            $socket = @fsockopen($host, $port, $errno, $errstr, 2);
+            if ($socket === false) {
+                return false;
+            }
+            fclose($socket);
+
+            return true;
+        }, false, false);
+    }
+
+    /**
+     * Phase 32.5: a stopped scheduler cannot send its own alert (itrike:health-alerts runs on it),
+     * so web and API requests check its heartbeat, at most every 5 minutes, after the response.
+     */
+    public static function watchScheduler(): void
+    {
+        if (! AlertService::enabled()) {
+            return;
+        }
+        rescue(function () {
+            if (! Cache::add('health:scheduler-watch', 1, now()->addMinutes(5))) {
+                return;
+            }
+            $scheduler = app(self::class)->scheduler();
+            if (! $scheduler['ok']) {
+                AlertService::problem('scheduler-stopped', 'Scheduled tasks have stopped',
+                    'The scheduler last ran '.($scheduler['last_run']?->diffForHumans() ?? 'never').'. '
+                    .'Offer timeouts, backups, health alerts and data cleanup do not run until it is back. '
+                    .'Check the cron entry for `php artisan schedule:run` (docs/DEPLOY.md).');
+            }
+        }, null, false);
     }
 
     public function scheduler(): array

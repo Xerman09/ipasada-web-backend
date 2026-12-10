@@ -42,6 +42,13 @@
         @foreach ($services as $name => $ok)
             <span class="caption-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1"><span class="size-2 rounded-full {{ $dot($ok) }}" aria-hidden="true"></span>{{ $name }} {{ $ok ? 'connected' : 'not reachable' }}</span>
         @endforeach
+        {{-- Phase 32.5: background work that can stop while the site still answers. --}}
+        @if ($worker['ok'] !== null)
+            <span class="caption-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1"><span class="size-2 rounded-full {{ $dot($worker['ok']) }}" aria-hidden="true"></span>Queue workers {{ $worker['ok'] ? 'running' : 'stopped'.($worker['last_run'] ? ' (last job '.$worker['last_run']->diffForHumans().')' : '') }}</span>
+        @endif
+        @if ($reverb !== null)
+            <span class="caption-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1"><span class="size-2 rounded-full {{ $dot($reverb) }}" aria-hidden="true"></span>Live updates (Reverb) {{ $reverb ? 'running' : 'not reachable' }}</span>
+        @endif
     </div>
 
     @include('admin.health._dispatch')
