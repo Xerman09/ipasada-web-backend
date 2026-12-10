@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AppRelease;
 use App\Services\ActivityLoggerService;
+use App\Services\AppInstallService;
 use App\Services\AppReleaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,11 +18,12 @@ use Illuminate\View\View;
  */
 class AppReleaseManagerController extends Controller
 {
-    public function index(): View
+    public function index(AppInstallService $installs): View
     {
         $releases = AppRelease::orderByDesc('version_code')->orderByDesc('created_at')->get()->groupBy('app');
 
-        return view('admin.releases.index', ['releases' => $releases, 'apps' => AppRelease::APPS]);
+        return view('admin.releases.index', ['releases' => $releases, 'apps' => AppRelease::APPS,
+            'inUse' => $installs->versionsInUse(), 'activeDays' => AppInstallService::ACTIVE_DAYS]);
     }
 
     public function store(Request $request, AppReleaseService $service): RedirectResponse

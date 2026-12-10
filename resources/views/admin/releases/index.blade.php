@@ -7,7 +7,10 @@
 @section('content')
     <div class="space-y-6">
         @foreach ($apps as $app => $appLabel)
-            @php $list = $releases->get($app, collect()); $newestLive = $list->firstWhere('is_active', true); @endphp
+            @php
+                $list = $releases->get($app, collect()); $newestLive = $list->firstWhere('is_active', true);
+                $versions = $inUse->get($app, collect()); $phonesOn = $versions->pluck('phones', 'version');
+            @endphp
             <section class="card overflow-hidden" aria-labelledby="h_{{ $app }}">
                 <div class="flex flex-wrap items-start justify-between gap-2 p-6">
                     <div>
@@ -21,12 +24,29 @@
                         </p>
                     </div>
                 </div>
+                {{-- Phase 32.6: how many phones run each version, to know when an old one can be forced off. --}}
+                <div class="border-t border-line-soft px-6 py-4">
+                    <p class="caption-4 text-muted">Phones that used this app in the last {{ $activeDays }} days</p>
+                    @if ($versions->isEmpty())
+                        <p class="body-6 mt-1 text-ink-3">None counted yet. Only app builds made after this change send their version, so older ones are not counted.</p>
+                    @else
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach ($versions as $v)
+                                <li class="flex items-center gap-3">
+                                    <span class="body-6 w-16 font-semibold text-ink">{{ $v->version }}</span>
+                                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><span class="block h-full rounded-full bg-brand-amber" style="width: {{ max(2, $v->share) }}%"></span></span>
+                                    <span class="caption-5 w-36 text-right text-muted">{{ number_format($v->phones) }} {{ Str::plural('phone', $v->phones) }} · {{ $v->share }}%</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
                 @if ($list->isEmpty())
                     <x-empty-state icon="ph-package" title="No releases yet" body="Tagging v1.2.3 in the mobile repo builds both APKs and lists them here. You can also add one by hand." />
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[760px]">
-                            <thead class="bg-surface-2"><tr><th class="table-head">Version</th><th class="table-head">Notes</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
+                            <thead class="bg-surface-2"><tr><th class="table-head">Version</th><th class="table-head">Notes</th><th class="table-head">Phones</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
                             <tbody class="divide-y divide-line-soft">
                                 @foreach ($list as $r)
                                     <tr @class(['opacity-60' => ! $r->is_active])>
@@ -35,6 +55,7 @@
                                             <div class="caption-5 text-muted">code {{ $r->version_code }}</div>
                                         </td>
                                         <td class="table-cell max-w-xs caption-5 whitespace-pre-line text-ink-3">{{ Str::limit($r->release_notes ?? '—', 160) }}</td>
+                                        <td class="table-cell caption-5 text-ink">{{ number_format($phonesOn->get($r->version_name, 0)) }}</td>
                                         <td class="table-cell"><x-status-badge :status="$r->is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
                                         <td class="table-cell">
                                             <form method="POST" action="{{ route('admin.releases.update', $r) }}">

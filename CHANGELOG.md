@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **App versions in use (Phase 32.6).** The App releases page now shows, for each app, how many
+  phones used each version in the last 30 days (with a bar and a share), plus a Phones column per
+  release, so you can see when an old version is rare enough to force off. The apps send their
+  version with each request; a phone is stored only as a keyed hash of its device ID, never
+  linked to an account, and rows for phones not seen for 90 days are deleted nightly. Tested in
+  `AppReleaseTest`.
+
 - **Alerts when background work stops (Phase 32.5).** Before, only a site that was fully down
   got noticed. Now `ALERT_EMAIL` also gets an email when:
   - the queue workers stop: the scheduler queues a heartbeat job every minute, and no run for

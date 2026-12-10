@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AdAnalyticsService;
 use App\Services\AlertService;
 use App\Services\AnnouncementService;
+use App\Services\AppInstallService;
 use App\Services\BackupService;
 use App\Services\ComplaintService;
 use App\Services\DataRetentionService;
@@ -125,6 +126,9 @@ Schedule::call(fn () => app(DataRetentionService::class)->run())
 Schedule::call(fn () => SystemHealthService::beat())
     ->name('health-heartbeat')
     ->everyMinute();
+
+// Phase 32.6: forget phones not seen for 90 days.
+Schedule::call(fn () => app(AppInstallService::class)->prune())->name('app-installs-prune')->dailyAt('03:40');
 
 // Phase 32.5: a queue worker running this proves the workers are alive.
 Schedule::job(new QueueHeartbeatJob)->name('queue-heartbeat')->everyMinute();

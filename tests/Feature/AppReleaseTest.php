@@ -6,10 +6,12 @@ use App\Enums\UserRole;
 use App\Models\AppRelease;
 use App\Models\SystemActivityLog;
 use App\Models\User;
+use App\Services\AppInstallService;
 use App\Services\AppReleaseService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Task 9.7: version check, the signed GitHub release webhook and the admin release manager. */
@@ -171,5 +173,40 @@ class AppReleaseTest extends TestCase
         $this->assertSame(2, SystemActivityLog::where('action', 'app_release_changed')->count());
 
         $this->actingAs($president)->patch("/admin/releases/{$release->id}", ['is_active' => '1'])->assertForbidden();
+    }
+
+    /** Phase 32.6: the releases page counts phones per version, without linking them to anyone. */
+    public function test_the_releases_page_counts_phones_per_version(): void
+    {
+        $this->release('customer', '1.1.0');
+        $this->release('customer', '1.2.0');
+        $call = fn (string $device, string $version, string $app = 'customer') => $this->withHeaders([
+            'X-ITrike-App' => $app, 'X-App-Version' => $version, 'X-Device-Fingerprint' => $device,
+        ])->getJson("/api/v1/app/version-check?app={$app}&version_code=10000")->assertOk();
+
+        $call('phone-a', '1.1.0');
+        $call('phone-a', '1.1.0');                 // the same phone again: still one
+        $call('phone-b', '1.1.0');
+        $call('phone-c', '1.2.0');
+        $call('phone-a', '1.2.0');                 // phone A updated: it moves to 1.2.0
+        $call('phone-d', 'not-a-version');         // ignored
+        $call('phone-e', '1.2.0', 'rider');
+
+        $this->assertSame(4, DB::table('app_installs')->count());
+        $this->assertSame(0, DB::table('app_installs')->where('device_hash', 'like', 'phone%')->count(), 'only a hash of the device is kept');
+
+        $inUse = app(AppInstallService::class)->versionsInUse()->get('customer');
+        $this->assertSame([['1.2.0', 2, 67.0], ['1.1.0', 1, 33.0]], $inUse->map(fn ($v) => [$v->version, $v->phones, (float) $v->share])->all());
+
+        $admin = User::factory()->role(UserRole::SUPER_ADMIN)->create();
+        $this->actingAs($admin)->get('/admin/releases')->assertOk()
+            ->assertSee('Phones that used this app in the last 30 days')
+            ->assertSeeInOrder(['1.2.0', '2 phones', '67%', '1.1.0', '1 phone', '33%']);
+
+        // Phones not seen for 30 days drop out of the count; after 90 days they are deleted.
+        $this->travel(31)->days();
+        $this->assertTrue(app(AppInstallService::class)->versionsInUse()->isEmpty());
+        $this->travel(60)->days();
+        $this->assertSame(4, app(AppInstallService::class)->prune());
     }
 }
