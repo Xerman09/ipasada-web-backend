@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Town details when a town is not open (Phase 35.1).** The fare check for a town that is being
+  set up or paused now also sends the town's name, status and hotline, so the passenger app can
+  show a proper "coming soon" screen instead of a bare error.
+
 - **Push and SMS in the person's language (Phase 34.4).** Every push the server sends (papers
   expiring, renewals, discounts, conduct notices, bonuses, wallet changes, refunds, rewards,
   booked rides, lost items, support replies, the ride check, trip chat, selfie checks, tricycle

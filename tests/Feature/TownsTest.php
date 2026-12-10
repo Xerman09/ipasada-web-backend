@@ -152,12 +152,13 @@ class TownsTest extends TestCase
     public function test_passengers_cannot_book_in_a_town_being_set_up_or_paused(): void
     {
         $town = Town::where('name', self::TOWN)->sole();
-        $town->update(['status' => 'SETUP']);
+        $town->update(['status' => 'SETUP', 'hotline_phone' => '0917 555 0100']);
         $this->waitingDriver();
         $passenger = $this->passenger();
 
         $this->actingAs($passenger, 'sanctum')->postJson('/api/v1/passenger/fare-estimate', $this->trip())
-            ->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN')->assertJsonPath('message', 'iPasada is not open in '.self::TOWN.' yet. We will let you know when it starts.');
+            ->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN')->assertJsonPath('message', 'iPasada is not open in '.self::TOWN.' yet. We will let you know when it starts.')
+            ->assertJsonPath('town', ['name' => self::TOWN, 'status' => 'SETUP', 'hotline_phone' => '0917 555 0100']);
         $this->book($passenger)->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN');
         $this->assertSame('WAITING', TerminalQueue::value('status'), 'the driver keeps their place');
 

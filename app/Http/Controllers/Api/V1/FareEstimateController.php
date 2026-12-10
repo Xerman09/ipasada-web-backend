@@ -83,7 +83,14 @@ class FareEstimateController extends Controller
 
         // Phase 28: a town still being set up, or paused, takes no bookings.
         if (! Town::isOpen($terminal->town)) {
-            return response()->json(['message' => Town::closedMessage($terminal->town), 'reason' => 'TOWN_NOT_OPEN'], 422);
+            // Phase 35.1: the town too, so the app can show a proper "coming soon" screen.
+            $town = Town::where('name', $terminal->town)->first(['name', 'status', 'hotline_phone']);
+
+            return response()->json([
+                'message' => Town::closedMessage($terminal->town),
+                'reason' => 'TOWN_NOT_OPEN',
+                'town' => ['name' => $terminal->town, 'status' => $town?->status ?? 'SETUP', 'hotline_phone' => $town?->hotline_phone],
+            ], 422);
         }
 
         // weRide from a terminal pools at that terminal; anywhere else it joins a passing shared ride.
