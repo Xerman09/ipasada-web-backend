@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Link a GCash or Maya account (Phase 33.7, server side).** With Xendit as the gateway, a
+  passenger can link GCash or Maya once (`/me/wallet-links`): they approve it in the wallet app,
+  Xendit's webhook activates it, and from then on their GCash / Maya rides are charged from the
+  linked account when a driver accepts, with no checkout page to open. Unlinking ends it at Xendit
+  too, and deleting the account ends every link. Only a masked hint of the number (â€¢â€¢â€¢â€¢4567) is
+  stored. PayMongo cannot link GCash, so with PayMongo the API says linking is not available.
+  Tested in `GatewayPaymentTest`.
+
 - **Daily match of online payments (Phase 33.6).** Every morning at 6:10 (`itrike:payments:match`,
   or with `--date=` for any day), the payments PayMongo and Xendit settled are compared with the
   rides and top-ups marked paid here. The fee each payment cost is saved on it. Each mismatch

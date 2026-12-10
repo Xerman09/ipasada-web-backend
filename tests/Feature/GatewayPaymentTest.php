@@ -293,4 +293,51 @@ class GatewayPaymentTest extends TestCase
         $this->actingAs($admin)->get('/admin/fraud')->assertOk()->assertSee('Online payment does not match')
             ->assertSee('matches no ride, top-up or invoice')->assertSee('is still owed back');
     }
+
+    /** Phase 33.7: a passenger links Maya through Xendit; rides are then paid from it, until unlinked. */
+    public function test_a_passenger_links_and_unlinks_a_wallet(): void
+    {
+        // PayMongo cannot link wallets: the screen says so.
+        $payment = $this->ridePayment(75, 'MAYA');
+        $passenger = $payment->passenger;
+        $this->actingAs($passenger, 'sanctum')->getJson('/api/v1/me/wallet-links')->assertOk()->assertJsonPath('available', false);
+        $this->postJson('/api/v1/me/wallet-links', ['method' => 'MAYA'])->assertStatus(422);
+
+        config(['services.payments.gateway' => 'xendit']);
+        Http::fake([
+            'api.xendit.co/v2/payment_methods' => Http::response(['id' => 'pm-maya-1', 'status' => 'PENDING', 'actions' => [['action' => 'AUTH', 'url' => 'https://link.xendit.co/pm-maya-1', 'url_type' => 'WEB']]]),
+            'api.xendit.co/v2/payment_methods/pm-maya-1/expire' => Http::response(['id' => 'pm-maya-1', 'status' => 'EXPIRED']),
+            'api.xendit.co/ewallets/charges' => Http::response(['id' => 'ewc_linked', 'actions' => null]),
+        ]);
+        $this->getJson('/api/v1/me/wallet-links')->assertJsonPath('available', true)->assertJsonPath('links', []);
+        $linkId = $this->postJson('/api/v1/me/wallet-links', ['method' => 'MAYA'])->assertCreated()
+            ->assertJsonPath('auth_url', 'https://link.xendit.co/pm-maya-1')->assertJsonPath('link.status', 'PENDING')->json('link.id');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/v2/payment_methods') && $r['reusability'] === 'MULTIPLE_USE'
+            && $r['ewallet']['channel_code'] === 'PAYMAYA' && $r['reference_id'] === $linkId);
+
+        $hook = fn (array $body, string $token = self::XENDIT_TOKEN) => $this->postJson('/api/v1/payments/gateway/xendit/webhook', $body, ['x-callback-token' => $token]);
+        $activated = ['event' => 'payment_method.activated', 'data' => ['id' => 'pm-maya-1', 'status' => 'ACTIVE', 'ewallet' => ['account' => ['account_details' => '+639171234567']]]];
+        $hook($activated, 'wrong')->assertStatus(401);
+        $hook($activated)->assertOk();
+        $this->getJson('/api/v1/me/wallet-links')->assertJsonPath('links.0.status', 'ACTIVE')->assertJsonPath('links.0.account_hint', '••••4567');
+        $this->assertDatabaseMissing('wallet_links', ['account_hint' => '+639171234567']);
+        $this->postJson('/api/v1/me/wallet-links', ['method' => 'MAYA'])->assertStatus(422);   // already linked
+
+        // A Maya ride is now charged from the linked account: no checkout page to open.
+        $row = app(RidePaymentService::class)->checkoutFor($payment->booking);
+        $this->assertNull($row->checkout_url);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/ewallets/charges') && $r['checkout_method'] === 'TOKENIZED_PAYMENT'
+            && $r['payment_method_id'] === 'pm-maya-1' && $r['channel_code'] === 'PH_PAYMAYA');
+        $hook(['event' => 'ewallet.capture', 'data' => ['id' => 'ewc_linked', 'status' => 'SUCCEEDED', 'capture_amount' => 75]])->assertOk();
+        $this->assertSame('PAID', $payment->fresh()->status);
+
+        // Unlinking ends it at Xendit too; someone else cannot unlink it.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->user(UserRole::PASSENGER), 'sanctum')->deleteJson("/api/v1/me/wallet-links/{$linkId}")->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($passenger, 'sanctum')->deleteJson("/api/v1/me/wallet-links/{$linkId}")->assertOk()->assertJsonPath('link.status', 'ENDED');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/v2/payment_methods/pm-maya-1/expire'));
+        $this->getJson('/api/v1/me/wallet-links')->assertJsonPath('links', []);
+        $this->get('/pay/linked')->assertSee('Account linked');
+    }
 }

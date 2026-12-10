@@ -43,6 +43,10 @@ GCash and Maya cannot hold money the way a card can. So:
 - Refunds from Money controls (33.4) go back through the gateway; a cash fare refund stays manual.
 - Driver top-ups by GCash or Maya (33.5) use the same checkout.
 - A daily match (33.6) compares the gateway's settled transactions with rides and top-ups.
+- Linked wallets (33.7): with Xendit, a passenger can link GCash or Maya once (Payment Methods
+  API, `MULTIPLE_USE`); their GCash / Maya rides are then charged from it when a driver accepts,
+  with no checkout page. Only a masked hint of the number is kept. PayMongo cannot link GCash, so
+  with PayMongo the app shows that linking is not available and each ride opens a checkout.
 
 ## Settings
 

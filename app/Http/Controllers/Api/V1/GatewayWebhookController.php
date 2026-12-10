@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Contracts\LinksWallets;
 use App\Http\Controllers\Controller;
 use App\Services\ActivityLoggerService;
 use App\Services\Payments\GatewayPaymentService;
+use App\Services\Payments\WalletLinkService;
 use App\Support\Payments\InvalidWebhook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +22,9 @@ class GatewayWebhookController extends Controller
         abort_unless($adapter->configured(), 503, 'This payment gateway is not configured.');
 
         try {
-            [$status, $message] = $payments->handleWebhook($adapter, $request);
+            // Phase 33.7: link webhooks first (gateways that link wallets), then payments.
+            $linked = $adapter instanceof LinksWallets ? app(WalletLinkService::class)->handleWebhook($adapter, $request) : null;
+            [$status, $message] = $linked ?? $payments->handleWebhook($adapter, $request);
         } catch (InvalidWebhook $e) {
             Log::warning('Payment webhook with a bad signature', ['gateway' => $gateway, 'ip' => $request->ip()]);
             $logger->log('payment_webhook_rejected', null, null, ['provider' => $gateway, 'reason' => 'Bad signature', 'ip' => $request->ip()]);

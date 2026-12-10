@@ -42,11 +42,14 @@ class RidePaymentService
             return null;
         }
         $open = GatewayPayment::where('payable_type', $payment->getMorphClass())->where('payable_id', $payment->id)
-            ->where('status', 'PENDING')->whereNotNull('checkout_url')
+            ->where('status', 'PENDING')->whereNotNull('checkout_ref')
             ->where('created_at', '>=', now()->subMinutes(self::CHECKOUT_MINUTES))->latest()->first();
 
+        // Phase 33.7: a linked GCash / Maya account is charged directly (no checkout page).
+        $link = app(WalletLinkService::class)->activeLink($booking->passenger_id, $payment->payment_method);
+
         return $open ?? $this->gateway->start($payment, GatewayPayment::RIDE, $payment->payment_method, (float) $payment->amount,
-            'iPasada ride '.strtoupper(substr($booking->id, 0, 8)));
+            'iPasada ride '.strtoupper(substr($booking->id, 0, 8)), $link?->link_ref);
     }
 
     /** Called when a driver accepts: opens the checkout so the app can show it at once. */

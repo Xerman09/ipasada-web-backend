@@ -7,6 +7,8 @@ use App\Models\PassengerSavedPlace;
 use App\Models\User;
 use App\Models\UserEmergencyContact;
 use App\Models\UserTrustedDevice;
+use App\Models\WalletLink;
+use App\Services\Payments\WalletLinkService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -46,6 +48,11 @@ class AccountErasureService
             throw new \DomainException($blocker);
         }
         $profile = $user->passengerProfile;
+
+        // Phase 33.7: end linked GCash / Maya accounts at the gateway first (best effort).
+        foreach (WalletLink::where('user_id', $user->id)->whereIn('status', ['PENDING', 'ACTIVE'])->get() as $link) {
+            rescue(fn () => app(WalletLinkService::class)->unlink($link), fn () => $link->update(['status' => 'ENDED']));
+        }
 
         DB::transaction(function () use ($user, $profile) {
             $user->tokens()->delete();

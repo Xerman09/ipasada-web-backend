@@ -12,5 +12,6 @@ final class Checkout
         public readonly string $description,
         public readonly string $successUrl,
         public readonly string $failureUrl,
+        public readonly ?string $linkRef = null,  // Phase 33.7: pay from a linked wallet (gateways that link)
     ) {}
 }

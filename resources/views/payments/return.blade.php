@@ -8,7 +8,10 @@
 </head>
 <body>
 <main>
-    @if ($done)
+    @if ($linked)
+        <h1>Account linked</h1>
+        <p>Go back to the iPasada app. Your GCash or Maya rides are now paid from it when a driver accepts.</p>
+    @elseif ($done)
         <h1>Payment sent</h1>
         <p>You can go back to the iPasada app. It updates as soon as GCash or Maya confirms.</p>
     @else

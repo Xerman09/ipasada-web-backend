@@ -55,7 +55,7 @@ class GatewayPaymentService
     }
 
     /** Opens a checkout for a ride payment, top-up or invoice. Throws GatewayError when refused. */
-    public function start(Model $payable, string $purpose, string $method, float $amount, string $description): GatewayPayment
+    public function start(Model $payable, string $purpose, string $method, float $amount, string $description, ?string $linkRef = null): GatewayPayment
     {
         $gateway = $this->current();
         $row = GatewayPayment::create([
@@ -66,7 +66,7 @@ class GatewayPaymentService
 
         try {
             $result = $gateway->createCheckout(new Checkout($row->id, $method, $amount, $description,
-                route('payments.return', ['result' => 'done']), route('payments.return', ['result' => 'failed'])));
+                route('payments.return', ['result' => 'done']), route('payments.return', ['result' => 'failed']), $linkRef));
         } catch (\Throwable $e) {
             $row->update(['status' => 'FAILED']);
             throw $e;
