@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Refunds go back through GCash and Maya (Phase 33.4).** A refund from a ride's page (Money
+  controls) for a fare paid online is now sent back through the gateway it was paid with, and
+  the reason, the gateway's refund reference and who approved it are kept (`gateway_refunds`)
+  and shown on the ride page. If the gateway refuses, nothing is changed, the admin sees why,
+  and the refund can be asked for again. Cash fares are still refunded by hand as before.
+  Tested in `MoneyControlsTest`.
+
 - **Pay a ride by GCash or Maya (Phase 33.3, server side).** GCash and Maya cannot hold money, so
   nothing is charged at booking: when a driver accepts, the server opens the checkout, and
   `GET /passenger/bookings/{id}/payment` gives the app the link (reused for 30 minutes, then a

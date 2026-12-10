@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Models\DriverWallet;
+use App\Models\GatewayPayment;
 use App\Models\MoneyAdjustment;
 use App\Models\Payment;
 use App\Models\SystemConfiguration;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\Payments\GatewayPaymentService;
+use App\Support\Payments\GatewayError;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,6 +54,13 @@ class MoneyAdjustmentService
         return $this->open($admin, ['kind' => 'PASSENGER_REFUND', 'amount' => (float) $payment->amount, 'payment_id' => $payment->id, 'reason' => $reason, 'reference' => $reference]);
     }
 
+    /** Phase 33.4: the gateway payment a fare was paid with, if it was paid online. */
+    public static function onlinePayment(Payment $payment): ?GatewayPayment
+    {
+        return GatewayPayment::where('payable_type', $payment->getMorphClass())->where('payable_id', $payment->id)
+            ->where('status', 'PAID')->latest('paid_at')->first();
+    }
+
     public function approve(MoneyAdjustment $adjustment, User $admin): MoneyAdjustment
     {
         if ($adjustment->requested_by === $admin->id) {
@@ -77,7 +87,16 @@ class MoneyAdjustmentService
         $adjustment = MoneyAdjustment::create([...$attributes, 'requested_by' => $admin->id]);
         $this->logger->log('money_adjustment_requested', $adjustment, null, $attributes);
 
-        return $adjustment->amount < self::threshold() ? $this->apply($adjustment, $admin) : $adjustment;
+        if ($adjustment->amount >= self::threshold()) {
+            return $adjustment;
+        }
+        try {
+            return $this->apply($adjustment, $admin);
+        } catch (\DomainException $e) {
+            // Refused when applied (for example by the gateway): close it so it can be asked again.
+            $adjustment->update(['status' => 'REJECTED', 'decided_at' => now(), 'decision_note' => mb_substr($e->getMessage(), 0, 500)]);
+            throw $e;
+        }
     }
 
     private function apply(MoneyAdjustment $adjustment, User $approver): MoneyAdjustment
@@ -92,6 +111,14 @@ class MoneyAdjustmentService
                 $payment = Payment::whereKey($row->payment_id)->lockForUpdate()->firstOrFail();
                 if ($payment->status !== 'PAID') {
                     throw new \DomainException('This fare is no longer marked paid, so it cannot be refunded.');
+                }
+                // Phase 33.4: a fare paid through the gateway goes back the same way; a cash one is settled by hand.
+                if ($online = self::onlinePayment($payment)) {
+                    try {
+                        app(GatewayPaymentService::class)->refund($online, min((float) $row->amount, $online->refundable()), $row->reason, $row->id, $approver->id);
+                    } catch (GatewayError $e) {
+                        throw new \DomainException('GCash / Maya did not accept the refund, so nothing was changed. '.$e->getMessage());
+                    }
                 }
                 $payment->update(['status' => 'REFUNDED']);
             } else {

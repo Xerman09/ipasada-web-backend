@@ -101,15 +101,26 @@
     </div>
 
     @if ($isAdmin && $payment && in_array($payment->status, ['PAID', 'REFUNDED'], true) && \App\Support\StaffAccess::allows(auth()->user(), 'admin.rides.refund'))
-        @php $refund = \App\Models\MoneyAdjustment::where('payment_id', $payment->id)->whereIn('status', ['PENDING', 'APPLIED'])->latest()->first(); @endphp
+        @php
+            $refund = \App\Models\MoneyAdjustment::where('payment_id', $payment->id)->whereIn('status', ['PENDING', 'APPLIED'])->latest()->first();
+            $online = \App\Models\GatewayPayment::where('payable_type', $payment->getMorphClass())->where('payable_id', $payment->id)->whereIn('status', ['PAID', 'REFUNDED'])->latest('paid_at')->first();
+            $methodName = ['GCASH' => 'GCash', 'MAYA' => 'Maya'][$online?->method] ?? null;
+        @endphp
         <section class="card mt-6 p-6">
             <h2 class="heading-6 text-ink">Refund</h2>
             @if ($refund?->status === 'APPLIED' || $payment->status === 'REFUNDED')
                 <p class="body-6 mt-2 text-ink-3">The ₱{{ number_format($payment->amount, 2) }} fare was refunded{{ $refund?->decided_at ? ' on '.$refund->decided_at->format('M j, Y') : '' }}.{{ $refund?->reason ? ' Reason: '.$refund->reason : '' }}</p>
+                @foreach ($online?->refunds ?? [] as $back)
+                    <p class="caption-5 mt-1 text-muted">₱{{ number_format($back->amount, 2) }} sent back to {{ $methodName }} through {{ ucfirst($online->gateway) }} on {{ $back->created_at->format('M j, Y g:i A') }} (ref. {{ $back->refund_ref }}). Reason: {{ $back->reason }}</p>
+                @endforeach
             @elseif ($refund)
                 <p class="body-6 mt-2 text-ink-3">A ₱{{ number_format($refund->amount, 2) }} refund is waiting for a second admin. <a class="underline" href="{{ route('admin.adjustments.index') }}">Open adjustments</a></p>
             @else
-                <p class="caption-5 text-muted">Marks the ₱{{ number_format($payment->amount, 2) }} fare as refunded and tells the passenger. Send the money back yourself (GCash, Maya or cash) and put its reference here.</p>
+                @if ($online)
+                    <p class="caption-5 text-muted">Sends the ₱{{ number_format($payment->amount, 2) }} fare back to the passenger's {{ $methodName }} through {{ ucfirst($online->gateway) }}, keeps the reason, and tells the passenger.</p>
+                @else
+                    <p class="caption-5 text-muted">Marks the ₱{{ number_format($payment->amount, 2) }} fare as refunded and tells the passenger. Send the money back yourself (GCash, Maya or cash) and put its reference here.</p>
+                @endif
                 <form method="POST" action="{{ route('admin.rides.refund', $ride) }}" class="mt-4 grid gap-3 md:grid-cols-[1fr_220px_auto] md:items-end">
                     @csrf
                     <div><label for="refund_reason" class="label">Reason</label><input id="refund_reason" name="reason" required minlength="10" maxlength="500" class="input" value="{{ old('reason') }}" placeholder="Driver never arrived but the fare was charged."></div>

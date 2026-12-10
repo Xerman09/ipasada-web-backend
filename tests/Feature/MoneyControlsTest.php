@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\DriverWallet;
 use App\Models\FareChangeRequest;
 use App\Models\FareRule;
+use App\Models\GatewayPayment;
 use App\Models\MoneyAdjustment;
 use App\Models\Payment;
 use App\Models\PeakHourSchedule;
@@ -17,6 +18,7 @@ use App\Models\User;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Objects\LineString;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -175,5 +177,38 @@ class MoneyControlsTest extends TestCase
 
         $this->post("/admin/rides/{$booking->id}/refund", ['reason' => 'Trying to refund it a second time'])->assertSessionHasErrors('refund');
         $this->get("/admin/rides/{$booking->id}")->assertSee('was refunded');
+    }
+
+    /** Phase 33.4: a fare paid through the gateway is refunded through it, with the reason kept. */
+    public function test_a_fare_paid_online_is_refunded_through_the_gateway(): void
+    {
+        config(['services.payments.paymongo' => ['secret_key' => 'sk_test_pm', 'webhook_secret' => 'whsk_pm']]);
+        Http::fake(['api.paymongo.com/v1/refunds' => Http::sequence()
+            ->push(['errors' => [['detail' => 'The payment is too old to refund.']]], 400)
+            ->push(['data' => ['id' => 'ref_pm_9']])]);
+        $terminal = Terminal::where('toda_id', $this->toda->id)->firstOrFail();
+        $p = $terminal->location;
+        $passenger = User::factory()->role(UserRole::PASSENGER)->create();
+        $booking = Booking::create(['passenger_id' => $passenger->id, 'trip_type' => 'IRIDE', 'status' => 'COMPLETED',
+            'pickup_location' => new Point($p->latitude, $p->longitude, 4326), 'dropoff_location' => new Point($p->latitude + 0.01, $p->longitude, 4326),
+            'calculated_fare' => 40, 'boarding_pin' => '1111', 'share_token' => Str::random(64)]);
+        $payment = Payment::create(['booking_id' => $booking->id, 'passenger_id' => $passenger->id, 'amount' => 40, 'payment_method' => 'GCASH', 'status' => 'PAID', 'paid_at' => now()]);
+        $online = GatewayPayment::create(['gateway' => 'paymongo', 'purpose' => 'RIDE', 'payable_type' => $payment->getMorphClass(), 'payable_id' => $payment->id,
+            'method' => 'GCASH', 'amount' => 40, 'status' => 'PAID', 'checkout_ref' => 'cs_r', 'payment_ref' => 'pay_r', 'paid_at' => now()]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get("/admin/rides/{$booking->id}")->assertSee('back to the passenger', false)->assertSee('through Paymongo');
+
+        // The gateway refuses: nothing changes and the admin sees why.
+        $this->post("/admin/rides/{$booking->id}/refund", ['reason' => 'Charged twice for the same ride'])->assertSessionHasErrors('refund');
+        $this->assertSame(['PAID', 'PAID'], [$payment->fresh()->status, $online->fresh()->status]);
+
+        $this->post("/admin/rides/{$booking->id}/refund", ['reason' => 'Charged twice for the same ride'])->assertSessionHas('status');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/refunds') && $r['data']['attributes']['payment_id'] === 'pay_r'
+            && $r['data']['attributes']['amount'] === 4000 && $r['data']['attributes']['notes'] === 'Charged twice for the same ride');
+        $this->assertSame(['REFUNDED', 'REFUNDED'], [$payment->fresh()->status, $online->fresh()->status]);
+        $this->assertDatabaseHas('gateway_refunds', ['gateway_payment_id' => $online->id, 'amount' => 40, 'refund_ref' => 'ref_pm_9',
+            'reason' => 'Charged twice for the same ride', 'created_by' => $admin->id]);
+        $this->get("/admin/rides/{$booking->id}")->assertSee('sent back to GCash through Paymongo')->assertSee('ref_pm_9');
     }
 }
