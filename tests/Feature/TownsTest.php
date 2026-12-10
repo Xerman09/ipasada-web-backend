@@ -229,6 +229,27 @@ class TownsTest extends TestCase
             ->assertStatus(422)->assertJsonPath('reason', 'TOWN_OPEN');
     }
 
+    public function test_drivers_and_passengers_see_their_towns_hotline(): void
+    {
+        Town::where('name', self::TOWN)->update(['hotline_phone' => '0917 555 0100', 'support_email' => 'help@town.example']);
+        $driver = $this->waitingDriver();
+        $passenger = $this->passenger();
+        $expected = ['name' => self::TOWN, 'status' => 'ACTIVE', 'hotline_phone' => '0917 555 0100', 'support_email' => 'help@town.example'];
+
+        $this->actingAs($driver, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town', $expected);
+
+        // A passenger with no rides and no location has no town yet; where they stand decides it.
+        $this->actingAs($passenger, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town', null);
+        $trip = $this->trip();
+        $this->getJson("/api/v1/me/town?latitude={$trip['pickup_latitude']}&longitude={$trip['pickup_longitude']}")
+            ->assertOk()->assertJsonPath('town', $expected);
+        $this->getJson('/api/v1/me/town?latitude=10')->assertStatus(422);
+
+        // Otherwise their last ride's town.
+        $this->book($passenger)->assertCreated();
+        $this->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town.name', self::TOWN);
+    }
+
     public function test_towns_are_compared_side_by_side(): void
     {
         Town::create(['name' => 'Calauan', 'status' => 'SETUP']);

@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\FareEstimateController;
 use App\Http\Controllers\Api\V1\GatewayWebhookController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\KycController;
+use App\Http\Controllers\Api\V1\MyTownController;
 use App\Http\Controllers\Api\V1\PassengerAccountController;
 use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
@@ -214,6 +215,8 @@ Route::prefix('v1')->group(function () {
         // The in-trip SOS slider (Task 9.4); same as /sos with this trip.
         Route::post('/trips/{trip}/sos', [SosController::class, 'triggerForTrip'])->whereUuid('trip')->middleware('throttle:10,1');
         Route::get('/me/emergency-contacts', [SosController::class, 'contacts']);
+        // Phase 35.3: the town's hotline for the Safety and Help screens.
+        Route::get('/me/town', MyTownController::class)->middleware('throttle:30,1');
         Route::post('/me/emergency-contacts', [SosController::class, 'addContact']);
         Route::delete('/me/emergency-contacts/{contact}', [SosController::class, 'removeContact'])->whereUuid('contact');
     });

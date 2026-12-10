@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Your town's hotline (Phase 35.3, server).** New `GET /api/v1/me/town` gives the town a
+  driver or passenger is in, with its hotline and support email, for the Safety and Help screens.
+  A driver's town is their TODA's. A passenger's is where they are now (when the app sends a
+  location), else their account's town, else the town of their last ride.
+
 - **"Tell me when it opens" (Phase 35.2).** Passengers in a town that is not open yet can ask to
   be told when it starts (`POST /api/v1/passenger/town-waitlist`, and `DELETE` to stop). When an
   admin sets the town to Open, everyone waiting gets a push and an SMS in their own language,
