@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Town hotline in text bookings (Phase 35.4).** Once a text names a known terminal, the
+  replies (booking found, no tricycle waiting, booking cancelled) end with "Questions? Call the
+  {town} hotline: â€¦" when the town has one. A text booking in a town that is not open yet now
+  says so, instead of "no tricycle is waiting".
+
 - **Your town's hotline (Phase 35.3, server).** New `GET /api/v1/me/town` gives the town a
   driver or passenger is in, with its hotline and support email, for the Safety and Help screens.
   A driver's town is their TODA's. A passenger's is where they are now (when the app sends a

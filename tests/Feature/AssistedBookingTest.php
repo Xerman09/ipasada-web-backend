@@ -12,6 +12,7 @@ use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
+use App\Models\Town;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AssistedBookingService;
@@ -152,13 +153,23 @@ class AssistedBookingTest extends TestCase
         $this->assertSame('BAY1', $this->terminal->fresh()->sms_code);
         $this->post('/toda/book/codes', ['codes' => [$this->terminal->id => 'BAY 1']])->assertSessionHasErrors('codes.'.$this->terminal->id);
 
-        $text('sakay bay1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'No tricycle is waiting'));
+        // Phase 35.4: once the terminal is known, replies carry the town's hotline.
+        $town = $this->terminal->toda->lgu_municipality;
+        Town::updateOrCreate(['name' => $town], ['status' => 'ACTIVE', 'hotline_phone' => '0917 555 0100']);
+        $hotline = " Questions? Call the {$town} hotline: 0917 555 0100.";
+        $text('sakay bay1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'No tricycle is waiting') && str_ends_with($r, $hotline));
+        $text('hello', '09181113333')->assertJsonPath('reply', fn ($r) => ! str_contains($r, 'hotline'));
+
+        // A town not open yet says so, instead of "no tricycle".
+        Town::where('name', $town)->update(['status' => 'SETUP']);
+        $this->driver();
+        $text('SAKAY BAY1', '09181113333')->assertJsonPath('reply', "iPasada: iPasada is not open in {$town} yet. We will let you know when it starts.{$hotline}");
+        Town::where('name', $town)->update(['status' => 'ACTIVE']);
 
         // A landmark name gives the real drop-off and fare.
         $t = $this->terminal->location;
         DestinationQrCode::create(['toda_id' => $this->terminal->toda_id, 'qr_type' => 'DESTINATION_LANDMARK', 'landmark_name' => 'San Pablo City Hall', 'destination_location' => new Point($t->latitude + 0.007, $t->longitude, 4326), 'qr_hash' => str_repeat('a', 64)]);
-        $this->driver();
-        $text('SAKAY BAY1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'to San Pablo City Hall, fare ₱'));
+        $text('SAKAY BAY1 city hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'to San Pablo City Hall, fare ₱') && str_ends_with($r, $hotline));
         $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
         $this->assertSame('+639181112222', $booking->contact_phone);
         $this->assertSame('San Pablo City Hall', $booking->dropoff_address);

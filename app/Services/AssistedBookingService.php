@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\DestinationQrCode;
 use App\Models\Terminal;
 use App\Models\Toda;
+use App\Models\Town;
 use App\Models\User;
 use App\Support\Assistance;
 use Illuminate\Support\Facades\Hash;
@@ -135,7 +136,8 @@ class AssistedBookingService
                 ."Tell the driver your boarding PIN: {$booking->boarding_pin}. Fare ₱".number_format((float) $booking->calculated_fare, 0).', cash.');
         } elseif ($state === 'CANCELLED') {
             $again = $booking->booking_channel === 'SMS' ? ' Text SAKAY and the terminal code to try again.' : '';
-            $this->sms->send($booking->contact_phone, 'iPasada: Your tricycle booking was cancelled. No tricycle was found or it was called off.'.$again);
+            $town = $booking->toda_id ? Toda::whereKey($booking->toda_id)->value('lgu_municipality') : null;
+            $this->sms->send($booking->contact_phone, 'iPasada: Your tricycle booking was cancelled. No tricycle was found or it was called off.'.$again.self::hotline($town));
         }
     }
 
@@ -182,10 +184,11 @@ class AssistedBookingService
             return $usage;
         }
 
-        $terminal = Terminal::with('toda:id,code')->where('sms_code', strtoupper($words[1] ?? ''))->where('is_active', true)->first();
+        $terminal = Terminal::with('toda:id,code,lgu_municipality')->where('sms_code', strtoupper($words[1] ?? ''))->where('is_active', true)->first();
         if (! $terminal) {
             return 'iPasada: We do not know that terminal code. Ask your TODA for the code posted at the terminal. '.$usage;
         }
+        $town = $terminal->toda?->lgu_municipality;
         if ($active) {
             return 'iPasada: You already have a tricycle booking. Text CANCEL first to book a new one.';
         }
@@ -207,14 +210,25 @@ class AssistedBookingService
                 'dropoff_address' => $landmark?->landmark_name ?? ($place !== '' ? $place : null),
                 'pickup_note' => $landmark || $place === '' ? 'Booked by text.' : "Booked by text. Going to: {$place}",
             ], $terminal);
-        } catch (DispatchException) {
-            return "iPasada: No tricycle is waiting at {$terminal->name} right now. Please try again in a few minutes.";
+        } catch (DispatchException $e) {
+            // Phase 35.4: the town's hotline goes with every reply once the terminal (so the town) is known.
+            return ($e->reason === DispatchException::TOWN_NOT_OPEN
+                ? 'iPasada: '.$e->getMessage()
+                : "iPasada: No tricycle is waiting at {$terminal->name} right now. Please try again in a few minutes.").self::hotline($town);
         }
         $this->logger->log('assisted_booking_created', $booking, null, ['channel' => 'SMS', 'terminal_id' => $terminal->id]);
 
         $fare = '₱'.number_format((float) $booking->calculated_fare, 0);
 
         return "iPasada: Finding you a tricycle at {$terminal->name}".($landmark ? " to {$landmark->landmark_name}, fare {$fare}" : ", fare from {$fare}")
-            .'. We will text you the driver and your PIN. Text CANCEL to cancel.';
+            .'. We will text you the driver and your PIN. Text CANCEL to cancel.'.self::hotline($town);
+    }
+
+    /** Phase 35.4: " Questions? Call the {town} hotline: 0917…" when the town has one, else nothing. */
+    public static function hotline(?string $town): string
+    {
+        $phone = $town ? Town::where('name', $town)->value('hotline_phone') : null;
+
+        return $phone ? " Questions? Call the {$town} hotline: {$phone}." : '';
     }
 }
