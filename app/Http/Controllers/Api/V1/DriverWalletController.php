@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DriverWallet;
+use App\Models\GatewayPayment;
 use App\Models\WalletTopup;
+use App\Services\Payments\GatewayPaymentService;
+use App\Support\Payments\GatewayError;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -27,6 +30,8 @@ class DriverWalletController extends Controller
             'is_locked' => $wallet->is_locked,
             'message' => $wallet->is_locked ? 'Your wallet is below ₱0.00. Top up to join a queue again.' : null,
             'transactions' => $wallet->transactions()->latest()->limit(20)->get(['id', 'amount', 'type', 'source', 'description', 'created_at']),
+            // Phase 33.5: GCash / Maya top-ups, next to cash at the TODA.
+            'online_top_up' => ['available' => app(GatewayPaymentService::class)->enabled(), 'methods' => GatewayPaymentService::METHODS, 'min' => self::MIN_TOP_UP, 'max' => self::MAX_TOP_UP],
             'pending_top_ups' => WalletTopup::where('driver_id', $request->user()->id)->where('status', 'PENDING')->latest()->get(['id', 'provider', 'amount', 'reference_number', 'created_at']),
         ]);
     }
@@ -50,11 +55,23 @@ class DriverWalletController extends Controller
             'reference_number' => 'ITK-'.strtoupper(Str::random(10)),
         ]);
 
+        // Phase 33.5: with a gateway connected, the driver pays on its checkout page.
+        $checkoutUrl = null;
+        $gateway = app(GatewayPaymentService::class);
+        if ($gateway->enabled()) {
+            try {
+                $checkoutUrl = $gateway->start($topUp, GatewayPayment::TOPUP, $topUp->provider, (float) $topUp->amount, 'iPasada wallet top-up')->checkout_url;
+            } catch (GatewayError) {
+                $topUp->update(['status' => 'FAILED']);
+
+                return response()->json(['message' => 'GCash and Maya are not answering right now. Try again later, or top up in cash at your TODA.', 'reason' => 'GATEWAY_UNAVAILABLE'], 503);
+            }
+        }
+
         return response()->json([
             'message' => 'Complete the payment in '.($topUp->provider === 'GCASH' ? 'GCash' : 'Maya').'. Your wallet is credited as soon as the payment is confirmed.',
             'top_up' => $topUp->only(['id', 'provider', 'amount', 'reference_number', 'status']),
-            // Filled in once a payment gateway account is connected (see PaymentWebhookController).
-            'checkout_url' => null,
+            'checkout_url' => $checkoutUrl,
         ], 201);
     }
 }

@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Driver top-ups by GCash or Maya (Phase 33.5, server side).** With a gateway connected,
+  `POST /driver/wallet/topup` now opens a GCash or Maya checkout and returns its link; the wallet
+  is credited once the gateway confirms (once only, even if the webhook repeats). If the gateway
+  is down, the top-up fails cleanly with a message to top up in cash at the TODA. The wallet
+  response says whether online top-ups are on, and the limits. Tested in `GatewayPaymentTest`.
+
 - **Refunds go back through GCash and Maya (Phase 33.4).** A refund from a ride's page (Money
   controls) for a fare paid online is now sent back through the gateway it was paid with, and
   the reason, the gateway's refund reference and who approved it are kept (`gateway_refunds`)

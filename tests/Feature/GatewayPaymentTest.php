@@ -227,4 +227,27 @@ class GatewayPaymentTest extends TestCase
         $booking->trip->update(['status' => 'COMPLETED', 'completed_at' => now()]);
         app(SettlementService::class)->settleTrip($booking->trip->fresh());
     }
+
+    /** Phase 33.5: a driver tops up by GCash or Maya from the app. */
+    public function test_a_driver_tops_up_online_from_the_app(): void
+    {
+        Http::fake(['api.paymongo.com/v1/checkout_sessions' => Http::sequence()
+            ->push(['data' => ['id' => 'cs_test_1', 'attributes' => ['checkout_url' => 'https://checkout.paymongo.com/cs_test_1']]])
+            ->push(['errors' => [['detail' => 'Service unavailable']]], 503)]);
+        $driver = $this->user(UserRole::DRIVER);
+        $this->actingAs($driver, 'sanctum')->getJson('/api/v1/driver/wallet')->assertOk()
+            ->assertJsonPath('online_top_up.available', true)->assertJsonPath('online_top_up.min', 20);
+
+        $res = $this->postJson('/api/v1/driver/wallet/topup', ['amount' => 300, 'provider' => 'GCASH'])->assertCreated()
+            ->assertJsonPath('checkout_url', 'https://checkout.paymongo.com/cs_test_1');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/checkout_sessions') && $r['data']['attributes']['line_items'][0]['amount'] === 30000);
+
+        $this->payMongoWebhook($this->paidEvent('cs_test_1', 300))->assertOk();
+        $this->assertSame('PAID', WalletTopup::find($res->json('top_up.id'))->status);
+        $this->assertEquals(300, (float) DriverWallet::where('driver_id', $driver->id)->value('balance'));
+
+        // The gateway is down: the top-up fails cleanly and nothing is pending.
+        $this->postJson('/api/v1/driver/wallet/topup', ['amount' => 100, 'provider' => 'MAYA'])->assertStatus(503)->assertJsonPath('reason', 'GATEWAY_UNAVAILABLE');
+        $this->assertSame(0, WalletTopup::where('driver_id', $driver->id)->where('status', 'PENDING')->count());
+    }
 }
