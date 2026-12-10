@@ -12,6 +12,7 @@ use App\Models\RewardPointEntry;
 use App\Models\SystemConfiguration;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Support\Text;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -276,10 +277,10 @@ class RewardService
         ]);
         $peso = '₱'.$amount;
         $give($referred, 'Welcome gift from '.strtok((string) $referral->referrer->full_name, ' '));
-        rescue(fn () => $this->push->send($referred, 'You got '.$peso.' off', "Thanks for riding! {$peso} off your next ride is in Rewards.", ['type' => 'REWARD']), report: false);
+        rescue(fn () => $this->push->send($referred, Text::for($referred, 'You got {amount} off', ['amount' => $peso]), Text::for($referred, 'Thanks for riding! {amount} off your next ride is in Rewards.', ['amount' => $peso]), ['type' => 'REWARD']), report: false);
         if (! $capped) {
             $give($referral->referrer, 'For inviting '.strtok((string) $referred->full_name, ' '));
-            rescue(fn () => $this->push->send($referral->referrer, 'Your friend took a ride', strtok((string) $referred->full_name, ' ')." finished their first ride. {$peso} off your next ride is in Rewards.", ['type' => 'REWARD']), report: false);
+            rescue(fn () => $this->push->send($referral->referrer, Text::for($referral->referrer, 'Your friend took a ride'), Text::for($referral->referrer, '{name} finished their first ride. {amount} off your next ride is in Rewards.', ['name' => strtok((string) $referred->full_name, ' '), 'amount' => $peso]), ['type' => 'REWARD']), report: false);
         }
         $this->logger->log('referral_rewarded', $referral, null, ['amount' => $amount, 'capped' => $capped]);
     }

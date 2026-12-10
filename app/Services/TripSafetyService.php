@@ -12,6 +12,7 @@ use App\Models\TripMessage;
 use App\Models\User;
 use App\Models\UserEmergencyContact;
 use App\Support\SafeBroadcast;
+use App\Support\Text;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -57,9 +58,11 @@ class TripSafetyService
 
         $url = rtrim((string) config('services.tracking.base_url'), '/').'/'.$booking->share_token;
         $plate = $booking->trip?->vehicle?->plate_number;
-        $message = sprintf('iPasada: %s started a tricycle ride%s. Follow it live: %s',
-            $passenger->first_name ?: Str::before((string) $passenger->full_name, ' ') ?: 'Your contact',
-            $plate ? " (plate {$plate})" : '', $url);
+        // Contacts get the text in the passenger's language: they are usually family.
+        $name = $passenger->first_name ?: Str::before((string) $passenger->full_name, ' ') ?: 'Your contact';
+        $message = $plate
+            ? Text::for($passenger, 'iPasada: {name} started a tricycle ride (plate {plate}). Follow it live: {url}', ['name' => $name, 'plate' => $plate, 'url' => $url])
+            : Text::for($passenger, 'iPasada: {name} started a tricycle ride. Follow it live: {url}', ['name' => $name, 'url' => $url]);
 
         $contacts = UserEmergencyContact::where('user_id', $passenger->id)->get();
         $sent = $contacts->filter(fn (UserEmergencyContact $c) => $this->sms->send($c->contact_phone, $message))->count();
@@ -87,11 +90,12 @@ class TripSafetyService
         ]);
         $this->logger->log('ride_check_opened', $check, null, ['reason' => $reason, 'passengers' => $riders->count()]);
 
-        $body = (RideCheck::REASONS[$reason] ?? 'Just checking in.').' Tap OK if you are fine, or Help for the SOS team.';
+        $ask = fn (?User $u) => [Text::for($u, 'Is everything OK?'),
+            Text::for($u, '{reason} Tap OK if you are fine, or Help for the SOS team.', ['reason' => RideCheck::REASONS[$reason] ?? 'Just checking in.'])];
         foreach ($riders as $b) {
-            rescue(fn () => $this->push->send($b->passenger, 'Is everything OK?', $body, ['type' => 'RIDE_CHECK', 'ride_check_id' => $check->id, 'booking_id' => $b->id]), report: true);
+            rescue(fn () => $this->push->send($b->passenger, ...$ask($b->passenger), data: ['type' => 'RIDE_CHECK', 'ride_check_id' => $check->id, 'booking_id' => $b->id]), report: true);
         }
-        rescue(fn () => $this->push->send($trip->driver, 'Is everything OK?', $body, ['type' => 'RIDE_CHECK', 'ride_check_id' => $check->id]), report: true);
+        rescue(fn () => $this->push->send($trip->driver, ...$ask($trip->driver), data: ['type' => 'RIDE_CHECK', 'ride_check_id' => $check->id]), report: true);
         $this->broadcast($check, $riders->pluck('passenger_id')->all(), $trip->driver_id);
 
         return $check;
@@ -191,7 +195,7 @@ class TripSafetyService
 
         $to = $role === 'PASSENGER' ? $booking->trip->driver : $booking->passenger;
         if ($to) {
-            $title = $role === 'PASSENGER' ? 'Message from your passenger' : 'Message from your driver';
+            $title = Text::for($to, $role === 'PASSENGER' ? 'Message from your passenger' : 'Message from your driver');
             rescue(fn () => $this->push->send($to, $title, Str::limit($message->body, 120), ['type' => 'TRIP_MESSAGE', 'booking_id' => $booking->id], saveToInbox: false), report: true);
         }
         TripMessageSent::safeDispatch([$booking->passenger_id], $booking->trip->driver_id, [

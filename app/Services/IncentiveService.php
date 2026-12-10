@@ -9,6 +9,7 @@ use App\Models\DriverWallet;
 use App\Models\IncentiveAward;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -162,9 +163,12 @@ class IncentiveService
         $this->logger->log('incentive_awarded', $award, null, ['incentive_id' => $incentive->id, 'kind' => $incentive->kind, 'amount' => (float) $incentive->amount]);
         if ($incentive->kind !== 'BOOST') {
             $peso = '₱'.number_format((float) $incentive->amount, 2);
-            rescue(fn () => $this->push->send(User::findOrFail($driverId), 'Bonus earned', $incentive->funded_by === 'IPASADA'
-                ? "{$peso} for “{$incentive->name}” was added to your wallet."
-                : "You earned {$peso} for “{$incentive->name}”. Your TODA pays it in cash.", ['type' => 'INCENTIVE']), report: false);
+            rescue(function () use ($driverId, $incentive, $peso) {
+                $u = User::findOrFail($driverId);
+                $this->push->send($u, Text::for($u, 'Bonus earned'), Text::for($u, $incentive->funded_by === 'IPASADA'
+                    ? '{amount} for “{name}” was added to your wallet.'
+                    : 'You earned {amount} for “{name}”. Your TODA pays it in cash.', ['amount' => $peso, 'name' => $incentive->name]), ['type' => 'INCENTIVE']);
+            }, report: false);
         }
 
         return $award;

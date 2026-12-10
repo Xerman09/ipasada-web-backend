@@ -9,6 +9,7 @@ use App\Services\ActivityLoggerService;
 use App\Services\DriverApprovalService;
 use App\Services\DriverComplianceService;
 use App\Services\PushNotificationService;
+use App\Support\Text;
 use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -100,8 +101,9 @@ class RenewalReviewController extends Controller
         $label = DriverComplianceService::LABELS[$renewal->document_type];
         $this->logger->log('driver_renewal_approved', $renewal, null, ['document_type' => $renewal->document_type, 'expiration_date' => $renewal->expiration_date?->toDateString(), 'hold_lifted' => $lifted]);
         if ($renewal->driver) {
-            $this->push->send($renewal->driver, 'Your renewed '.$label.' is approved',
-                $lifted ? 'Your account is active again. You can join a queue.' : 'It is valid until '.$renewal->expiration_date->format('M j, Y').'.',
+            $d = $renewal->driver;
+            $this->push->send($d, Text::for($d, 'Your renewed {label} is approved', ['label' => $label]),
+                $lifted ? Text::for($d, 'Your account is active again. You can join a queue.') : Text::for($d, 'It is valid until {date}.', ['date' => $renewal->expiration_date->format('M j, Y')]),
                 ['type' => 'RENEWAL_REVIEWED', 'document_id' => $renewal->id]);
         }
 
@@ -116,8 +118,9 @@ class RenewalReviewController extends Controller
         $renewal->update(['reviewed_at' => now(), 'verified_by' => $request->user()->id, 'rejection_reason' => trim($data['reason'])]);
         $this->logger->log('driver_renewal_rejected', $renewal, null, ['document_type' => $renewal->document_type, 'reason' => $data['reason']]);
         if ($renewal->driver) {
-            $this->push->send($renewal->driver, 'We couldn’t accept your renewed '.DriverComplianceService::LABELS[$renewal->document_type],
-                'Open Account → Documents to see why and send it again.', ['type' => 'RENEWAL_REVIEWED', 'document_id' => $renewal->id]);
+            $d = $renewal->driver;
+            $this->push->send($d, Text::for($d, 'We couldn’t accept your renewed {label}', ['label' => DriverComplianceService::LABELS[$renewal->document_type]]),
+                Text::for($d, 'Open Account → Documents to see why and send it again.'), ['type' => 'RENEWAL_REVIEWED', 'document_id' => $renewal->id]);
         }
 
         return redirect()->route('admin.renewals.index')->with('status', 'Renewal rejected. The driver sees your reason in the app.');

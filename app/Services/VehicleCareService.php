@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\FuelLog;
 use App\Models\User;
 use App\Models\VehicleCareItem;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -123,11 +124,12 @@ class VehicleCareService
                         continue;
                     }
                     $label = $item->label ?: VehicleCareItem::KINDS[$item->kind];
-                    $when = $byDate
-                        ? ($s['days_left'] < 0 ? 'is overdue' : ($s['days_left'] === 0 ? 'is due today' : 'is due on '.CarbonImmutable::parse($s['due_on'])->format('M j')))
-                        : ($s['km_left'] < 0 ? 'is overdue by distance' : "is due in {$s['km_left']} km");
+                    $line = $byDate
+                        ? ($s['days_left'] < 0 ? Text::msg('{label} is overdue.') : ($s['days_left'] === 0 ? Text::msg('{label} is due today.') : Text::msg('{label} is due on {date}.')))
+                        : ($s['km_left'] < 0 ? Text::msg('{label} is overdue by distance.') : Text::msg('{label} is due in {km} km.'));
+                    $vars = ['label' => $label, 'date' => $byDate ? CarbonImmutable::parse($s['due_on'])->format('M j') : '', 'km' => $s['km_left']];
                     $driver = User::find($item->driver_id);
-                    if ($driver && rescue(fn () => $this->push->send($driver, 'Tricycle care', "{$label} {$when}.", ['type' => 'VEHICLE_CARE']), false, false)) {
+                    if ($driver && rescue(fn () => $this->push->send($driver, Text::for($driver, 'Tricycle care'), Text::for($driver, $line, $vars), ['type' => 'VEHICLE_CARE']), false, false)) {
                         $sent++;
                     }
                     $item->update(['reminded_for' => $key]);

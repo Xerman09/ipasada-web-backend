@@ -9,6 +9,7 @@ use App\Models\SosIncident;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\UserEmergencyContact;
+use App\Support\Text;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
 /**
@@ -57,12 +58,11 @@ class SosService
 
         $url = $this->trackingUrl($user, $trip);
         $where = $url ?? sprintf('https://maps.google.com/?q=%.6f,%.6f', $currentLocation->latitude, $currentLocation->longitude);
-        $message = sprintf(
-            'iTrike SOS: %s pressed the emergency button%s. Live location: %s If you cannot reach them, call 911.',
-            $user->full_name ?? 'An iTrike user',
-            $trip ? ' during a tricycle ride' : '',
-            $where,
-        );
+        // Contacts get the text in the reporter's language: they are usually family.
+        $vars = ['name' => $user->full_name ?? 'An iTrike user', 'where' => $where];
+        $message = $trip
+            ? Text::for($user, 'iTrike SOS: {name} pressed the emergency button during a tricycle ride. Live location: {where} If you cannot reach them, call 911.', $vars)
+            : Text::for($user, 'iTrike SOS: {name} pressed the emergency button. Live location: {where} If you cannot reach them, call 911.', $vars);
 
         $contacts = UserEmergencyContact::where('user_id', $user->id)->get();
         $notified = $contacts->filter(fn (UserEmergencyContact $c) => $this->sms->send($c->contact_phone, $message))->count();

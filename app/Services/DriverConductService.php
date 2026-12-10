@@ -11,6 +11,7 @@ use App\Models\SosIncident;
 use App\Models\SupportTicket;
 use App\Models\TerminalQueue;
 use App\Models\User;
+use App\Support\Text;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,7 @@ class DriverConductService
             'booking_id' => $bookingId, 'support_ticket_id' => $ticketId, 'issued_by' => $issuer->id,
         ]);
         $this->logger->log('driver_warned', $action, null, ['category' => $category]);
-        $this->push->send($driver, 'You received a warning', 'Open Account → Conduct notices in the app to read it.', ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
+        $this->push->send($driver, Text::for($driver, 'You received a warning'), Text::for($driver, 'Open Account → Conduct notices in the app to read it.'), ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
 
         return $action;
     }
@@ -71,7 +72,7 @@ class DriverConductService
         });
 
         $this->logger->log('driver_suspended', $action, null, ['category' => $category, 'until' => $until->toIso8601String()]);
-        $this->push->send($driver, 'Your account is suspended', 'Until '.$until->timezone('Asia/Manila')->format('M j, g:i A').'. Open Account → Conduct notices to see why.', ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
+        $this->push->send($driver, Text::for($driver, 'Your account is suspended'), Text::for($driver, 'Until {until}. Open Account → Conduct notices to see why.', ['until' => $until->timezone('Asia/Manila')->format('M j, g:i A')]), ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
 
         return $action;
     }
@@ -83,7 +84,7 @@ class DriverConductService
         $this->logger->log('driver_conduct_lifted', $action, null, ['reason' => $reason]);
         $released = $action->action === 'SUSPENSION' && $this->releaseIfClear($action->driver_id);
         if ($released && $action->driver) {
-            $this->push->send($action->driver, 'Your suspension has ended', 'You can join a queue again.', ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
+            $this->push->send($action->driver, Text::for($action->driver, 'Your suspension has ended'), Text::for($action->driver, 'You can join a queue again.'), ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
         }
 
         return $released;
@@ -100,7 +101,7 @@ class DriverConductService
                 if ($this->releaseIfClear($action->driver_id)) {
                     $released++;
                     if ($action->driver) {
-                        $this->push->send($action->driver, 'Your suspension has ended', 'You can join a queue again.', ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
+                        $this->push->send($action->driver, Text::for($action->driver, 'Your suspension has ended'), Text::for($action->driver, 'You can join a queue again.'), ['type' => 'CONDUCT_NOTICE', 'action_id' => $action->id]);
                     }
                 }
             });

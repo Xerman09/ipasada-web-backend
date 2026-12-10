@@ -16,6 +16,7 @@ use App\Services\NoShowService;
 use App\Services\PushNotificationService;
 use App\Services\SettlementService;
 use App\Services\TripSafetyService;
+use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -130,8 +131,11 @@ class TripExecutionController extends Controller
         $errand = $errands->pickUp($booking, $request->file('photo'), isset($data['item_cost']) ? (float) $data['item_cost'] : null);
         $this->logger->log('errand_picked_up', $booking, null, ['kind' => $errand->kind, 'item_cost' => $errand->item_cost]);
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
-        rescue(fn () => app(PushNotificationService::class)->send($booking->passenger, $errand->kind === 'PABILI' ? 'Your items are bought' : 'Your parcel is picked up',
-            $errand->kind === 'PABILI' ? 'Items cost ₱'.number_format((float) $errand->item_cost, 2).'. Your driver is on the way.' : 'Your driver is on the way to '.($booking->dropoff_address ?? 'the drop-off').'.',
+        $p = $booking->passenger;
+        rescue(fn () => app(PushNotificationService::class)->send($p, Text::for($p, $errand->kind === 'PABILI' ? 'Your items are bought' : 'Your parcel is picked up'),
+            $errand->kind === 'PABILI'
+                ? Text::for($p, 'Items cost {amount}. Your driver is on the way.', ['amount' => '₱'.number_format((float) $errand->item_cost, 2)])
+                : Text::for($p, 'Your driver is on the way to {place}.', ['place' => $booking->dropoff_address ?? 'the drop-off']),
             ['type' => 'ERRAND', 'booking_id' => $booking->id]), report: true);
 
         return response()->json(['message' => 'Pickup photo saved. Errand on the way.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS', 'errand' => $errand->toApi($booking->fresh())]);

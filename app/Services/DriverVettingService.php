@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DriverTodaMembership;
 use App\Rules\UniqueActiveTodaMembership;
+use App\Support\Text;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -57,8 +58,8 @@ class DriverVettingService
         });
 
         $this->logger->log('driver_endorsed_by_toda', $membership, null, ['body_number' => $bodyNumber]);
-        $this->push->send($membership->driver, 'Your TODA endorsed you',
-            "Body number {$bodyNumber}. An iTrike administrator will give the final approval.",
+        $this->push->send($membership->driver, Text::for($membership->driver, 'Your TODA endorsed you'),
+            Text::for($membership->driver, 'Body number {body}. An iTrike administrator will give the final approval.', ['body' => $bodyNumber]),
             ['type' => 'DRIVER_ENDORSED', 'body_number' => $bodyNumber]);
 
         return $membership->fresh();
@@ -76,7 +77,7 @@ class DriverVettingService
         });
 
         $this->logger->log('driver_rejected_by_toda', $membership, null, ['reason' => $reason]);
-        $this->push->send($driver, 'Your application needs changes', $reason, ['type' => 'DRIVER_REJECTED']);
+        $this->push->send($driver, Text::for($driver, 'Your application needs changes'), $reason, ['type' => 'DRIVER_REJECTED']);
     }
 
     /** Only a submitted application that the TODA has not acted on can be vetted. */

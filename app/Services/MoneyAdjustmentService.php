@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\Payments\GatewayPaymentService;
 use App\Support\Payments\GatewayError;
+use App\Support\Text;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -151,9 +152,9 @@ class MoneyAdjustmentService
         $peso = '₱'.number_format((float) $a->amount, 2);
         rescue(function () use ($a, $peso) {
             match ($a->kind) {
-                'WALLET_CREDIT' => $this->push->send($a->driver, 'Wallet credited', "{$peso} was added to your wallet. {$a->reason}", ['type' => 'WALLET_ADJUSTMENT']),
-                'WALLET_DEBIT' => $this->push->send($a->driver, 'Wallet adjusted', "{$peso} was taken from your wallet. {$a->reason}", ['type' => 'WALLET_ADJUSTMENT']),
-                'PASSENGER_REFUND' => $this->push->send($a->payment->passenger, 'Fare refunded', "Your {$peso} fare was refunded.".($a->reference ? " Reference {$a->reference}." : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
+                'WALLET_CREDIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet credited'), Text::for($a->driver, '{amount} was added to your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
+                'WALLET_DEBIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet adjusted'), Text::for($a->driver, '{amount} was taken from your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
+                'PASSENGER_REFUND' => $this->push->send($p = $a->payment->passenger, Text::for($p, 'Fare refunded'), Text::for($p, 'Your {amount} fare was refunded.', ['amount' => $peso]).($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
             };
         }, report: true);
     }

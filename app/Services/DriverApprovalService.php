@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DriverDocument;
 use App\Models\DriverProfile;
 use App\Models\DriverWallet;
+use App\Support\Text;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -64,7 +65,7 @@ class DriverApprovalService
         });
 
         $this->logger->log('driver_approved', $profile, null, ['verification_status' => 'APPROVED']);
-        $this->push->send($profile->user, 'Welcome to iTrike', 'Your driver account is fully approved!', ['type' => 'DRIVER_APPROVED']);
+        $this->push->send($profile->user, Text::for($profile->user, 'Welcome to iTrike'), Text::for($profile->user, 'Your driver account is fully approved!'), ['type' => 'DRIVER_APPROVED']);
     }
 
     /**
@@ -86,6 +87,6 @@ class DriverApprovalService
         });
 
         $this->logger->log('driver_rejected', $profile, ['verification_status' => $old], ['verification_status' => 'REJECTED', 'reason' => $reason]);
-        $this->push->send($profile->user, 'Your application needs changes', $reason, ['type' => 'DRIVER_REJECTED']);
+        $this->push->send($profile->user, Text::for($profile->user, 'Your application needs changes'), $reason, ['type' => 'DRIVER_REJECTED']);
     }
 }

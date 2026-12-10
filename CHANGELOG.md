@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Push and SMS in the person's language (Phase 34.4).** Every push the server sends (papers
+  expiring, renewals, discounts, conduct notices, bonuses, wallet changes, refunds, rewards,
+  booked rides, lost items, support replies, the ride check, trip chat, selfie checks, tricycle
+  care) now uses the reader's saved language, and so does the inbox copy. The SOS and trip-share
+  texts to emergency contacts use the passenger's language, since contacts are usually family.
+  The Filipino is in `lang/fil.json`, keyed by the English, through the new `App\Support\Text`
+  helper; Bisaya, Ilokano and any missing line fall back to English. `PushTextTest` scans the code
+  and fails if a message has no Filipino or its placeholders differ. Still English: text written
+  by staff (announcements, rejection reasons), dates, and SMS bookings from phones with no account.
+
 - **Ads billing (Phase 33.8).** Advertisers now pay per 1,000 views plus per tap. The standard rates
   (â‚±50 per 1,000 views and â‚±2 per tap to start) are on the Configuration page, and each advertiser
   can have its own on the Advertisers page. Taps the fraud guard blocked are not charged. On the

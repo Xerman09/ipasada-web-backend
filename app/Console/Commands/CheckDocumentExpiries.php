@@ -7,6 +7,7 @@ use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Services\DriverComplianceService;
 use App\Services\PushNotificationService;
+use App\Support\Text;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -86,10 +87,14 @@ class CheckDocumentExpiries extends Command
                 });
         });
 
+        $user = $profile->user;
+        // Each reason reads "<paper> expired on <date>" (DriverComplianceService::expiredItems).
+        $said = array_map(fn (string $r) => preg_match('/^(.+) expired on (\S+)$/', $r, $m)
+            ? Text::for($user, '{label} expired on {date}', ['label' => $m[1], 'date' => $m[2]]) : $r, $reasons);
         $push->send(
-            $profile->user,
-            $status === 'EXPIRED' ? 'Your license has expired' : 'Your account is on hold',
-            'You can\'t take rides until you renew: '.implode('; ', $reasons).'. Send the renewed paper from Account → Documents in the app.',
+            $user,
+            Text::for($user, $status === 'EXPIRED' ? 'Your license has expired' : 'Your account is on hold'),
+            Text::for($user, 'You can\'t take rides until you renew: {reasons}. Send the renewed paper from Account → Documents in the app.', ['reasons' => implode('; ', $said)]),
             ['type' => 'COMPLIANCE_SUSPENDED', 'verification_status' => $status],
         );
     }

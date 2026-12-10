@@ -13,6 +13,7 @@ use App\Models\QueueLog;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
+use App\Support\Text;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -256,8 +257,8 @@ class TerminalQueueService
         }
         if (! $entry->selfie_check_due_at && $entry->next_selfie_check_at && $entry->next_selfie_check_at->isPast()) {
             $entry->update(['selfie_check_due_at' => now()->addMinutes(self::SELFIE_CHECK_WINDOW_MINUTES)]);
-            rescue(fn () => app(PushNotificationService::class)->send($entry->driver, 'Quick selfie check',
-                'Take a selfie in the app within '.self::SELFIE_CHECK_WINDOW_MINUTES.' minutes to keep your place in line.', ['type' => 'SELFIE_CHECK']), report: true);
+            rescue(fn () => app(PushNotificationService::class)->send($entry->driver, Text::for($entry->driver, 'Quick selfie check'),
+                Text::for($entry->driver, 'Take a selfie in the app within {minutes} minutes to keep your place in line.', ['minutes' => self::SELFIE_CHECK_WINDOW_MINUTES]), ['type' => 'SELFIE_CHECK']), report: true);
 
             return 'REQUESTED';
         }

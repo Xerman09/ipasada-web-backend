@@ -8,6 +8,7 @@ use App\Models\SupportTicketEvent;
 use App\Models\SystemConfiguration;
 use App\Models\Toda;
 use App\Models\User;
+use App\Support\Text;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -68,7 +69,7 @@ class ComplaintService
         $this->step($ticket, 'ASSIGNED', 'SYSTEM', null, ($toTheToda ? $toda->name : 'iPasada support').' will answer by '.$this->when($ticket->due_at).'.');
 
         if ($toTheToda) {
-            $this->notifyPresident($toda, 'New complaint to answer', 'A passenger reported a problem with a ride. Answer by '.$this->when($ticket->due_at).'.', $ticket);
+            $this->notifyPresident($toda, Text::msg('New complaint to answer'), Text::msg('A passenger reported a problem with a ride. Answer by {when}.'), $ticket, ['when' => $this->when($ticket->due_at)]);
         }
         if ($driverId) {
             $this->checkRepeat($driverId, $trip->toda_id, $ticket);
@@ -96,10 +97,11 @@ class ComplaintService
         $this->logger->log('support_ticket_replied', $ticket, ['status' => $old], ['status' => $status, 'by' => $role]);
 
         if ($ticket->user) {
+            $u = $ticket->user;
             $from = $role === 'TODA' ? ($ticket->toda?->name ?? 'Your TODA') : 'iPasada support';
-            $this->push->send($ticket->user, $from.' replied', $status === 'RESOLVED'
+            $this->push->send($u, Text::for($u, '{from} replied', ['from' => $from]), Text::for($u, $status === 'RESOLVED'
                 ? 'Your request is resolved. Open Help center → My requests to read it and rate how it was handled.'
-                : 'Open Help center → My requests to read it.', ['type' => 'SUPPORT_REPLY', 'ticket_id' => $ticket->id]);
+                : 'Open Help center → My requests to read it.'), ['type' => 'SUPPORT_REPLY', 'ticket_id' => $ticket->id]);
         }
     }
 
@@ -119,7 +121,7 @@ class ComplaintService
         }
         $this->logger->log('support_ticket_handed_over', $ticket, null, ['to' => $to]);
         if ($to === 'TODA' && $ticket->toda) {
-            $this->notifyPresident($ticket->toda, 'Complaint sent to your TODA', 'iPasada passed a passenger complaint to you. Answer by '.$this->when($due).'.', $ticket);
+            $this->notifyPresident($ticket->toda, Text::msg('Complaint sent to your TODA'), Text::msg('iPasada passed a passenger complaint to you. Answer by {when}.'), $ticket, ['when' => $this->when($due)]);
         }
     }
 
@@ -147,7 +149,7 @@ class ComplaintService
                 $t->update(['reminded_at' => now()]);
                 $this->step($t, 'REMINDER', 'SYSTEM', null, 'Due '.$this->when($t->due_at).'.', false);
                 if ($t->owner === 'TODA' && $t->toda) {
-                    $this->notifyPresident($t->toda, 'Complaint due soon', 'Answer the passenger by '.$this->when($t->due_at).', or iPasada takes it over.', $t);
+                    $this->notifyPresident($t->toda, Text::msg('Complaint due soon'), Text::msg('Answer the passenger by {when}, or iPasada takes it over.'), $t, ['when' => $this->when($t->due_at)]);
                 }
                 $counts['reminded']++;
             });
@@ -198,7 +200,7 @@ class ComplaintService
             $review = ConductReview::create(['driver_id' => $driverId, 'toda_id' => $todaId, 'reason' => $reason, 'ticket_ids' => $ids->values()->all()]);
             $this->logger->log('conduct_review_opened', $review, null, ['complaints' => $ids->count()]);
             if ($todaId && ($toda = Toda::find($todaId))) {
-                $this->notifyPresident($toda, 'A driver needs a review', 'One of your drivers has '.$reason.' Open Complaints in the portal.', $latest);
+                $this->notifyPresident($toda, Text::msg('A driver needs a review'), Text::msg('One of your drivers has {count} complaints in {days} days. Open Complaints in the portal.'), $latest, ['count' => $ids->count(), 'days' => $days]);
             }
 
             return $review;
@@ -230,10 +232,10 @@ class ComplaintService
         SupportTicketEvent::create(['support_ticket_id' => $ticket->id, 'kind' => $kind, 'actor_role' => $role, 'actor_id' => $actorId, 'note' => $note, 'is_public' => $public]);
     }
 
-    private function notifyPresident(Toda $toda, string $title, string $body, SupportTicket $ticket): void
+    private function notifyPresident(Toda $toda, string $title, string $body, SupportTicket $ticket, array $vars = []): void
     {
         if ($president = $toda->president) {
-            rescue(fn () => $this->push->send($president, $title, $body, ['type' => 'TODA_COMPLAINT', 'ticket_id' => $ticket->id]), report: false);
+            rescue(fn () => $this->push->send($president, Text::for($president, $title, $vars), Text::for($president, $body, $vars), ['type' => 'TODA_COMPLAINT', 'ticket_id' => $ticket->id]), report: false);
         }
     }
 

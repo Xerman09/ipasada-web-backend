@@ -7,6 +7,7 @@ use App\Models\DiscountApplication;
 use App\Models\PassengerProfile;
 use App\Services\ActivityLoggerService;
 use App\Services\PushNotificationService;
+use App\Support\Text;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ class DiscountReviewController extends Controller
             ]);
         });
         $this->logger->log('discount_approved', $application, ['status' => 'PENDING'], ['status' => 'APPROVED', 'discount_type' => $application->discount_type]);
-        $this->notify($application, 'Your fare discount is approved', 'Your 20% '.strtolower(DiscountApplication::LABELS[$application->discount_type]).' discount applies from your next ride.');
+        $this->notify($application, Text::msg('Your fare discount is approved'), Text::msg('Your 20% {kind} discount applies from your next ride.'), ['kind' => strtolower(DiscountApplication::LABELS[$application->discount_type])]);
 
         return redirect()->route('admin.discounts.index')->with('status', 'Discount approved. It applies from the passenger’s next booking.');
     }
@@ -84,15 +85,15 @@ class DiscountReviewController extends Controller
 
         $application->update(['status' => 'REJECTED', 'rejection_reason' => trim($data['reason']), 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
         $this->logger->log('discount_rejected', $application, ['status' => 'PENDING'], ['status' => 'REJECTED', 'reason' => $data['reason']]);
-        $this->notify($application, 'We couldn’t approve your fare discount', 'Open Account → Fare discount to see why and send it again.');
+        $this->notify($application, Text::msg('We couldn’t approve your fare discount'), Text::msg('Open Account → Fare discount to see why and send it again.'));
 
         return redirect()->route('admin.discounts.index')->with('status', 'Request rejected. The passenger sees your reason in the app.');
     }
 
-    private function notify(DiscountApplication $application, string $title, string $body): void
+    private function notify(DiscountApplication $application, string $title, string $body, array $vars = []): void
     {
-        if ($application->user) {
-            $this->push->send($application->user, $title, $body, ['type' => 'DISCOUNT_REVIEWED', 'application_id' => $application->id]);
+        if ($u = $application->user) {
+            $this->push->send($u, Text::for($u, $title, $vars), Text::for($u, $body, $vars), ['type' => 'DISCOUNT_REVIEWED', 'application_id' => $application->id]);
         }
     }
 }

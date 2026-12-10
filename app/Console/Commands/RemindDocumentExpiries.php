@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\DriverProfile;
 use App\Services\DriverComplianceService;
 use App\Services\PushNotificationService;
+use App\Support\Text;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 
@@ -40,8 +41,8 @@ class RemindDocumentExpiries extends Command
                     $label = DriverComplianceService::LABELS[$type];
                     $this->line(sprintf('%s%s: %s expires in %d days', $dryRun ? '[dry run] ' : '', $profile->user->full_name, $label, $days));
                     if (! $dryRun) {
-                        $push->send($profile->user, "Your {$label} expires in {$days} days",
-                            'Renew it, then send the new copy from Account → Documents so you can keep driving.',
+                        $push->send($profile->user, Text::for($profile->user, 'Your {label} expires in {days} days', ['label' => $label, 'days' => $days]),
+                            Text::for($profile->user, 'Renew it, then send the new copy from Account → Documents so you can keep driving.'),
                             ['type' => 'DOCUMENT_EXPIRING', 'document_type' => $type, 'days' => (string) $days]);
                     }
                     $sent++;
