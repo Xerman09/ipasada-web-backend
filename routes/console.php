@@ -127,6 +127,9 @@ Schedule::call(fn () => SystemHealthService::beat())
     ->name('health-heartbeat')
     ->everyMinute();
 
+// Phase 33.6: match yesterday's GCash / Maya payments at the gateway with rides and top-ups.
+Schedule::command('itrike:payments:match')->dailyAt('06:10')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+
 // Phase 32.6: forget phones not seen for 90 days.
 Schedule::call(fn () => app(AppInstallService::class)->prune())->name('app-installs-prune')->dailyAt('03:40');
 

@@ -7,6 +7,7 @@ use App\Events\TerminalQueueUpdated;
 use App\Events\TripStatusChanged;
 use App\Models\Booking;
 use App\Models\DriverWallet;
+use App\Models\FraudFlag;
 use App\Models\GatewayPayment;
 use App\Models\Payment;
 use App\Models\Terminal;
@@ -42,6 +43,7 @@ class GatewayPaymentTest extends TestCase
     {
         parent::setUp();
         Event::fake([TripStatusChanged::class, TerminalQueueUpdated::class]);
+        Http::preventStrayRequests();
         config(['services.payments.gateway' => 'paymongo',
             'services.payments.paymongo' => ['secret_key' => 'sk_test_pm', 'webhook_secret' => self::PM_WEBHOOK],
             'services.payments.xendit' => ['secret_key' => 'xnd_development_x', 'callback_token' => self::XENDIT_TOKEN]]);
@@ -249,5 +251,46 @@ class GatewayPaymentTest extends TestCase
         // The gateway is down: the top-up fails cleanly and nothing is pending.
         $this->postJson('/api/v1/driver/wallet/topup', ['amount' => 100, 'provider' => 'MAYA'])->assertStatus(503)->assertJsonPath('reason', 'GATEWAY_UNAVAILABLE');
         $this->assertSame(0, WalletTopup::where('driver_id', $driver->id)->where('status', 'PENDING')->count());
+    }
+
+    /** Phase 33.6: the daily match saves fees and flags what does not match. */
+    public function test_the_daily_match_flags_mismatches_and_saves_fees(): void
+    {
+        $this->travelTo(now()->setTime(7, 0));
+        config(['services.payments.xendit.secret_key' => '']);   // only PayMongo is in use here
+        $day = now()->subDay()->setTime(12, 0);
+        $pm = fn (string $id, int $centavos, int $fee = 0) => ['id' => $id, 'attributes' => ['status' => 'paid', 'amount' => $centavos, 'fee' => $fee,
+            'paid_at' => $day->getTimestamp(), 'created_at' => $day->getTimestamp()]];
+        Http::fake([
+            'api.paymongo.com/v1/payments*' => Http::response(['has_more' => false, 'data' => [$pm('pay_ok', 8500, 190), $pm('pay_diff', 5000), $pm('pay_unknown', 10000)]]),
+            'api.paymongo.com/v1/refunds' => Http::response(['errors' => [['detail' => 'Refund window closed']]], 400),
+        ]);
+        $row = function (string $ref, float $amount, string $paymentStatus = 'PAID') use ($day) {
+            $payment = $this->ridePayment($amount);
+            $payment->update(['status' => $paymentStatus]);
+
+            return GatewayPayment::create(['gateway' => 'paymongo', 'purpose' => 'RIDE', 'payable_type' => $payment->getMorphClass(), 'payable_id' => $payment->id,
+                'method' => 'GCASH', 'amount' => $amount, 'status' => 'PAID', 'checkout_ref' => 'cs_'.$ref, 'payment_ref' => $ref, 'paid_at' => $day]);
+        };
+        $ok = $row('pay_ok', 85);
+        $row('pay_diff', 60);
+        $row('pay_missing', 40);
+        $owed = $row('pay_owed', 30, 'FAILED');     // a no-show whose automatic refund did not go through
+        $owed->update(['paid_at' => now()->subDays(3)]);
+
+        $this->artisan('itrike:payments:match')->expectsOutputToContain('1 matched, 4 to review.')->assertSuccessful();
+
+        $this->assertEquals(1.90, (float) $ok->fresh()->fee);
+        $issues = FraudFlag::where('type', 'PAYMENT_MISMATCH')->pluck('evidence')->pluck('issue')->sort()->values()->all();
+        $this->assertSame(['AMOUNT_DIFFERS', 'NOT_SETTLED', 'REFUND_OWED', 'UNKNOWN_PAYMENT'], $issues);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refunds') && $r['data']['attributes']['payment_id'] === 'pay_owed');
+
+        // Running again updates the same flags instead of adding new ones.
+        $this->artisan('itrike:payments:match')->assertSuccessful();
+        $this->assertSame(4, FraudFlag::count());
+
+        $admin = $this->user(UserRole::SUPER_ADMIN);
+        $this->actingAs($admin)->get('/admin/fraud')->assertOk()->assertSee('Online payment does not match')
+            ->assertSee('matches no ride, top-up or invoice')->assertSee('is still owed back');
     }
 }

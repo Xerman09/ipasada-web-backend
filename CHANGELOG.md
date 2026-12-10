@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Daily match of online payments (Phase 33.6).** Every morning at 6:10 (`itrike:payments:match`,
+  or with `--date=` for any day), the payments PayMongo and Xendit settled are compared with the
+  rides and top-ups marked paid here. The fee each payment cost is saved on it. Each mismatch
+  becomes a new "Online payment does not match" fraud flag: marked paid here but not at the
+  gateway, a different amount, money the gateway took that matches nothing, or a refund still
+  owed after the automatic one failed (that refund is tried again first). Mismatches also email
+  `ALERT_EMAIL`, and so does a gateway whose list cannot be read. Running it twice updates the
+  same flags. Tested in `GatewayPaymentTest`.
+
 - **Driver top-ups by GCash or Maya (Phase 33.5, server side).** With a gateway connected,
   `POST /driver/wallet/topup` now opens a GCash or Maya checkout and returns its link; the wallet
   is credited once the gateway confirms (once only, even if the webhook repeats). If the gateway

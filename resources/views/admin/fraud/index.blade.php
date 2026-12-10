@@ -17,6 +17,13 @@
             'FREQUENT_PAIR' => $e['rides'].' finished rides together in '.$e['days'].' days · ₱'.number_format($e['fares'], 2).' in fares'.($e['discounts'] > 0 ? ', ₱'.number_format($e['discounts'], 2).' in discounts' : '').'. Could be a regular passenger, or fake trips.',
             'FAKE_GPS' => $e['mock_gps'].' mock-GPS and '.$e['impossible_jumps'].' impossible-jump attempts in '.$e['days'].' days, last '.\Carbon\Carbon::parse($e['last_at'])->diffForHumans().'.',
             'HIGH_RISK_BOOKINGS' => $e['bookings'].' bookings with a risk score of '.\App\Services\FraudScanService::RISK_SCORE.'+ in '.$e['days'].' days (average '.$e['average_score'].'), '.$e['no_shows'].' missed pickups, '.$e['cancelled'].' cancelled.',
+            'PAYMENT_MISMATCH' => match ($e['issue'] ?? '') {
+                'NOT_SETTLED' => 'Marked paid here, but '.ucfirst($e['gateway']).' has no such payment ('.$e['payment_ref'].', ₱'.number_format($e['our_amount'] ?? 0, 2).'). Check it was really paid before the money goes out.',
+                'AMOUNT_DIFFERS' => ucfirst($e['gateway']).' settled ₱'.number_format($e['gateway_amount'] ?? 0, 2).' for '.$e['payment_ref'].', but ₱'.number_format($e['our_amount'] ?? 0, 2).' was expected.',
+                'UNKNOWN_PAYMENT' => ucfirst($e['gateway']).' received ₱'.number_format($e['gateway_amount'] ?? 0, 2).' ('.$e['payment_ref'].') that matches no ride, top-up or invoice.',
+                'REFUND_OWED' => '₱'.number_format($e['refundable'] ?? 0, 2).' is still owed back ('.$e['payment_ref'].'): the ride was not taken or was paid in cash, and the automatic refund failed. Refund it in '.ucfirst($e['gateway']).'’s dashboard.',
+                default => 'Online payment '.($e['payment_ref'] ?? '').' needs a look.',
+            },
             default => '',
         };
     };
@@ -49,7 +56,7 @@
     @forelse ($flags as $f)
         <section class="card mb-4 p-6">
             <div class="flex flex-wrap items-start gap-3">
-                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning'][$f->type] }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
+                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning', 'PAYMENT_MISMATCH' => 'ph-currency-circle-dollar'][$f->type] }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
                 <div class="min-w-0 flex-1">
                     <h2 class="body-4 text-ink">{{ $labels[$f->type] }}</h2>
                     <p class="body-6 mt-1 text-ink-2">{{ $explain($f) }}</p>
@@ -57,7 +64,7 @@
                         @if ($f->type === 'SHARED_DEVICE')
                             @foreach ($f->evidence['accounts'] ?? [] as $a)<p>{!! $person($people[$a['id']] ?? null) !!}</p>@endforeach
                         @else
-                            <p>{!! $person($f->user) !!}</p>
+                            @if ($f->user || $f->type !== 'PAYMENT_MISMATCH')<p>{!! $person($f->user) !!}</p>@endif
                             @if ($f->relatedUser)<p>{!! $person($f->relatedUser) !!}</p>@endif
                         @endif
                         @if (! empty($f->evidence['last_booking_id']))<p><a class="underline" href="{{ route('admin.rides.show', $f->evidence['last_booking_id']) }}">One of these rides</a></p>@endif
