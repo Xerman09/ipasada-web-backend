@@ -84,12 +84,14 @@ class FareEstimateController extends Controller
         // Phase 28: a town still being set up, or paused, takes no bookings.
         if (! Town::isOpen($terminal->town)) {
             // Phase 35.1: the town too, so the app can show a proper "coming soon" screen.
-            $town = Town::where('name', $terminal->town)->first(['name', 'status', 'hotline_phone']);
+            $town = Town::where('name', $terminal->town)->first(['id', 'name', 'status', 'hotline_phone']);
 
             return response()->json([
                 'message' => Town::closedMessage($terminal->town),
                 'reason' => 'TOWN_NOT_OPEN',
-                'town' => ['name' => $terminal->town, 'status' => $town?->status ?? 'SETUP', 'hotline_phone' => $town?->hotline_phone],
+                'town' => ['name' => $terminal->town, 'status' => $town?->status ?? 'SETUP', 'hotline_phone' => $town?->hotline_phone,
+                    // Phase 35.2: whether this passenger already asked to be told when it opens.
+                    'waiting' => $town ? TownWaitlistController::isWaiting($town, $passenger->id) : false],
             ], 422);
         }
 

@@ -117,5 +117,8 @@
     "Your TODA": "Ang iyong TODA",
     "Just checking in.": "Kinukumusta ka lang namin.",
     "Your contact": "Ang iyong contact",
-    "An iTrike user": "Isang user ng iTrike"
+    "An iTrike user": "Isang user ng iTrike",
+    "iPasada is open in {town}": "Bukas na ang iPasada sa {town}",
+    "You can now book a tricycle in {town}. Open the app to ride.": "Puwede ka nang mag-book ng tricycle sa {town}. Buksan ang app para sumakay.",
+    "iPasada is now open in {town}. Open the app to book a tricycle.": "Bukas na ang iPasada sa {town}. Buksan ang app para mag-book ng tricycle."
 }

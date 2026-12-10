@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\SmsInboundController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
 use App\Http\Controllers\Api\V1\TodaPresidentController;
+use App\Http\Controllers\Api\V1\TownWaitlistController;
 use App\Http\Controllers\Api\V1\TripExecutionController;
 use App\Http\Controllers\Api\V1\TripSafetyController;
 use App\Http\Controllers\Api\V1\VehicleCareController;
@@ -197,6 +198,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/referral', [PassengerRewardController::class, 'referral'])->middleware('throttle:10,60');
     });
     Route::post('/passenger/fare-estimate', FareEstimateController::class)->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:30,1']);
+    // Phase 35.2: "Tell me when it opens" for a town not open yet.
+    Route::post('/passenger/town-waitlist', [TownWaitlistController::class, 'store'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:10,1']);
+    Route::delete('/passenger/town-waitlist', [TownWaitlistController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:10,1']);
     Route::prefix('driver/offers/{offer}')->middleware(['auth:sanctum', 'role:DRIVER', 'driver.approved'])->whereUuid('offer')->group(function () {
         Route::post('/accept', [DriverOfferController::class, 'accept']);
         Route::post('/decline', [DriverOfferController::class, 'decline']);

@@ -15,6 +15,7 @@ use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\Toda;
 use App\Models\Town;
+use App\Models\TownWaitlist;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\ErrandService;
@@ -23,6 +24,7 @@ use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
@@ -158,7 +160,7 @@ class TownsTest extends TestCase
 
         $this->actingAs($passenger, 'sanctum')->postJson('/api/v1/passenger/fare-estimate', $this->trip())
             ->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN')->assertJsonPath('message', 'iPasada is not open in '.self::TOWN.' yet. We will let you know when it starts.')
-            ->assertJsonPath('town', ['name' => self::TOWN, 'status' => 'SETUP', 'hotline_phone' => '0917 555 0100']);
+            ->assertJsonPath('town', ['name' => self::TOWN, 'status' => 'SETUP', 'hotline_phone' => '0917 555 0100', 'waiting' => false]);
         $this->book($passenger)->assertStatus(422)->assertJsonPath('reason', 'TOWN_NOT_OPEN');
         $this->assertSame('WAITING', TerminalQueue::value('status'), 'the driver keeps their place');
 
@@ -187,6 +189,44 @@ class TownsTest extends TestCase
         $this->assertSame(['San Pablo City'], Town::names()->all());
 
         $this->actingAs($lgu)->get('/town')->assertOk()->assertSee('San Pablo City');
+    }
+
+    public function test_waiting_passengers_are_told_once_when_their_town_opens(): void
+    {
+        $town = Town::where('name', self::TOWN)->sole();
+        $town->update(['status' => 'SETUP']);
+        $this->waitingDriver();
+        $ana = $this->passenger();
+        $ana->update(['locale' => 'fil']);
+        $ben = User::create(['full_name' => 'Ben Cruz', 'phone_number' => '+639008000003', 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        PassengerProfile::create(['user_id' => $ben->id, 'kyc_tier' => 'TIER_1_BASIC']);
+
+        $this->actingAs($ana, 'sanctum')->postJson('/api/v1/passenger/town-waitlist', ['town' => self::TOWN])
+            ->assertCreated()->assertJsonPath('waiting', true);
+        $this->postJson('/api/v1/passenger/town-waitlist', ['town' => self::TOWN])->assertCreated();
+        $this->postJson('/api/v1/passenger/fare-estimate', $this->trip())->assertStatus(422)->assertJsonPath('town.waiting', true);
+        $this->postJson('/api/v1/passenger/town-waitlist', ['town' => 'Nowhere'])->assertNotFound();
+        $this->actingAs($ben, 'sanctum')->postJson('/api/v1/passenger/town-waitlist', ['town' => self::TOWN])->assertCreated();
+        $this->deleteJson('/api/v1/passenger/town-waitlist', ['town' => self::TOWN])->assertOk()->assertJsonPath('waiting', false);
+        $this->assertSame(1, TownWaitlist::count());
+
+        // Saving the town as set up again tells no one; opening it tells Ana, in Filipino.
+        $this->actingAs($this->admin)->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'SETUP'])->assertRedirect('/admin/towns');
+        $this->assertSame(0, DB::table('user_notifications')->count());
+        $this->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'ACTIVE'])
+            ->assertSessionHas('status', self::TOWN.' was saved. 1 waiting passenger is being told it is open.');
+
+        $inbox = DB::table('user_notifications')->sole();
+        $this->assertSame($ana->id, $inbox->user_id);
+        $this->assertSame('Bukas na ang iPasada sa '.self::TOWN, $inbox->title);
+        $this->assertNotNull(TownWaitlist::sole()->notified_at);
+
+        // Pausing and reopening does not tell her again, and an open town takes no sign-ups.
+        $this->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'PAUSED']);
+        $this->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'ACTIVE']);
+        $this->assertSame(1, DB::table('user_notifications')->count());
+        $this->actingAs($ana, 'sanctum')->postJson('/api/v1/passenger/town-waitlist', ['town' => self::TOWN])
+            ->assertStatus(422)->assertJsonPath('reason', 'TOWN_OPEN');
     }
 
     public function test_towns_are_compared_side_by_side(): void

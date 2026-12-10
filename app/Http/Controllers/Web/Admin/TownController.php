@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\NotifyTownOpenedJob;
 use App\Models\Town;
+use App\Models\TownWaitlist;
 use App\Services\ActivityLoggerService;
 use App\Services\TownService;
 use App\Support\TownScope;
@@ -90,7 +92,17 @@ class TownController extends Controller
         $town->update($attributes);
         $this->logger->log('town_updated', $town, $old, $town->only(array_keys($old)));
 
-        return redirect()->route('admin.towns.index')->with('status', "{$town->name} was saved.");
+        // Phase 35.2: a town that has just opened tells the passengers waiting for it.
+        $note = '';
+        if ($old['status'] !== 'ACTIVE' && $town->isActive()) {
+            $waiting = TownWaitlist::where('town_id', $town->id)->whereNull('notified_at')->count();
+            if ($waiting > 0) {
+                NotifyTownOpenedJob::dispatch($town);
+                $note = " {$waiting} waiting passenger".($waiting === 1 ? ' is' : 's are').' being told it is open.';
+            }
+        }
+
+        return redirect()->route('admin.towns.index')->with('status', "{$town->name} was saved.{$note}");
     }
 
     private function validated(Request $request, ?Town $town = null): array

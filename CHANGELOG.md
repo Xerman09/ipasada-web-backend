@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **"Tell me when it opens" (Phase 35.2).** Passengers in a town that is not open yet can ask to
+  be told when it starts (`POST /api/v1/passenger/town-waitlist`, and `DELETE` to stop). When an
+  admin sets the town to Open, everyone waiting gets a push and an SMS in their own language,
+  and the save message says how many were told. Each person is told once, so pausing and
+  reopening a town does not text them again. The not-open fare reply now says whether the
+  passenger is already waiting.
+
 - **Town details when a town is not open (Phase 35.1).** The fare check for a town that is being
   set up or paused now also sends the town's name, status and hotline, so the passenger app can
   show a proper "coming soon" screen instead of a bare error.
