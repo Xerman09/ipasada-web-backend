@@ -61,7 +61,7 @@
             @else
                 <ul class="divide-y divide-line-soft">
                     @foreach ($incentives as $i)
-                        @php $mine = $isAdmin ? $i->funded_by === 'IPASADA' : ($i->funded_by === 'TODA' && $i->toda_id === auth()->user()->toda_id); @endphp
+                        @php $mine = $isAdmin ? $i->funded_by === 'IPASADA' && (! ($limited ?? false) || $i->toda_id !== null) : ($i->funded_by === 'TODA' && $i->toda_id === auth()->user()->toda_id); @endphp
                         <li class="flex flex-wrap items-start gap-4 px-6 py-4 {{ $i->isRunning() ? '' : 'opacity-60' }}">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -166,9 +166,9 @@
 
         @if ($isAdmin)
             <div>
-                <label for="toda_id" class="label">Only one TODA (optional)</label>
-                <select id="toda_id" name="toda_id" class="input">
-                    <option value="">All TODAs</option>
+                <label for="toda_id" class="label">{{ ($limited ?? false) ? 'TODA' : 'Only one TODA (optional)' }}</label>
+                <select id="toda_id" name="toda_id" class="input" @required($limited ?? false)>
+                    @unless ($limited ?? false)<option value="">All TODAs</option>@endunless
                     @foreach ($todas as $t)<option value="{{ $t->id }}" @selected(old('toda_id') === $t->id)>{{ $t->code }} · {{ $t->name }}</option>@endforeach
                 </select>
                 @error('toda_id')<p class="field-error">{{ $message }}</p>@enderror

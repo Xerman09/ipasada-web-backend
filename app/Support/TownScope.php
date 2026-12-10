@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\Booking;
+use App\Models\DiscountApplication;
 use App\Models\DriverProfile;
+use App\Models\FraudFlag;
 use App\Models\Toda;
 use App\Models\Town;
 use App\Models\Trip;
@@ -16,7 +18,13 @@ use Illuminate\Support\Collection;
  * Admins per town. A super admin, and an admin with no towns assigned, cover every town
  * (towns() returns null). An admin with towns assigned only sees and opens records in those
  * towns: the TODAs there, their terminals, trips and drivers, and the town's ordinances and roads.
- * Records with no town (passengers, settings, content) stay open to every admin.
+ *
+ * Phase 35.6: passengers, discount checks and fraud flags follow the person's town where one is
+ * known: a passenger's towns are those of the TODAs they have ridden with (or their account's
+ * town). Someone with no known town stays open to every admin. Driver bonuses follow their TODA;
+ * a bonus for every TODA can be seen but only changed by an admin who covers every town.
+ * Settings and content (ads, promo codes, announcements, help pages) stay open to every admin:
+ * they are system-wide, and an ad already names the towns it runs in.
  */
 final class TownScope
 {
@@ -88,6 +96,28 @@ final class TownScope
         return $ids === null ? $query : $query->whereIn($column, fn ($q) => $q->select('driver_id')->from('driver_toda_memberships')->whereIn('toda_id', $ids));
     }
 
+    /**
+     * Phase 35.6: limit a query on a column that holds a person's user id to people in this
+     * admin's towns, plus people with no known town yet (a new passenger with no rides).
+     */
+    public static function whereUser(Builder $query, ?User $user, string $column = 'user_id'): Builder
+    {
+        $ids = self::todaIds($user);
+        if ($ids === null) {
+            return $query;
+        }
+        $towns = self::towns($user);
+
+        return $query->where(fn (Builder $q) => $q
+            ->whereIn($column, fn ($s) => $s->select('driver_id')->from('driver_toda_memberships')->whereIn('toda_id', $ids))
+            ->orWhereIn($column, fn ($s) => $s->select('passenger_id')->from('bookings')->whereIn('toda_id', $ids))
+            ->orWhereIn($column, fn ($s) => $s->select('id')->from('users')->whereIn('lgu_municipality', $towns))
+            ->orWhere(fn (Builder $none) => $none
+                ->whereNotIn($column, fn ($s) => $s->select('driver_id')->from('driver_toda_memberships'))
+                ->whereNotIn($column, fn ($s) => $s->select('passenger_id')->from('bookings')->whereNotNull('toda_id'))
+                ->whereNotIn($column, fn ($s) => $s->select('id')->from('users')->whereNotNull('lgu_municipality'))));
+    }
+
     /** Limit a query on a column that holds a town name. */
     public static function whereTown(Builder $query, ?User $user, string $column = 'lgu_municipality'): Builder
     {
@@ -129,7 +159,15 @@ final class TownScope
             return self::driverTowns($model->user_id);
         }
         if ($model instanceof User) {
-            return $model->hasRole('DRIVER') ? self::driverTowns($model->id) : null;
+            return $model->hasRole('DRIVER') || $model->hasRole('PASSENGER') ? self::userTowns($model->id) : null;
+        }
+        if ($model instanceof DiscountApplication) {
+            return self::userTowns($model->user_id);
+        }
+        if ($model instanceof FraudFlag) {
+            $towns = collect([$model->user_id, $model->related_user_id])->filter()->flatMap(fn ($id) => self::userTowns($id) ?? [])->unique()->values();
+
+            return $towns->isEmpty() ? null : $towns;
         }
 
         $attributes = $model->getAttributes();
@@ -157,6 +195,23 @@ final class TownScope
     private static function todaTowns(array $todaIds): Collection
     {
         return Toda::withoutGlobalScopes()->whereIn('id', $todaIds)->pluck('lgu_municipality')->filter()->values();
+    }
+
+    /**
+     * Phase 35.6: a person's towns: a driver's TODAs', the TODAs a passenger has ridden with, and
+     * their account's town. Null when none is known.
+     */
+    private static function userTowns(?string $userId): ?Collection
+    {
+        if (! $userId) {
+            return null;
+        }
+        $towns = collect(self::driverTowns($userId) ?? [])
+            ->merge(Toda::whereIn('id', fn ($q) => $q->select('toda_id')->from('bookings')->where('passenger_id', $userId)->whereNotNull('toda_id'))->pluck('lgu_municipality'))
+            ->push(User::withoutGlobalScopes()->whereKey($userId)->value('lgu_municipality'))
+            ->filter()->unique()->values();
+
+        return $towns->isEmpty() ? null : $towns;
     }
 
     /** A driver belongs to the towns of their TODAs; one not yet in any TODA belongs to none. */

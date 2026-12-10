@@ -8,6 +8,7 @@ use App\Models\PassengerProfile;
 use App\Services\ActivityLoggerService;
 use App\Services\PushNotificationService;
 use App\Support\Text;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,12 +31,13 @@ class DiscountReviewController extends Controller
         $status = in_array($request->query('status'), ['PENDING', 'APPROVED', 'REJECTED'], true) ? $request->query('status') : 'PENDING';
 
         return view('admin.discounts.index', [
-            'applications' => DiscountApplication::with('user:id,full_name,phone_number,birth_date')
+            // Phase 35.6: limited to the admin's towns where the person's town is known.
+            'applications' => TownScope::whereUser(DiscountApplication::with('user:id,full_name,phone_number,birth_date'), $request->user())
                 ->where('status', $status)
                 ->when($status === 'PENDING', fn ($q) => $q->oldest(), fn ($q) => $q->latest('reviewed_at'))
                 ->paginate(25)->withQueryString(),
             'status' => $status,
-            'counts' => DiscountApplication::selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'),
+            'counts' => TownScope::whereUser(DiscountApplication::query(), $request->user())->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }
 

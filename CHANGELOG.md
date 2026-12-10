@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Admins per town on more pages (Phase 35.6).** An admin assigned to towns now sees only the
+  passengers, discount checks and fraud flags of people in those towns: drivers by their TODA,
+  passengers by the TODAs they ride with or their account's town. People with no known town
+  yet, such as a new passenger with no rides, stay visible to everyone. Opening someone else's
+  record gives "not your town". Driver bonuses show the admin's TODAs plus bonuses for every
+  TODA. Only an admin covering every town can change or create a bonus for every TODA. Ads,
+  promo codes and announcements stay open to every admin: they are system-wide, and an ad
+  already names its towns.
+
 - **More settings per town (Phase 35.5).** A town can now set its own support deadline, safety
   deadline, reward points per ride and passengers per shared tricycle. Blank uses the system
   setting. A request about a ride takes the ride's town's deadline. Points take the town of the

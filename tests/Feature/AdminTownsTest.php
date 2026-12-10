@@ -3,9 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Booking;
+use App\Models\DiscountApplication;
+use App\Models\DriverIncentive;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\FareOrdinance;
+use App\Models\FraudFlag;
+use App\Models\PassengerProfile;
 use App\Models\SupportTicket;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
@@ -15,6 +20,7 @@ use App\Models\User;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** Admins per town: an admin with towns assigned only sees and opens records in those towns. */
@@ -161,5 +167,63 @@ class AdminTownsTest extends TestCase
             $this->get('/admin/towns')->assertOk()->assertSee('Add town');
             $this->get("/admin/todas/{$this->homeToda->id}/edit")->assertOk();
         }
+    }
+
+    /** A passenger who has ridden with this TODA (or no one, when $toda is null). */
+    private function riderOf(?Toda $toda, string $phone, string $name): User
+    {
+        $p = User::create(['full_name' => $name, 'phone_number' => $phone, 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
+        PassengerProfile::create(['user_id' => $p->id]);
+        if ($toda) {
+            $at = Terminal::where('toda_id', $toda->id)->firstOrFail()->location;
+            Booking::create(['passenger_id' => $p->id, 'toda_id' => $toda->id, 'trip_type' => 'IRIDE', 'pickup_location' => $at, 'dropoff_location' => $at,
+                'boarding_pin' => '0000', 'share_token' => Str::random(40), 'status' => 'COMPLETED']);
+        }
+
+        return $p;
+    }
+
+    public function test_passengers_discounts_fraud_flags_and_bonuses_follow_the_admins_towns(): void
+    {
+        $home = $this->riderOf($this->homeToda, '+639007000001', 'Hana Home');
+        $bay = $this->riderOf($this->bayToda, '+639007000002', 'Bea Bay');
+        $new = $this->riderOf(null, '+639007000003', 'Nina New');
+        foreach ([$home, $new] as $p) {
+            DiscountApplication::create(['user_id' => $p->id, 'discount_type' => 'SENIOR', 'id_number_last4' => '1234', 'file_path' => 'x.jpg']);
+        }
+        $flag = FraudFlag::create(['type' => 'FAKE_GPS', 'signal_key' => 'k1', 'user_id' => $home->id, 'count' => 1, 'evidence' => ['mock_gps' => 2, 'impossible_jumps' => 0, 'days' => 7, 'last_at' => now()->toIso8601String()], 'last_seen_at' => now()]);
+        FraudFlag::create(['type' => 'FAKE_GPS', 'signal_key' => 'k2', 'user_id' => $bay->id, 'count' => 1, 'evidence' => ['mock_gps' => 2, 'impossible_jumps' => 0, 'days' => 7, 'last_at' => now()->toIso8601String()], 'last_seen_at' => now()]);
+        $homeBonus = DriverIncentive::create(['kind' => 'BOOST', 'name' => 'Home boost', 'amount' => 5, 'toda_id' => $this->homeToda->id, 'funded_by' => 'IPASADA', 'starts_at' => now()]);
+        $bayBonus = DriverIncentive::create(['kind' => 'BOOST', 'name' => 'Bay boost', 'amount' => 5, 'toda_id' => $this->bayToda->id, 'funded_by' => 'IPASADA', 'starts_at' => now()]);
+        $allBonus = DriverIncentive::create(['kind' => 'BOOST', 'name' => 'Everyone boost', 'amount' => 5, 'toda_id' => null, 'funded_by' => 'IPASADA', 'starts_at' => now()]);
+
+        $this->actingAs($this->bayAdmin());
+
+        // Passengers: those who ride in Bay, and those with no town yet.
+        $this->get('/admin/passengers')->assertOk()->assertSee('Bea Bay')->assertSee('Nina New')->assertDontSee('Hana Home');
+        $this->get("/admin/passengers/{$bay->id}")->assertOk();
+        $this->get("/admin/passengers/{$home->id}")->assertForbidden();
+
+        // Discount checks and fraud flags follow the person's town.
+        $this->get('/admin/discounts')->assertOk()->assertSee('Nina New')->assertDontSee('Hana Home');
+        $this->get('/admin/discounts/'.DiscountApplication::where('user_id', $home->id)->value('id'))->assertForbidden();
+        $this->get('/admin/discounts/'.DiscountApplication::where('user_id', $new->id)->value('id'))->assertOk();
+        $this->get('/admin/fraud')->assertOk()->assertSee('Bea Bay')->assertDontSee('Hana Home');
+        $this->post("/admin/fraud/{$flag->id}/review", ['decision' => 'DISMISSED', 'note' => 'Not mine to judge'])->assertForbidden();
+
+        // Bonuses: Bay's and the every-TODA one show; only Bay's can be changed; new ones need a Bay TODA.
+        $this->get('/admin/incentives')->assertOk()->assertSee('Bay boost')->assertSee('Everyone boost')->assertDontSee('Home boost');
+        $this->post("/admin/incentives/{$allBonus->id}/toggle")->assertForbidden();
+        $this->post("/admin/incentives/{$homeBonus->id}/toggle")->assertForbidden();
+        $this->post("/admin/incentives/{$bayBonus->id}/toggle")->assertRedirect();
+        $this->assertFalse($bayBonus->fresh()->is_active);
+        $this->post('/admin/incentives', ['kind' => 'BOOST', 'name' => 'For all', 'amount' => 5, 'run_for_hours' => 2])->assertSessionHasErrors('toda_id');
+        $this->post('/admin/incentives', ['kind' => 'BOOST', 'name' => 'For home', 'amount' => 5, 'run_for_hours' => 2, 'toda_id' => $this->homeToda->id])->assertSessionHasErrors('toda_id');
+        $this->post('/admin/incentives', ['kind' => 'BOOST', 'name' => 'For bay', 'amount' => 5, 'run_for_hours' => 2, 'toda_id' => $this->bayToda->id])->assertSessionHasNoErrors();
+
+        // An admin covering every town still sees everyone.
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create());
+        $this->get('/admin/passengers')->assertOk()->assertSee('Hana Home')->assertSee('Bea Bay');
+        $this->get('/admin/incentives')->assertOk()->assertSee('Home boost');
     }
 }

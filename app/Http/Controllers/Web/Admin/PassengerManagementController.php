@@ -13,6 +13,7 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\UserEmergencyContact;
 use App\Services\ActivityLoggerService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -32,7 +33,9 @@ class PassengerManagementController extends Controller
         $filter = in_array($request->query('filter'), self::FILTERS, true) ? $request->query('filter') : 'ALL';
         $search = trim((string) $request->query('q'));
 
-        $passengers = User::where('role', UserRole::PASSENGER)
+        // Phase 35.6: an admin with towns sees passengers who ride there (and ones with no town yet).
+        $mine = fn ($q) => TownScope::whereUser($q, $request->user(), 'user_id');
+        $passengers = TownScope::whereUser(User::where('role', UserRole::PASSENGER), $request->user(), 'users.id')
             ->with('passengerProfile')
             ->withCount('passengerBookings')
             ->when($search !== '', function ($q) use ($search) {
@@ -53,9 +56,9 @@ class PassengerManagementController extends Controller
             ->withQueryString();
 
         $counts = [
-            'SUSPENDED' => PassengerProfile::where('is_suspended', true)->count(),
-            'PENALTY' => PassengerProfile::where('unpaid_penalty_balance', '>', 0)->count(),
-            'VERIFIED' => PassengerProfile::where('kyc_tier', 'TIER_2_VERIFIED')->count(),
+            'SUSPENDED' => $mine(PassengerProfile::where('is_suspended', true))->count(),
+            'PENALTY' => $mine(PassengerProfile::where('unpaid_penalty_balance', '>', 0))->count(),
+            'VERIFIED' => $mine(PassengerProfile::where('kyc_tier', 'TIER_2_VERIFIED'))->count(),
         ];
 
         return view('admin.passengers.index', compact('passengers', 'filter', 'search', 'counts'));

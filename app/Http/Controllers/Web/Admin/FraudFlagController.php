@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FraudFlag;
 use App\Models\User;
 use App\Services\FraudScanService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -24,7 +25,8 @@ class FraudFlagController extends Controller
         $status = array_key_exists($request->query('status'), self::TABS) ? $request->query('status') : 'OPEN';
         $type = array_key_exists((string) $request->query('type'), FraudFlag::LABELS) ? $request->query('type') : null;
 
-        $flags = FraudFlag::with(['user:id,full_name,phone_number,role', 'relatedUser:id,full_name,phone_number,role', 'reviewer:id,full_name'])
+        // Phase 35.6: limited to the admin's towns where the flagged person's town is known.
+        $flags = TownScope::whereUser(FraudFlag::with(['user:id,full_name,phone_number,role', 'relatedUser:id,full_name,phone_number,role', 'reviewer:id,full_name']), $request->user())
             ->where('status', $status)->when($type, fn ($q) => $q->where('type', $type))
             ->orderByDesc($status === 'OPEN' ? 'last_seen_at' : 'reviewed_at')->paginate(20)->withQueryString();
 
@@ -34,7 +36,7 @@ class FraudFlagController extends Controller
 
         return view('admin.fraud.index', [
             'flags' => $flags, 'people' => $people, 'status' => $status, 'type' => $type,
-            'counts' => FraudFlag::selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'),
+            'counts' => TownScope::whereUser(FraudFlag::query(), $request->user())->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }
 

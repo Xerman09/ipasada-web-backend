@@ -8,6 +8,7 @@ use App\Models\IncentiveAward;
 use App\Models\Toda;
 use App\Services\ActivityLoggerService;
 use App\Services\IncentiveService;
+use App\Support\TownScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,19 +28,24 @@ class IncentiveManagerController extends Controller
     {
         $user = $request->user();
         $isAdmin = $user->isAdmin();
+        // Phase 35.6: an admin with towns sees their TODAs' bonuses and awards, plus bonuses for every TODA.
+        $todaIds = $isAdmin ? TownScope::todaIds($user) : null;
         $awards = IncentiveAward::with(['incentive:id,name,kind', 'driver:id,full_name'])
-            ->when(! $isAdmin, fn ($q) => $q->where('toda_id', $user->toda_id));
+            ->when(! $isAdmin, fn ($q) => $q->where('toda_id', $user->toda_id))
+            ->when($todaIds !== null, fn ($q) => $q->whereIn('toda_id', $todaIds));
 
         return view('incentives.index', [
             'isAdmin' => $isAdmin,
             'routes' => $isAdmin ? 'admin.incentives' : 'toda.incentives',
             'incentives' => DriverIncentive::with(['toda:id,code', 'creator:id,full_name'])->withCount('awards')->withSum('awards', 'amount')
                 ->when(! $isAdmin, fn ($q) => $q->forTodas([$user->toda_id]))
+                ->when($todaIds !== null, fn ($q) => $q->where(fn ($w) => $w->whereNull('toda_id')->orWhereIn('toda_id', $todaIds)))
                 ->orderByDesc('is_active')->latest()->get(),
             'awards' => (clone $awards)->latest()->limit(30)->get(),
             'unpaid' => $isAdmin ? null : (clone $awards)->where('funded_by', 'TODA')->whereNull('paid_at')->get(),
             'monthTotal' => (float) (clone $awards)->where('created_at', '>=', now()->startOfMonth())->sum('amount'),
-            'todas' => $isAdmin ? Toda::orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'todas' => $isAdmin ? Toda::when($todaIds !== null, fn ($q) => $q->whereIn('id', $todaIds))->orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'limited' => $todaIds !== null,
         ]);
     }
 
@@ -52,7 +58,9 @@ class IncentiveManagerController extends Controller
             'kind' => ['required', Rule::in(array_keys(DriverIncentive::KINDS))],
             'name' => ['required', 'string', 'max:80'],
             'amount' => ['required', 'numeric', 'min:1', $kind === 'BOOST' ? 'max:50' : 'max:2000'],
-            'toda_id' => [$isAdmin ? 'nullable' : 'prohibited', 'uuid', Rule::exists('todas', 'id')],
+            // Phase 35.6: an admin with towns picks one of their TODAs; only one covering every town can make a bonus for all.
+            'toda_id' => [$isAdmin ? (TownScope::limited($user) ? 'required' : 'nullable') : 'prohibited', 'uuid', Rule::exists('todas', 'id'),
+                fn ($attr, $value, $fail) => TownScope::pickToda($user, $value) === null && $isAdmin && filled($value) ? $fail('Pick a TODA in your towns.') : null],
             'period' => [Rule::requiredIf($kind === 'GOAL'), 'nullable', Rule::in(['DAY', 'WEEK'])],
             'target_rides' => [Rule::requiredIf($kind !== 'BOOST'), 'nullable', 'integer', 'min:1', 'max:300'],
             'streak_days' => [Rule::requiredIf($kind === 'STREAK'), 'nullable', 'integer', 'min:2', 'max:14'],
@@ -105,6 +113,9 @@ class IncentiveManagerController extends Controller
         $user = $request->user();
         $incentive = DriverIncentive::findOrFail($incentiveId);
         abort_unless($user->isAdmin() ? $incentive->funded_by === 'IPASADA' : ($incentive->funded_by === 'TODA' && $incentive->toda_id === $user->toda_id), 404);
+        // Phase 35.6: an admin with towns changes only their own TODAs' bonuses.
+        $todaIds = $user->isAdmin() ? TownScope::todaIds($user) : null;
+        abort_if($todaIds !== null && ! $todaIds->contains($incentive->toda_id), 403, 'This bonus is not only for your towns.');
         $incentive->update(['is_active' => ! $incentive->is_active]);
         $this->logger->log($incentive->is_active ? 'incentive_switched_on' : 'incentive_switched_off', $incentive);
 
