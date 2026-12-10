@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Payment gateway service (Phase 33.2).** One `PaymentGateway` interface with PayMongo and Xendit
+  adapters, picked by `PAYMENTS_GATEWAY`. It opens a GCash or Maya checkout, reads the gateway's
+  webhook at `/api/v1/payments/gateway/{paymongo|xendit}/webhook` only after checking its signature
+  (PayMongo's signed header, refused when over 5 minutes old; Xendit's callback token), and records
+  the result against the ride payment or driver top-up. Replays change nothing and a wrong amount
+  is refused. Every checkout and refund is kept in `gateway_payments` / `gateway_refunds`. After
+  paying, people land on a short "go back to the app" page. Tested with the gateways faked in
+  `GatewayPaymentTest`; check against each gateway's test mode on staging before going live.
+
 - **Payment gateway decided (Phase 33.1).** GCash and Maya will go through a payment gateway behind
   one interface, with PayMongo (the default, lower fees) and Xendit as the two choices, picked by
   `PAYMENTS_GATEWAY`. `docs/PAYMENTS.md` records the comparison, how a ride is paid (GCash and

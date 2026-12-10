@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\DriverRenewalController;
 use App\Http\Controllers\Api\V1\DriverTripHistoryController;
 use App\Http\Controllers\Api\V1\DriverWalletController;
 use App\Http\Controllers\Api\V1\FareEstimateController;
+use App\Http\Controllers\Api\V1\GatewayWebhookController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\KycController;
 use App\Http\Controllers\Api\V1\PassengerAccountController;
@@ -249,6 +250,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/webhooks/github-release', [AppReleaseController::class, 'githubWebhook'])->middleware('throttle:30,1');
 
     Route::post('/payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
+    // Phase 33.2: PayMongo / Xendit webhooks, checked by the gateway's own signature.
+    Route::post('/payments/gateway/{gateway}/webhook', GatewayWebhookController::class)->middleware('throttle:240,1');
 
     // Gate 6: admin final approval and 5-minute document links (Task 3.4).
     Route::prefix('admin/drivers')->middleware(['auth:sanctum', 'role:SUPER_ADMIN,ADMIN'])->group(function () {

@@ -38,6 +38,10 @@ Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class,
     ->middleware(['auth']);
 
 /* ---------- Uptime check for an outside monitor: 200 when healthy, 503 when not ---------- */
+// Phase 33.2: where GCash / Maya send the person back after paying.
+Route::get('/pay/{result}', fn (string $result) => view('payments.return', ['done' => $result === 'done']))
+    ->whereIn('result', ['done', 'failed'])->name('payments.return');
+
 Route::get('/health/ping', function (SystemHealthService $health) {
     $services = $health->services();
     $scheduler = $health->scheduler()['ok'];

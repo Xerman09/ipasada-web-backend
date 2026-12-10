@@ -68,6 +68,11 @@ return [
     'payments' => [
         'gcash' => ['webhook_secret' => env('GCASH_WEBHOOK_SECRET')],
         'maya' => ['webhook_secret' => env('MAYA_WEBHOOK_SECRET')],
+
+        // Phase 33: the online gateway (docs/PAYMENTS.md). Empty keys mean GCash/Maya are off.
+        'gateway' => env('PAYMENTS_GATEWAY', 'paymongo'),
+        'paymongo' => ['secret_key' => env('PAYMONGO_SECRET_KEY'), 'webhook_secret' => env('PAYMONGO_WEBHOOK_SECRET')],
+        'xendit' => ['secret_key' => env('XENDIT_SECRET_KEY'), 'callback_token' => env('XENDIT_CALLBACK_TOKEN')],
     ],
 
     // Booking origin reverse geocoding (Task 5.3). Driver: toda (offline, default) | nominatim.

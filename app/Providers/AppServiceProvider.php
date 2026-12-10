@@ -5,6 +5,7 @@ namespace App\Providers;
 use Anthropic\Client;
 use App\Contracts\DocumentVerifier;
 use App\Contracts\KycProvider;
+use App\Contracts\PaymentGateway;
 use App\Contracts\ReverseGeocoder;
 use App\Services\DocumentCheck\ClaudeDocumentVerifier;
 use App\Services\DocumentCheck\FakeDocumentVerifier;
@@ -12,6 +13,7 @@ use App\Services\Geocoding\NominatimGeocoder;
 use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
 use App\Services\Kyc\HttpKycProvider;
+use App\Services\Payments\GatewayPaymentService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
@@ -29,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ReverseGeocoder::class, fn ($app) => config('services.geocoder.driver') === 'nominatim'
             ? new NominatimGeocoder((string) config('services.geocoder.url'), $app->make(TodaBoundaryGeocoder::class))
             : $app->make(TodaBoundaryGeocoder::class));
+
+        // Phase 33: the online payment gateway new payments go to (PAYMENTS_GATEWAY).
+        $this->app->bind(PaymentGateway::class, fn () => GatewayPaymentService::make((string) config('services.payments.gateway', 'paymongo')));
 
         // eKYC vendor: the always-pass fake locally and in tests, the HTTP adapter elsewhere.
         $this->app->bind(KycProvider::class, function ($app) {
