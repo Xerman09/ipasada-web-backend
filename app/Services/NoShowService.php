@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\PassengerProfile;
 use App\Models\TerminalQueue;
 use App\Models\User;
+use App\Services\Payments\RidePaymentService;
 use Illuminate\Support\Facades\DB;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
@@ -89,6 +90,9 @@ class NoShowService
 
             return ['strikes' => $strikes, 'suspended' => $strikes >= self::STRIKES_TO_SUSPEND, 'trip_empty' => $tripEmpty];
         });
+
+        // Phase 33.3: a fare paid ahead by GCash / Maya goes back; the no-show fee is charged separately.
+        app(RidePaymentService::class)->releaseUnridden($booking, 'Passenger was marked a no-show.');
 
         // Driver protection: an empty trip gives the driver their #1 spot back.
         $restored = false;

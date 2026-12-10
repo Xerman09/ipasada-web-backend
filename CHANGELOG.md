@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Pay a ride by GCash or Maya (Phase 33.3, server side).** GCash and Maya cannot hold money, so
+  nothing is charged at booking: when a driver accepts, the server opens the checkout, and
+  `GET /passenger/bookings/{id}/payment` gives the app the link (reused for 30 minutes, then a
+  new one). The ride screen shows the payment status. If the passenger has not paid by drop-off,
+  the fare is paid to the driver in cash as usual. A payment that lands after that, or for a
+  no-show, is refunded in full automatically. Fares paid online reach iPasada, so at drop-off they
+  are credited to the driver's wallet (minus the usual commission). The fare estimate tells the
+  app whether GCash and Maya are on (`online_payment.available`). Tested in `GatewayPaymentTest`
+  and `DispatchTest`.
+
 - **Payment gateway service (Phase 33.2).** One `PaymentGateway` interface with PayMongo and Xendit
   adapters, picked by `PAYMENTS_GATEWAY`. It opens a GCash or Maya checkout, reads the gateway's
   webhook at `/api/v1/payments/gateway/{paymongo|xendit}/webhook` only after checking its signature

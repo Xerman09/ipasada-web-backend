@@ -12,6 +12,7 @@ use App\Models\DispatchLog;
 use App\Models\DispatchMiss;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
+use App\Models\DriverWallet;
 use App\Models\PassengerProfile;
 use App\Models\QueueLog;
 use App\Models\SystemConfiguration;
@@ -20,11 +21,13 @@ use App\Models\TerminalQueue;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\DispatchStatsService;
+use App\Services\SettlementService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -95,7 +98,7 @@ class DispatchTest extends TestCase
     }
 
     /** Books an iRide from just north of the terminal; returns the response. */
-    private function bookRide(string $phone)
+    private function bookRide(string $phone, string $pay = 'CASH')
     {
         $passenger = User::create(['full_name' => 'Rider '.$phone, 'phone_number' => $phone, 'password' => 'unused-password', 'role' => UserRole::PASSENGER]);
         PassengerProfile::create(['user_id' => $passenger->id, 'kyc_tier' => 'TIER_2_VERIFIED']);
@@ -106,9 +109,48 @@ class DispatchTest extends TestCase
 
         return $this->actingAs($passenger, 'sanctum')->withHeader('Idempotency-Key', $key)->postJson('/api/v1/passenger/bookings', [
             'trip_type' => 'IRIDE', 'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
-            'dropoff_latitude' => $t->latitude + 0.02, 'dropoff_longitude' => $t->longitude, 'payment_method' => 'CASH',
+            'dropoff_latitude' => $t->latitude + 0.02, 'dropoff_longitude' => $t->longitude, 'payment_method' => $pay,
             'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
         ]);
+    }
+
+    /** Phase 33.3: a GCash ride is paid when the driver accepts, and the fare reaches the driver's wallet. */
+    public function test_a_gcash_ride_is_paid_on_accept_and_credited_to_the_driver(): void
+    {
+        config(['services.payments.gateway' => 'paymongo', 'services.payments.paymongo' => ['secret_key' => 'sk_test_pm', 'webhook_secret' => 'whsk_pm']]);
+        Http::fake(['api.paymongo.com/v1/checkout_sessions' => Http::sequence()
+            ->push(['data' => ['id' => 'cs_ride_1', 'attributes' => ['checkout_url' => 'https://checkout.paymongo.com/cs_ride_1']]])]);
+        $ana = $this->driver('Ana', 1);
+
+        $booking = Booking::findOrFail($this->bookRide('+639004000091', 'GCASH')->assertCreated()->json('booking.id'));
+        $passenger = $booking->passenger;
+        Http::assertNothingSent();   // nothing is charged before a driver takes the ride
+
+        $offer = DispatchLog::whereNull('outcome')->firstOrFail();
+        $this->actingAs($ana, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        Http::assertSentCount(1);    // the checkout opened on accept
+
+        $this->app['auth']->forgetGuards();
+        $res = $this->actingAs($passenger, 'sanctum')->getJson("/api/v1/passenger/bookings/{$booking->id}/payment")->assertOk()
+            ->assertJsonPath('checkout_url', 'https://checkout.paymongo.com/cs_ride_1')
+            ->assertJsonPath('payment.status', 'PENDING');
+        Http::assertSentCount(1);    // the open checkout is reused
+
+        $fare = (float) $booking->calculated_fare;
+        $body = json_encode(['data' => ['attributes' => ['type' => 'checkout_session.payment.paid', 'data' => ['id' => 'cs_ride_1',
+            'attributes' => ['payments' => [['id' => 'pay_ride_1', 'attributes' => ['amount' => (int) round($fare * 100)]]]]]]]]);
+        $t = time();
+        $this->call('POST', '/api/v1/payments/gateway/paymongo/webhook', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_PAYMONGO_SIGNATURE' => "t={$t},te=".hash_hmac('sha256', $t.'.'.$body, 'whsk_pm')], $body)->assertOk();
+        $this->getJson("/api/v1/passenger/bookings/{$booking->id}")->assertJsonPath('payment.status', 'PAID');
+
+        // Drop-off: the commission comes off, and the fare paid online is credited to the driver.
+        $booking->refresh()->update(['status' => 'COMPLETED']);
+        $booking->trip->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+        app(SettlementService::class)->settleTrip($booking->trip->fresh());
+        $rate = SettlementService::commissionRate($this->terminal->toda->lgu_municipality);
+        $this->assertEqualsWithDelta($fare - round($fare * $rate, 2), (float) DriverWallet::where('driver_id', $ana->id)->value('balance'), 0.001);
+        $this->assertSame('PAID', $booking->payments()->value('status'));
     }
 
     /** Phase 32.3: rides with no driver, offers timed out and time to accept, by town and hour. */

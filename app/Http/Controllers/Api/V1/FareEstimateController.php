@@ -11,6 +11,7 @@ use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
 use App\Services\ErrandService;
 use App\Services\FareCalculatorService;
+use App\Services\Payments\RidePaymentService;
 use App\Services\RoadRestrictionService;
 use App\Services\TodaAreaService;
 use Illuminate\Http\JsonResponse;
@@ -103,6 +104,8 @@ class FareEstimateController extends Controller
             'distance_meters' => (int) round($this->fares->distanceMeters($pickup, $dropoff)),
             'options' => $options,
             'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
+            // Phase 33.3: GCash and Maya show on the fare sheet only when a gateway is connected.
+            'online_payment' => ['available' => app(RidePaymentService::class)->available(), 'methods' => RidePaymentService::ONLINE],
             // Phase 24: pabili and padala ride as an iRide plus this fee.
             'errands' => [
                 'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI', $terminal->town), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA', $terminal->town)],

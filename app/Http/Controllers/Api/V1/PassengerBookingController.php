@@ -10,9 +10,11 @@ use App\Models\RatingFeedback;
 use App\Models\TripMessage;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
+use App\Services\Payments\RidePaymentService;
 use App\Services\TripSafetyService;
 use App\Support\Assistance;
 use App\Support\PassengerTripView;
+use App\Support\Payments\GatewayError;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -148,6 +150,26 @@ class PassengerBookingController extends Controller
             'dispatch' => $this->dispatch->dispatchSummary($booking),
             'trip' => PassengerTripView::make($booking),
             'safety' => $this->safetyPayload($booking),
+            'payment' => app(RidePaymentService::class)->summary($booking),
+        ]);
+    }
+
+    /**
+     * Phase 33.3: GET /bookings/{booking}/payment. For a GCash / Maya ride a driver has accepted,
+     * the checkout link to open (a new one if the last expired or failed).
+     */
+    public function payment(Booking $booking, RidePaymentService $rides): JsonResponse
+    {
+        abort_unless(Gate::allows('view', $booking) && $booking->passenger_id === auth()->id(), 404, 'Booking not found.');
+        try {
+            $checkout = $rides->checkoutFor($booking);
+        } catch (GatewayError) {
+            return response()->json(['message' => 'GCash and Maya are not answering right now. Try again, or pay the driver in cash.', 'reason' => 'GATEWAY_UNAVAILABLE'], 503);
+        }
+
+        return response()->json([
+            'payment' => $rides->summary($booking),
+            'checkout_url' => $checkout?->checkout_url,
         ]);
     }
 

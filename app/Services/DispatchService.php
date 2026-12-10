@@ -22,6 +22,7 @@ use App\Models\Town;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\Fare\FareQuote;
+use App\Services\Payments\RidePaymentService;
 use App\Support\Assistance;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
@@ -538,6 +539,7 @@ class DispatchService
         });
 
         PassengerJoinedTrip::safeDispatch($booking, $trip->driver_id, $seated);
+        app(RidePaymentService::class)->onAccepted($booking);
 
         return ['booking' => $booking, 'quote' => $quote, 'dispatch' => $this->dispatchSummary($booking)];
     }
@@ -624,6 +626,8 @@ class DispatchService
         $this->queue->removeFromQueue($slot, 'TRIP_DEPARTED', "Accepted booking {$booking->id}.", 'ON_TRIP', ['OFFERED']);
         TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_accepted');
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'ACCEPTED', "{$driver->full_name} accepted your ride and is on the way.");
+        // Phase 33.3: a GCash / Maya ride is paid now that a driver has it.
+        app(RidePaymentService::class)->onAccepted($booking->fresh());
 
         return $trip;
     }

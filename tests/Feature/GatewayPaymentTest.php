@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WalletTopup;
 use App\Services\Payments\GatewayPaymentService;
+use App\Services\Payments\RidePaymentService;
+use App\Services\SettlementService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -169,5 +171,60 @@ class GatewayPaymentTest extends TestCase
 
         $this->get('/pay/done')->assertOk()->assertSee('Payment sent');
         $this->get('/pay/failed')->assertOk()->assertSee('Nothing was charged');
+    }
+
+    /** Phase 33.3: unpaid at drop-off becomes cash; paid late, or for a ride not taken, goes back. */
+    public function test_unpaid_rides_become_cash_and_rides_not_taken_are_refunded(): void
+    {
+        $this->fakePayMongo();
+        $rides = app(RidePaymentService::class);
+
+        // Unpaid at drop-off: paid to the driver in cash.
+        $payment = $this->ridePayment(70);
+        $this->assertNotNull($rides->checkoutFor($payment->booking));
+        $this->complete($payment);
+        $this->assertSame(['CASH', 'PAID'], [$payment->fresh()->payment_method, $payment->fresh()->status]);
+
+        // The GCash payment then lands anyway: it is refunded at once and the cash stays.
+        $this->payMongoWebhook($this->paidEvent('cs_test_1', 70))->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/refunds') && $r['data']['attributes']['amount'] === 7000
+            && $r['data']['attributes']['payment_id'] === 'pay_test_1');
+        $row = GatewayPayment::where('checkout_ref', 'cs_test_1')->first();
+        $this->assertSame(['REFUNDED', 'PAID'], [$row->status, $payment->fresh()->status]);
+        $this->assertStringContainsString('paid in cash', $row->refunds()->value('reason'));
+    }
+
+    public function test_a_no_show_gets_the_online_fare_back(): void
+    {
+        Http::fake([
+            'api.paymongo.com/v1/checkout_sessions' => Http::response(['data' => ['id' => 'cs_ns', 'attributes' => ['checkout_url' => 'https://x.test/cs_ns']]]),
+            'api.paymongo.com/v1/refunds' => Http::response(['data' => ['id' => 'ref_ns']]),
+        ]);
+        $payment = $this->ridePayment(90, 'MAYA');
+        app(RidePaymentService::class)->checkoutFor($payment->booking);
+        $this->payMongoWebhook($this->paidEvent('cs_ns', 90))->assertOk();
+        $this->assertSame('PAID', $payment->fresh()->status);
+
+        app(RidePaymentService::class)->releaseUnridden($payment->booking, 'Passenger was marked a no-show.');
+
+        $this->assertSame('REFUNDED', $payment->fresh()->status);
+        $this->assertEquals(90, (float) GatewayPayment::where('checkout_ref', 'cs_ns')->value('refunded_amount'));
+        $this->assertNull(app(RidePaymentService::class)->checkoutFor($payment->booking), 'nothing left to pay');
+    }
+
+    public function test_the_fare_sheet_offers_gcash_only_with_a_gateway(): void
+    {
+        $this->assertTrue(app(RidePaymentService::class)->available());
+        config(['services.payments.paymongo.secret_key' => '']);
+        $this->assertFalse(app(RidePaymentService::class)->available());
+        $this->assertNull(app(RidePaymentService::class)->checkoutFor($this->ridePayment()->booking));
+    }
+
+    protected function complete(Payment $payment): void
+    {
+        $booking = $payment->booking;
+        $booking->update(['status' => 'COMPLETED']);
+        $booking->trip->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+        app(SettlementService::class)->settleTrip($booking->trip->fresh());
     }
 }

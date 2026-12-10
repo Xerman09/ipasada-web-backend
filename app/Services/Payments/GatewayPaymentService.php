@@ -148,6 +148,9 @@ class GatewayPaymentService
         $payable = $row->payable;
         if ($payable instanceof Payment && $payable->status === 'PENDING') {
             $payable->update(['status' => 'PAID', 'paid_at' => now(), 'payment_method' => $row->method, 'reference_number' => $row->payment_ref]);
+        } elseif ($payable instanceof Payment) {
+            // Paid after the ride was cancelled or paid in cash: send it back once this commits.
+            DB::afterCommit(fn () => app(RidePaymentService::class)->refundLatePayment($row->fresh(), $payable->fresh()));
         } elseif ($payable instanceof WalletTopup && $payable->status === 'PENDING') {
             $payable->update(['status' => 'PAID', 'paid_at' => now()]);
             $this->settlement->topUpWallet($payable->driver_id, (float) $payable->amount, $row->method, $row->payment_ref ?: $row->id);

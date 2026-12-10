@@ -55,6 +55,10 @@ class SettlementService
             $completed = $trip->bookings()->where('status', 'COMPLETED')->get(['id', 'calculated_fare', 'reward_discount']);
             $gross = round((float) $completed->sum(fn ($b) => (float) $b->calculated_fare + (float) $b->reward_discount), 2);
 
+            // Phase 33.3: a GCash / Maya fare still unpaid at drop-off was paid to the driver in cash.
+            Payment::whereIn('booking_id', $completed->pluck('id'))->whereIn('payment_method', ['GCASH', 'MAYA'])->where('status', 'PENDING')
+                ->get()->each->update(['payment_method' => 'CASH']);
+
             // The driver collected cash fares in hand.
             Payment::whereIn('booking_id', $completed->pluck('id'))->where('payment_method', 'CASH')->where('status', 'PENDING')
                 ->get()->each->update(['status' => 'PAID', 'paid_at' => now()]);
@@ -86,6 +90,19 @@ class SettlementService
                 'reference_id' => $trip->id,
                 'description' => sprintf('%d%% commission on ₱%s trip', (int) round($rate * 100), number_format($gross, 2)),
             ]);
+
+            // Phase 33.3: fares paid online reached iPasada, not the driver: they go to the wallet.
+            $online = round((float) Payment::whereIn('booking_id', $completed->pluck('id'))->whereIn('payment_method', ['GCASH', 'MAYA'])
+                ->where('status', 'PAID')->sum('amount'), 2);
+            if ($online > 0) {
+                $wallet->balance = round((float) $wallet->balance + $online, 2);
+                $wallet->is_locked = $wallet->balance < 0;
+                $wallet->save();
+                WalletTransaction::create([
+                    'wallet_id' => $wallet->id, 'amount' => $online, 'type' => 'TRIP_PAYOUT', 'source' => 'SYSTEM',
+                    'reference_id' => $trip->id, 'description' => 'Fares paid by GCash / Maya: ₱'.number_format($online, 2),
+                ]);
+            }
 
             $this->logger->log('trip_settled', $trip, null, [
                 'gross_fare' => $gross, 'commission' => $commission, 'wallet_balance' => (float) $wallet->balance, 'wallet_locked' => $wallet->is_locked,
