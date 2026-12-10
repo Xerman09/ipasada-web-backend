@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **Security updates for Symfony and Carbon.** `composer audit` reported known vulnerabilities in
+  the libraries under Laravel, so they are updated to patched versions: `symfony/http-kernel` and
+  `symfony/http-foundation` 7.4.25, `symfony/mailer` and `symfony/mime` 7.4.24 (an attacker in the
+  middle could inject mail-server replies after STARTTLS), `symfony/routing` 7.4.24 (generated
+  URLs could point at another host), and `nesbot/carbon` 3.15.2 with `symfony/translation`
+  7.4.24 (long date formats or duration strings could use a lot of CPU). Two Symfony polyfills
+  got patch updates too. Only `composer.lock` changed; `composer audit` is now clean.
+
 - **App versions in use (Phase 32.6).** The App releases page now shows, for each app, how many
   phones used each version in the last 30 days (with a bar and a share), plus a Phones column per
   release, so you can see when an old version is rare enough to force off. The apps send their
