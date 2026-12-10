@@ -529,7 +529,7 @@ class DispatchService
         [$booking, $quote, $seated] = DB::transaction(function () use ($trip, $base, $passenger, $paymentMethod) {
             Trip::whereKey($trip->id)->lockForUpdate()->first();
             $seated = $this->seatedCount($trip);
-            if ($seated >= self::capacity()) {
+            if ($seated >= self::capacity(Town::ofToda($trip->toda_id))) {
                 throw new DispatchException(DispatchException::NO_DRIVER, 'That shared tricycle just filled up. Please book again.');
             }
 
@@ -653,9 +653,16 @@ class DispatchService
         return str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    public static function capacity(): int
+    /** Phase 35.5: a town's own passenger cap wins over the system setting. */
+    public static function capacity(?string $town = null): int
     {
-        return max(1, (int) (SystemConfiguration::where('key', 'STANDARD_PASSENGER_CAPACITY')->value('value') ?? 3));
+        return max(1, (int) (Town::setting($town, 'STANDARD_PASSENGER_CAPACITY') ?? SystemConfiguration::where('key', 'STANDARD_PASSENGER_CAPACITY')->value('value') ?? 3));
+    }
+
+    /** Whether a pooled trip still has a free seat, by its town's cap. */
+    private function hasSeat(Trip $trip): bool
+    {
+        return $this->seatedCount($trip) < self::capacity(Town::ofToda($trip->toda_id));
     }
 
     private function seatedCount(Trip $trip): int
@@ -724,7 +731,7 @@ class DispatchService
         return Trip::where('terminal_id', $terminal->id)->where('trip_type', 'WERIDE')
             ->whereIn('status', ['ASSIGNED', 'DRIVER_ARRIVED'])->whereNull('started_at')
             ->oldest()->get()
-            ->first(fn (Trip $t) => $this->seatedCount($t) < self::capacity());
+            ->first(fn (Trip $t) => $this->hasSeat($t));
     }
 
     /**
@@ -738,7 +745,7 @@ class DispatchService
         // TODA areas: a passing tricycle may only pick up in its own TODA's area (or a neighbour's that allows it).
         return Trip::with(['bookings' => fn ($q) => $q->oldest()])->where('trip_type', 'WERIDE_SHARED')->where('status', 'IN_PROGRESS')
             ->whereIn('toda_id', [$toda->id, ...app(TodaAreaService::class)->neighborIds($toda)])->get()
-            ->filter(fn (Trip $t) => $this->seatedCount($t) < self::capacity())
+            ->filter(fn (Trip $t) => $this->hasSeat($t))
             ->map(function (Trip $t) use ($pickup, $heading) {
                 $first = $t->bookings->first();
                 $ping = json_decode((string) rescue(fn () => Redis::get(sprintf(TerminalQueueService::LOCATION_KEY, $t->driver_id)), null, false), true);

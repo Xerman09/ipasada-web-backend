@@ -10,6 +10,7 @@ use App\Models\PromoCode;
 use App\Models\Referral;
 use App\Models\RewardPointEntry;
 use App\Models\SystemConfiguration;
+use App\Models\Town;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Support\Text;
@@ -47,9 +48,10 @@ class RewardService
 
     public function __construct(private readonly PushNotificationService $push, private readonly ActivityLoggerService $logger) {}
 
-    public static function setting(string $key): int
+    /** Phase 35.5: a town's own value (points per ride) wins over the system setting. */
+    public static function setting(string $key, ?string $town = null): int
     {
-        $v = SystemConfiguration::where('key', $key)->value('value');
+        $v = Town::setting($town, $key) ?? SystemConfiguration::where('key', $key)->value('value');
 
         return is_numeric($v) ? max(0, (int) $v) : self::SETTINGS[$key];
     }
@@ -231,7 +233,7 @@ class RewardService
             return;   // walk-ins and texts share one account, so they earn nothing
         }
 
-        $points = self::setting('REWARD_POINTS_PER_RIDE');
+        $points = self::setting('REWARD_POINTS_PER_RIDE', Town::ofToda($booking->toda_id));
         if ($points > 0 && ! RewardPointEntry::where('booking_id', $booking->id)->where('reason', 'EARN')->exists()) {
             RewardPointEntry::create(['passenger_id' => $booking->passenger_id, 'points' => $points, 'reason' => 'EARN', 'booking_id' => $booking->id, 'note' => 'Completed ride']);
         }
@@ -322,7 +324,7 @@ class RewardService
         return [
             'points' => [
                 'balance' => $balance,
-                'per_ride' => self::setting('REWARD_POINTS_PER_RIDE'),
+                'per_ride' => self::setting('REWARD_POINTS_PER_RIDE', Town::ofUser($passenger)),
                 'per_block' => $perBlock,
                 'block_pesos' => self::setting('REWARD_BLOCK_PESOS'),
                 'worth' => $perBlock > 0 ? intdiv($balance, $perBlock) * self::setting('REWARD_BLOCK_PESOS') : 0,

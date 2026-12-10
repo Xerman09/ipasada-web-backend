@@ -7,6 +7,7 @@ use App\Models\SupportTicket;
 use App\Models\SupportTicketEvent;
 use App\Models\SystemConfiguration;
 use App\Models\Toda;
+use App\Models\Town;
 use App\Models\User;
 use App\Support\Text;
 use Illuminate\Support\Collection;
@@ -41,9 +42,10 @@ class ComplaintService
 
     public function __construct(private ActivityLoggerService $logger, private PushNotificationService $push) {}
 
-    public static function setting(string $key): int
+    /** Phase 35.5: a town's own deadline wins over the system setting. */
+    public static function setting(string $key, ?string $town = null): int
     {
-        $value = SystemConfiguration::where('key', $key)->value('value');
+        $value = Town::setting($town, $key) ?? SystemConfiguration::where('key', $key)->value('value');
 
         return is_numeric($value) ? max(0, (int) $value) : self::SETTINGS[$key];
     }
@@ -57,7 +59,9 @@ class ComplaintService
         $toda = $trip?->toda_id ? Toda::find($trip->toda_id) : null;
         $toTheToda = $driverId && $toda?->president_user_id && in_array($ticket->category, self::TODA_CATEGORIES, true);
 
-        $hours = $ticket->category === 'SAFETY' ? self::setting('SUPPORT_SAFETY_DEADLINE_HOURS') : self::setting('SUPPORT_DEADLINE_HOURS');
+        // Phase 35.5: the ride's town decides the deadline, else the sender's town.
+        $town = $toda?->lgu_municipality ?? ($ticket->user ? Town::ofUser($ticket->user) : null);
+        $hours = self::setting($ticket->category === 'SAFETY' ? 'SUPPORT_SAFETY_DEADLINE_HOURS' : 'SUPPORT_DEADLINE_HOURS', $town);
         $ticket->update([
             'owner' => $toTheToda ? 'TODA' : 'IPASADA',
             'toda_id' => $trip?->toda_id,
@@ -112,7 +116,7 @@ class ComplaintService
         abort_if($to === 'TODA' && ! $ticket->toda_id, 422, 'This request is not about a TODA ride.');
         abort_if($to === $ticket->owner, 422, 'It is already with that team.');
 
-        $due = $to === 'IPASADA' ? now()->addHours(self::TAKEOVER_HOURS) : now()->addHours(self::setting('SUPPORT_DEADLINE_HOURS'));
+        $due = $to === 'IPASADA' ? now()->addHours(self::TAKEOVER_HOURS) : now()->addHours(self::setting('SUPPORT_DEADLINE_HOURS', Town::ofToda($ticket->toda_id)));
         $ticket->update(['owner' => $to, 'due_at' => $due, 'reminded_at' => null, 'escalated_at' => null]);
         $this->step($ticket, 'REASSIGNED', $by->isAdmin() ? 'IPASADA' : 'TODA', $by->id,
             ($to === 'IPASADA' ? 'Passed to iPasada support' : 'Passed to '.($ticket->toda?->name ?? 'the TODA')).', answer by '.$this->when($due).'.');

@@ -10,6 +10,7 @@ use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\FareOrdinance;
 use App\Models\PassengerProfile;
+use App\Models\SupportTicket;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
@@ -18,7 +19,10 @@ use App\Models\Town;
 use App\Models\TownWaitlist;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\ComplaintService;
+use App\Services\DispatchService;
 use App\Services\ErrandService;
+use App\Services\RewardService;
 use App\Services\SettlementService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -248,6 +252,34 @@ class TownsTest extends TestCase
         // Otherwise their last ride's town.
         $this->book($passenger)->assertCreated();
         $this->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town.name', self::TOWN);
+    }
+
+    public function test_support_deadlines_points_and_capacity_can_differ_by_town(): void
+    {
+        Town::create(['name' => 'Calauan', 'status' => 'ACTIVE']);
+        $town = Town::where('name', self::TOWN)->sole();
+        $this->actingAs($this->admin)->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'ACTIVE', 'settings' => [
+            'SUPPORT_DEADLINE_HOURS' => '24', 'SUPPORT_SAFETY_DEADLINE_HOURS' => '4', 'REWARD_POINTS_PER_RIDE' => '25', 'STANDARD_PASSENGER_CAPACITY' => '2',
+        ]])->assertRedirect('/admin/towns');
+        $this->put("/admin/towns/{$town->id}", ['name' => self::TOWN, 'status' => 'ACTIVE', 'settings' => ['STANDARD_PASSENGER_CAPACITY' => '9']])
+            ->assertSessionHasErrors('settings.STANDARD_PASSENGER_CAPACITY');
+
+        // The town's own values win; another town, or no town, uses the system settings.
+        $this->assertSame(24, ComplaintService::setting('SUPPORT_DEADLINE_HOURS', self::TOWN));
+        $this->assertSame(4, ComplaintService::setting('SUPPORT_SAFETY_DEADLINE_HOURS', self::TOWN));
+        $this->assertSame(48, ComplaintService::setting('SUPPORT_DEADLINE_HOURS', 'Calauan'));
+        $this->assertSame(25, RewardService::setting('REWARD_POINTS_PER_RIDE', self::TOWN));
+        $this->assertSame(10, RewardService::setting('REWARD_POINTS_PER_RIDE'));
+        $this->assertSame(2, DispatchService::capacity(self::TOWN));
+        $this->assertSame(3, DispatchService::capacity('Calauan'));
+
+        // A request about a ride here gets this town's deadline.
+        $this->waitingDriver();
+        $passenger = $this->passenger();
+        $this->book($passenger)->assertCreated();
+        $ticket = SupportTicket::create(['user_id' => $passenger->id, 'category' => 'SAFETY', 'message' => 'Something felt unsafe on my ride']);
+        app(ComplaintService::class)->open($ticket);
+        $this->assertSame(4, (int) round($ticket->created_at->diffInHours($ticket->fresh()->due_at)));
     }
 
     public function test_towns_are_compared_side_by_side(): void

@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-10
 
+- **More settings per town (Phase 35.5).** A town can now set its own support deadline, safety
+  deadline, reward points per ride and passengers per shared tricycle. Blank uses the system
+  setting. A request about a ride takes the ride's town's deadline. Points take the town of the
+  ride. The shared-ride seat cap follows the trip's town. Working out "which town is this
+  person in" moved to `Town::ofUser()`, so the hotline, deadlines and points agree.
+
 - **Town hotline in text bookings (Phase 35.4).** Once a text names a known terminal, the
   replies (booking found, no tricycle waiting, booking cancelled) end with "Questions? Call the
   {town} hotline: â€¦" when the town has one. A text booking in a town that is not open yet now

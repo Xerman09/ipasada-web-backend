@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
+use App\Services\TodaAreaService;
 use App\Traits\HasCustomSoftDeletes;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 /**
  * Phase 28: a town (municipality) iPasada runs in. Everything else names its town by text
@@ -35,6 +39,11 @@ class Town extends Model
         'DEFAULT_COMMISSION_RATE' => ['Commission rate', ['nullable', 'numeric', 'between:0,0.5'], 'Share of each fare charged to the driver’s wallet, for example 0.10 for 10%.'],
         'ERRAND_FEE_PABILI' => ['Pabili fee (₱)', ['nullable', 'integer', 'between:0,500'], 'Added to the fare for buy-and-bring.'],
         'ERRAND_FEE_PADALA' => ['Padala fee (₱)', ['nullable', 'integer', 'between:0,500'], 'Added to the fare for parcels.'],
+        // Phase 35.5
+        'SUPPORT_DEADLINE_HOURS' => ['Support deadline (hours)', ['nullable', 'integer', 'between:1,336'], 'Hours the TODA or iPasada has to resolve a support request or complaint about a ride here.'],
+        'SUPPORT_SAFETY_DEADLINE_HOURS' => ['Safety deadline (hours)', ['nullable', 'integer', 'between:1,168'], 'Hours to resolve a safety concern about a ride here.'],
+        'REWARD_POINTS_PER_RIDE' => ['Reward points per ride', ['nullable', 'integer', 'between:0,1000'], 'Points a passenger earns for each ride booked in the app here (0 turns points off in this town).'],
+        'STANDARD_PASSENGER_CAPACITY' => ['Passengers per tricycle', ['nullable', 'integer', 'between:1,6'], 'Most passengers on one shared (weRide) tricycle here, as the town ordinance allows.'],
     ];
 
     protected $guarded = ['id', 'is_delete', 'deleted_at', 'deleted_by'];
@@ -82,6 +91,30 @@ class Town extends Model
         $value = is_string($value) ? json_decode($value, true) : $value;
 
         return isset($value[$key]) && $value[$key] !== '' ? (string) $value[$key] : null;
+    }
+
+    /** The town a TODA is in, or null. */
+    public static function ofToda(?string $todaId): ?string
+    {
+        return $todaId ? Toda::whereKey($todaId)->value('lgu_municipality') : null;
+    }
+
+    /**
+     * Phase 35.3: the town a person is in. A driver's is their TODA's. A passenger's is where they
+     * are now (when known), else their account's town, else the town of their last ride.
+     */
+    public static function ofUser(User $user, ?Point $at = null): ?string
+    {
+        if ($user->hasRole(UserRole::DRIVER)) {
+            return DB::table('driver_toda_memberships as m')->join('todas as t', 't.id', '=', 'm.toda_id')
+                ->where('m.driver_id', $user->id)->where('m.is_active', true)->where('m.is_delete', false)
+                ->value('t.lgu_municipality');
+        }
+
+        return ($at ? app(TodaAreaService::class)->todaAt($at)?->lgu_municipality : null)
+            ?? $user->lgu_municipality
+            ?? DB::table('bookings as b')->join('todas as t', 't.id', '=', 'b.toda_id')
+                ->where('b.passenger_id', $user->id)->orderByDesc('b.created_at')->value('t.lgu_municipality');
     }
 
     /** Whether passengers can book in this town. A town not listed counts as open. */
