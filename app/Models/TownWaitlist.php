@@ -20,11 +20,13 @@ class TownWaitlist extends Model
         return ['notified_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Town, $this> */
     public function town(): BelongsTo
     {
         return $this->belongsTo(Town::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

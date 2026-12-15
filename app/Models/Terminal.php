@@ -25,6 +25,7 @@ class Terminal extends Model
         ];
     }
 
+    /** @return BelongsTo<Toda, $this> */
     public function toda(): BelongsTo
     {
         return $this->belongsTo(Toda::class, 'toda_id');

@@ -837,7 +837,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 2
 			path: app/Http/Controllers/Web/LiveMapController.php
 
 		-
@@ -969,7 +969,7 @@ parameters:
 		-
 			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
 			identifier: arguments.count
-			count: 1
+			reportUnmatched: false
 			path: app/Jobs/DetectRouteDeviationJob.php
 
 		-
@@ -2133,13 +2133,13 @@ parameters:
 		-
 			message: '#^Static method Redis\:\:set\(\) invoked with 4 parameters, 2\-3 required\.$#'
 			identifier: arguments.count
-			count: 1
+			reportUnmatched: false
 			path: app/Services/DispatchService.php
 
 		-
 			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
 			identifier: arguments.count
-			count: 1
+			reportUnmatched: false
 			path: app/Services/DispatchService.php
 
 		-
@@ -2157,7 +2157,7 @@ parameters:
 		-
 			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
 			identifier: arguments.count
-			count: 1
+			reportUnmatched: false
 			path: app/Services/DriverActivityTracker.php
 
 		-
@@ -2181,7 +2181,7 @@ parameters:
 		-
 			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
 			identifier: arguments.count
-			count: 1
+			reportUnmatched: false
 			path: app/Services/DriverLocationService.php
 
 		-
@@ -2389,12 +2389,6 @@ parameters:
 			path: app/Services/NoShowService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/QueueBoardService.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -2437,7 +2431,7 @@ parameters:
 			path: app/Services/QueueBoardService.php
 
 		-
-			message: '#^Method App\\Services\\QueueBoardService\:\:terminalsForMap\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{id\: string, name\: string, toda_code\: mixed, lat\: mixed, lng\: mixed, radius\: int, is_active\: bool\}\>\.$#'
+			message: '#^Method App\\Services\\QueueBoardService\:\:terminalsForMap\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, array\{id\: string, name\: string, toda_code\: string\|null, lat\: mixed, lng\: mixed, radius\: int, is_active\: bool\}\>\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Services/QueueBoardService.php
@@ -2505,7 +2499,7 @@ parameters:
 		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 5
+			count: 4
 			path: app/Services/ScheduledRideService.php
 
 		-
