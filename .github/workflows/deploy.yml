@@ -9,7 +9,45 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Build Frontend Assets
+        run: |
+          npm ci || npm install
+          npm run build
+
+      - name: Pull Code and Install PHP Dependencies
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: 22
+          script: |
+            mkdir -p ~/app-ipasada.usintellix.com/public/build
+            rm -rf ~/app-ipasada.usintellix.com/public/build/*
+            cd ~/app-ipasada.usintellix.com
+            git pull origin main
+            php composer.phar install --no-dev --optimize-autoloader
+
+      - name: Upload Built Vite Assets
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+          scp -r public/build/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/app-ipasada.usintellix.com/public/build/
+
+      - name: Migrate and Optimize Laravel
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -18,8 +56,6 @@ jobs:
           port: 22
           script: |
             cd ~/app-ipasada.usintellix.com
-            git pull origin main
-            php composer.phar install --no-dev --optimize-autoloader
             php artisan migrate --force
             php artisan optimize:clear
             php artisan optimize
