@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Each town's map area for saving it offline (Phase 40.2).** `GET /me/town` now includes
+  `area`: the box around the town's terminals plus about 3 km, at most about 30 km a side (so one
+  terminal placed far away by mistake cannot make a huge download). The passenger app uses it to
+  save the town's map on the phone. It is null while a town has no terminals.
+
 - **Trip steps sent late keep their real time (Phase 40.1).** The driver app saves boarded,
   dropped off and finish on the phone when there is no signal, and now sends the time each was
   tapped (`happened_at`). Boarding, drop-off, errand pickup and delivery, and trip completion

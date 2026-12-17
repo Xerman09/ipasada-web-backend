@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 use Tests\TestCase;
 
 /** Phase 28: several towns on one system, each with its own status and settings. */
@@ -233,6 +234,25 @@ class TownsTest extends TestCase
             ->assertStatus(422)->assertJsonPath('reason', 'TOWN_OPEN');
     }
 
+    /** Phase 40.2: the box around the town's terminals, for saving its map. */
+    public function test_my_town_gives_the_area_to_save_for_the_map(): void
+    {
+        $driver = $this->waitingDriver();
+        $at = $this->terminal->location;
+        $area = $this->actingAs($driver, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->json('town.area');
+        $this->assertEqualsWithDelta($at->latitude - 0.03, $area['south'], 0.00001);
+        $this->assertEqualsWithDelta($at->longitude + 0.03, $area['east'], 0.00001);
+
+        // A terminal set far away by mistake cannot make the box huge.
+        Terminal::create(['toda_id' => $this->terminal->toda_id, 'name' => 'Far stop', 'location' => new Point($at->latitude + 2, $at->longitude, 4326)]);
+        $area = $this->getJson('/api/v1/me/town')->json('town.area');
+        $this->assertEqualsWithDelta(0.3, $area['north'] - $area['south'], 0.00001);
+
+        // No terminals yet: nothing to save.
+        Terminal::query()->delete();
+        $this->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town.area', null);
+    }
+
     public function test_drivers_and_passengers_see_their_towns_hotline(): void
     {
         Town::where('name', self::TOWN)->update(['hotline_phone' => '0917 555 0100', 'support_email' => 'help@town.example']);
@@ -240,13 +260,13 @@ class TownsTest extends TestCase
         $passenger = $this->passenger();
         $expected = ['name' => self::TOWN, 'status' => 'ACTIVE', 'hotline_phone' => '0917 555 0100', 'support_email' => 'help@town.example'];
 
-        $this->actingAs($driver, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town', $expected);
+        $this->actingAs($driver, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->assertJson(['town' => $expected]);
 
         // A passenger with no rides and no location has no town yet; where they stand decides it.
         $this->actingAs($passenger, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town', null);
         $trip = $this->trip();
         $this->getJson("/api/v1/me/town?latitude={$trip['pickup_latitude']}&longitude={$trip['pickup_longitude']}")
-            ->assertOk()->assertJsonPath('town', $expected);
+            ->assertOk()->assertJson(['town' => $expected]);
         $this->getJson('/api/v1/me/town?latitude=10')->assertStatus(422);
 
         // Otherwise their last ride's town.
