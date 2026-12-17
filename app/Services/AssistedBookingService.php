@@ -46,6 +46,7 @@ class AssistedBookingService
         private readonly DispatchService $dispatch,
         private readonly SmsService $sms,
         private readonly ActivityLoggerService $logger,
+        private readonly SmsOfferService $offers,
     ) {}
 
     /** 09171234567, 639171234567 or +639171234567 => +639171234567; anything else => null. */
@@ -162,6 +163,12 @@ class AssistedBookingService
     /** @param  list<string>  $words */
     private function replyTo(string $phone, array $words): string
     {
+        // Phase 40.4: a driver answering a ride offer sent by SMS (OO 1234 / HINDI 1234).
+        $offerReply = $this->offers->reply($phone, $words, $this->dispatch);
+        if ($offerReply !== null) {
+            return $offerReply;
+        }
+
         $usage = 'iPasada: To book a tricycle, text SAKAY, the terminal code and where you are going, for example: SAKAY BAY1 City Hall. Text CANCEL to cancel.';
         $keyword = strtoupper($words[0] ?? '');
         $active = Booking::where('booking_channel', 'SMS')->where('contact_phone', $phone)->whereIn('status', DispatchService::ACTIVE_BOOKING_STATUSES)->latest()->first();

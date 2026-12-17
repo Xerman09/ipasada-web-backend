@@ -330,17 +330,21 @@ class DispatchService
         return $match ? $slots->firstWhere('driver_id', $match) : $slots->first();
     }
 
-    /** Sends the offer to the driver and starts its 20-second clock. */
+    /**
+     * Sends the offer to the driver and starts its 20-second clock. Phase 40.4: when the driver's
+     * app has gone quiet, the offer is also texted and the clock is the longer SMS one.
+     */
     private function announceOffer(DispatchLog $offer, string $terminalId): void
     {
         DispatchOfferSent::safeDispatch($offer);
         TerminalQueueUpdated::safeDispatch($terminalId, 'offer_sent');
-        CheckDriverOfferTimeoutJob::dispatch($offer->id)->delay(now()->addSeconds(DispatchOfferSent::OFFER_SECONDS));
+        rescue(fn () => app(SmsOfferService::class)->sendIfAppSilent($offer), false);
+        CheckDriverOfferTimeoutJob::dispatch($offer->id)->delay(now()->addSeconds(SmsOfferService::secondsToAnswer($offer)));
     }
 
     public function offerHasExpired(DispatchLog $offer): bool
     {
-        return $offer->offered_at->lte(now()->subSeconds(DispatchOfferSent::OFFER_SECONDS));
+        return $offer->offered_at->lte(now()->subSeconds(SmsOfferService::secondsToAnswer($offer)));
     }
 
     /** POST /driver/offers/{offer}/decline: treated like a timeout, without waiting the 20 seconds. */
@@ -411,7 +415,8 @@ class DispatchService
      */
     public function expireStaleOffers(): int
     {
-        $stale = DispatchLog::whereNull('outcome')->where('offered_at', '<=', now()->subSeconds(DispatchOfferSent::OFFER_SECONDS))->get();
+        $stale = DispatchLog::whereNull('outcome')->where('offered_at', '<=', now()->subSeconds(DispatchOfferSent::OFFER_SECONDS))->get()
+            ->filter(fn (DispatchLog $o) => $this->offerHasExpired($o));
         $expired = $stale->filter(fn (DispatchLog $o) => $this->expireOffer($o, 'TIMEOUT'))->count();
 
         TerminalQueue::where('status', 'OFFERED')->get()->each(function (TerminalQueue $slot) {
@@ -593,7 +598,7 @@ class DispatchService
     {
         $booking = $offer->booking;
         $slot = TerminalQueue::where('driver_id', $driver->id)->where('status', 'OFFERED')->first();
-        $expired = $offer->offered_at->lt(now()->subSeconds(DispatchOfferSent::OFFER_SECONDS + self::OFFER_GRACE_SECONDS));
+        $expired = $offer->offered_at->lt(now()->subSeconds(SmsOfferService::secondsToAnswer($offer) + self::OFFER_GRACE_SECONDS));
 
         if ($offer->driver_id !== $driver->id || $offer->outcome !== null || $booking?->status !== 'PENDING' || ! $slot || $expired) {
             throw new DispatchException(DispatchException::OFFER_UNAVAILABLE, 'This ride offer is no longer available.');
@@ -642,7 +647,7 @@ class DispatchService
             'mode' => $booking->trip_id ? 'JOINED_TRIP' : ($offer ? 'OFFER_SENT' : 'SEARCHING'),
             'trip_id' => $booking->trip_id,
             'driver' => $booking->trip ? ['full_name' => $booking->trip->driver?->full_name, 'plate_number' => $booking->trip->vehicle?->plate_number] : null,
-            'offer_expires_in' => $offer ? max(0, DispatchOfferSent::OFFER_SECONDS - (int) $offer->offered_at->diffInSeconds(now(), true)) : null,
+            'offer_expires_in' => $offer ? max(0, SmsOfferService::secondsToAnswer($offer) - (int) $offer->offered_at->diffInSeconds(now(), true)) : null,
             'passengers_on_trip' => $booking->trip ? $this->seatedCount($booking->trip) : null,
         ];
     }

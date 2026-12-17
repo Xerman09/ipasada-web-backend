@@ -6,6 +6,7 @@ use App\Events\DispatchOfferSent;
 use App\Http\Controllers\Controller;
 use App\Models\DispatchLog;
 use App\Services\DispatchService;
+use App\Services\SmsOfferService;
 use App\Support\Assistance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class DriverOfferController extends Controller
             return response()->json(['offer' => null]);
         }
 
-        $left = max(0, DispatchOfferSent::OFFER_SECONDS - (int) $offer->offered_at->diffInSeconds(now(), true));
+        $left = max(0, SmsOfferService::secondsToAnswer($offer) - (int) $offer->offered_at->diffInSeconds(now(), true));
 
         return response()->json(['offer' => ['expires_in' => $left] + (new DispatchOfferSent($offer))->broadcastWith()]);
     }

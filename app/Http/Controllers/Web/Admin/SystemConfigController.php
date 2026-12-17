@@ -37,6 +37,7 @@ class SystemConfigController extends Controller
         'DISPATCH_ALERT_NO_DRIVER_PERCENT' => ['required', 'integer', 'between:0,100'],
         'DISPATCH_ALERT_TIMEOUT_PERCENT' => ['required', 'integer', 'between:0,100'],
         'DISPATCH_ALERT_MIN_RIDES' => ['required', 'integer', 'between:1,1000'],
+        'DISPATCH_SMS_OFFER_AFTER_SECONDS' => ['required', 'integer', 'between:0,3600'],
         'ADS_RATE_PER_1000_VIEWS' => ['required', 'numeric', 'between:0,100000'],
         'ADS_RATE_PER_TAP' => ['required', 'numeric', 'between:0,10000'],
     ];

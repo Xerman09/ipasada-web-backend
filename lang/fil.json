@@ -120,5 +120,11 @@
     "An iTrike user": "Isang user ng iTrike",
     "iPasada is open in {town}": "Bukas na ang iPasada sa {town}",
     "You can now book a tricycle in {town}. Open the app to ride.": "Puwede ka nang mag-book ng tricycle sa {town}. Buksan ang app para sumakay.",
-    "iPasada is now open in {town}. Open the app to book a tricycle.": "Bukas na ang iPasada sa {town}. Buksan ang app para mag-book ng tricycle."
+    "iPasada is now open in {town}. Open the app to book a tricycle.": "Bukas na ang iPasada sa {town}. Buksan ang app para mag-book ng tricycle.",
+    "iPasada ride offer: pick up at {pickup}, to {dropoff}, fare {fare}. Reply OO {code} within {seconds} seconds to take it, or HINDI {code} to pass.": "iPasada alok na sakay: sunduin sa {pickup}, papunta sa {dropoff}, pamasahe {fare}. Mag-reply ng OO {code} sa loob ng {seconds} segundo para kunin, o HINDI {code} para ipasa.",
+    "iPasada: We could not find a ride offer with that code.": "iPasada: Walang alok na sakay na may ganyang code.",
+    "iPasada: The ride is yours. Pick up {name} at {pickup}. Open the app when you have signal.": "iPasada: Sa iyo na ang sakay. Sunduin si {name} sa {pickup}. Buksan ang app kapag may signal na.",
+    "iPasada: You passed on the ride.": "iPasada: Ipinasa mo ang sakay.",
+    "iPasada: That ride offer has ended.": "iPasada: Tapos na ang alok na sakay na iyan.",
+    "the terminal": "ang terminal"
 }

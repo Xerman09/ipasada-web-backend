@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Ride offers by SMS when the driver app has no signal (Phase 40.4).** When a ride is offered to
+  a driver whose app has sent nothing (no queue heartbeat, no GPS fix) for 60 seconds, the offer
+  is also texted to the driver with a 4-digit code. The driver replies `OO 1234` to take the ride
+  or `HINDI 1234` to pass, through the same number used for booking by text. Because a text is
+  slower than the app, such an offer stays open for 90 seconds instead of 20. The 60 seconds is
+  the new admin setting `DISPATCH_SMS_OFFER_AFTER_SECONDS` (0 turns it off). Every SMS offer is
+  logged as `ride_offer_sent_by_sms`. It needs the inbound SMS number (SMS_INBOUND_SECRET) and
+  Semaphore to be set up, like booking by text.
+
 - **Each town's map area for saving it offline (Phase 40.2).** `GET /me/town` now includes
   `area`: the box around the town's terminals plus about 3 km, at most about 30 km a side (so one
   terminal placed far away by mistake cannot make a huge download). The passenger app uses it to
