@@ -16,9 +16,11 @@ use App\Services\NoShowService;
 use App\Services\PushNotificationService;
 use App\Services\SettlementService;
 use App\Services\TripSafetyService;
+use App\Support\StepTime;
 use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -76,7 +78,7 @@ class TripExecutionController extends Controller
     {
         $trip = $this->tripOf($request, $booking);
         $data = $request->validate(
-            ['boarding_pin' => ['required', 'string', 'regex:/^\d{4}$/']],
+            ['boarding_pin' => ['required', 'string', 'regex:/^\d{4}$/'], ...StepTime::rules()],
             ['boarding_pin.regex' => 'The boarding PIN is 4 digits.'],
         );
         abort_unless($booking->status === 'ACCEPTED', 409, $booking->status === 'BOARDED' ? 'This passenger is already on board.' : 'This booking cannot be picked up.');
@@ -100,12 +102,14 @@ class TripExecutionController extends Controller
         }
 
         RateLimiter::clear($limiterKey);
-        DB::transaction(function () use ($trip, $booking) {
-            $booking->update(['status' => 'BOARDED', 'boarded_at' => now()]);
+        $at = StepTime::of($request, $booking->driver_arrived_at);
+        DB::transaction(function () use ($trip, $booking, $at) {
+            $booking->update(['status' => 'BOARDED', 'boarded_at' => $at]);
             if ($trip->status !== 'IN_PROGRESS') {
-                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? now()]);
+                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? $at]);
             }
         });
+        $this->logLate('boarded', $booking, $at);
 
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
         // Phase 19: text the passenger's emergency contacts a live link, if they turned it on.
@@ -126,9 +130,12 @@ class TripExecutionController extends Controller
         $data = $request->validate([
             'photo' => ['required', 'image', 'max:8192'],
             'item_cost' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            ...StepTime::rules(),
         ], ['photo.required' => 'Take a photo of the items or parcel first.']);
 
-        $errand = $errands->pickUp($booking, $request->file('photo'), isset($data['item_cost']) ? (float) $data['item_cost'] : null);
+        $at = StepTime::of($request, $booking->driver_arrived_at);
+        $errand = $errands->pickUp($booking, $request->file('photo'), isset($data['item_cost']) ? (float) $data['item_cost'] : null, $at);
+        $this->logLate('errand_picked_up', $booking, $at);
         $this->logger->log('errand_picked_up', $booking, null, ['kind' => $errand->kind, 'item_cost' => $errand->item_cost]);
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
         $p = $booking->passenger;
@@ -146,13 +153,16 @@ class TripExecutionController extends Controller
     {
         $trip = $this->tripOf($request, $booking);
         abort_unless($booking->status === 'BOARDED', 409, 'Only a passenger on board can be dropped off.');
+        $request->validate(StepTime::rules());
+        $at = StepTime::of($request, $booking->boarded_at);
         $errand = $booking->errand;
         if ($errand) {
             $request->validate(['photo' => ['required', 'image', 'max:8192']], ['photo.required' => 'Take a photo of the delivery first.']);
-            $errand = $errands->deliver($booking, $request->file('photo'));
+            $errand = $errands->deliver($booking, $request->file('photo'), $at);
         }
 
-        $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => now()]);
+        $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => $at]);
+        $this->logLate('dropped_off', $booking, $at);
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
         // Phase 22: goals, streaks and boosts reached with this passenger.
         $bonuses = rescue(fn () => app(IncentiveService::class)->onDropOff($booking->fresh()), collect());
@@ -203,9 +213,12 @@ class TripExecutionController extends Controller
 
         $open = $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count();
         abort_if($open > 0, 409, "Drop off every passenger first ({$open} still on this trip).");
+        $request->validate(StepTime::rules());
+        $lastDropOff = $trip->bookings()->max('dropped_off_at');
+        $at = StepTime::of($request, $lastDropOff ? Carbon::parse($lastDropOff) : $trip->started_at);
 
-        DB::transaction(function () use ($trip) {
-            $trip->update(['status' => 'COMPLETED', 'completed_at' => now()]);
+        DB::transaction(function () use ($trip, $at) {
+            $trip->update(['status' => 'COMPLETED', 'completed_at' => $at]);
             $trip->driver->driverProfile?->increment('total_trips');
 
             // Release the tricycle: the ON_TRIP queue slot closes; the driver joins a queue again for the next ride.
@@ -215,6 +228,7 @@ class TripExecutionController extends Controller
             });
         });
 
+        $this->logLate('trip_completed', $trip, $at);
         TripStatusChanged::safeDispatch($trip->fresh(), 'TRIP_COMPLETED');
         if ($trip->terminal_id) {
             TerminalQueueUpdated::safeDispatch($trip->terminal_id, 'trip_completed');
@@ -235,6 +249,15 @@ class TripExecutionController extends Controller
             'commission' => $commission ? (float) $commission->commission_amount : 0.0,
             'wallet' => $wallet ? ['balance' => (float) $wallet->balance, 'is_locked' => $wallet->is_locked] : null,
         ]);
+    }
+
+    /** Phase 40.1: a step saved on the phone without signal and sent later is noted, for disputes. */
+    private function logLate(string $step, Booking|Trip $model, Carbon $at): void
+    {
+        $delay = StepTime::delay($at);
+        if ($delay >= StepTime::LOG_AFTER_SECONDS) {
+            $this->logger->log('trip_step_sent_late', $model, null, ['step' => $step, 'happened_at' => $at->toIso8601String(), 'delay_seconds' => $delay]);
+        }
     }
 
     private function assertOwnTrip(Request $request, Trip $trip): void

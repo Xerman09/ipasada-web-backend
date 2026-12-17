@@ -3,6 +3,17 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-18
+
+- **Trip steps sent late keep their real time (Phase 40.1).** The driver app saves boarded,
+  dropped off and finish on the phone when there is no signal, and now sends the time each was
+  tapped (`happened_at`). Boarding, drop-off, errand pickup and delivery, and trip completion
+  record that time instead of when the signal came back, so trip lengths and dispute records are
+  right. The phone's clock is only trusted within limits: not in the future, at most 3 hours old,
+  and never before the step before it. Arrival still uses the server's time, because the
+  passenger's 5-minute wait should start when they can be told. A step that arrives 2 minutes or
+  more after it happened is written to the activity log as `trip_step_sent_late`.
+
 ## 2026-12-10
 
 - **Admins per town on more pages (Phase 35.6).** An admin assigned to towns now sees only the

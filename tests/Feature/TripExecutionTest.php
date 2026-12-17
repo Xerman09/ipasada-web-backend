@@ -7,6 +7,7 @@ use App\Events\TerminalQueueUpdated;
 use App\Events\TripStatusChanged;
 use App\Models\Booking;
 use App\Models\DriverProfile;
+use App\Models\SystemActivityLog;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
@@ -174,5 +175,50 @@ class TripExecutionTest extends TestCase
         $passenger = $booking->passenger;
         $this->app['auth']->forgetGuards();
         $this->actingAs($passenger, 'sanctum')->postJson("/api/v1/driver/bookings/{$booking->id}/pickup", ['boarding_pin' => '1111'])->assertForbidden();
+    }
+
+    /** Phase 40.1: steps saved on the phone without signal keep the time of the tap. */
+    public function test_steps_sent_late_keep_the_time_they_happened(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $trip = $this->trip();
+        $booking = $trip->bookings()->first();
+        $this->asDriver()->postJson("/api/v1/driver/trips/{$trip->id}/arrive", ['happened_at' => now()->subMinutes(40)->toIso8601String()])->assertOk();
+        $this->assertTrue($booking->fresh()->driver_arrived_at->equalTo(now()), 'arrival always uses the server time: the passenger wait starts when they can be told');
+
+        $this->travel(30)->minutes();
+        $boarded = now()->subMinutes(25);
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/pickup", ['boarding_pin' => '1111', 'happened_at' => $boarded->toIso8601String()])->assertOk();
+        $this->assertTrue($booking->fresh()->boarded_at->equalTo($boarded));
+        $this->assertTrue($trip->fresh()->started_at->equalTo($boarded));
+
+        $dropped = now()->subMinutes(10);
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['happened_at' => $dropped->toIso8601String()])->assertOk();
+        $this->assertTrue($booking->fresh()->dropped_off_at->equalTo($dropped));
+
+        // Before the last drop-off cannot be right: the drop-off time is used instead.
+        $this->postJson("/api/v1/driver/trips/{$trip->id}/complete", ['happened_at' => now()->subMinutes(20)->toIso8601String()])->assertOk();
+        $this->assertTrue($trip->fresh()->completed_at->equalTo($dropped));
+
+        $logged = SystemActivityLog::where('action', 'trip_step_sent_late')->get();
+        $this->assertSame(['boarded', 'dropped_off', 'trip_completed'], $logged->pluck('new_values.step')->all());
+        $this->assertSame(600, $logged[1]->new_values['delay_seconds']);
+    }
+
+    public function test_an_unbelievable_phone_time_is_ignored(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $trip = $this->trip();
+        $booking = $trip->bookings()->first();
+        $this->asDriver()->postJson("/api/v1/driver/trips/{$trip->id}/arrive")->assertOk();
+
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/pickup", ['boarding_pin' => '1111', 'happened_at' => now()->addHour()->toIso8601String()])->assertOk();
+        $this->assertTrue($booking->fresh()->boarded_at->equalTo(now()), 'a time in the future');
+
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['happened_at' => now()->subHours(5)->toIso8601String()])->assertOk();
+        $this->assertTrue($booking->fresh()->dropped_off_at->equalTo(now()), 'more than 3 hours old');
+
+        $this->postJson("/api/v1/driver/trips/{$trip->id}/complete", ['happened_at' => 'not a date'])->assertStatus(422);
+        $this->assertSame(0, SystemActivityLog::where('action', 'trip_step_sent_late')->count());
     }
 }

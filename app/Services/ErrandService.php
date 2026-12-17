@@ -8,6 +8,7 @@ use App\Models\Errand;
 use App\Models\SystemConfiguration;
 use App\Models\Town;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -82,8 +83,9 @@ class ErrandService
      * The driver has the parcel, or has bought the items: a photo (of the parcel, or of the items
      * with the receipt) and, for pabili, what the items cost. The errand is then on its way.
      */
-    public function pickUp(Booking $booking, UploadedFile $photo, ?float $itemCost): Errand
+    public function pickUp(Booking $booking, UploadedFile $photo, ?float $itemCost, ?Carbon $at = null): Errand
     {
+        $at ??= now();
         $errand = $booking->errand;
         if ($errand->kind === 'PABILI') {
             if ($itemCost === null) {
@@ -95,16 +97,16 @@ class ErrandService
         }
 
         $path = $this->storePhoto($errand, 'pickup', $photo);
-        DB::transaction(function () use ($booking, $errand, $path, $itemCost) {
+        DB::transaction(function () use ($booking, $errand, $path, $itemCost, $at) {
             $errand->update([
                 'pickup_photo_path' => $path,
-                'picked_up_at' => now(),
+                'picked_up_at' => $at,
                 'item_cost' => $errand->kind === 'PABILI' ? round((float) $itemCost, 2) : null,
             ]);
-            $booking->update(['status' => 'BOARDED', 'boarded_at' => now()]);
+            $booking->update(['status' => 'BOARDED', 'boarded_at' => $at]);
             $trip = $booking->trip;
             if ($trip->status !== 'IN_PROGRESS') {
-                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? now()]);
+                $trip->update(['status' => 'IN_PROGRESS', 'started_at' => $trip->started_at ?? $at]);
             }
         });
 
@@ -112,10 +114,10 @@ class ErrandService
     }
 
     /** The photo at the drop-off: the parcel or items with the receiver. */
-    public function deliver(Booking $booking, UploadedFile $photo): Errand
+    public function deliver(Booking $booking, UploadedFile $photo, ?Carbon $at = null): Errand
     {
         $errand = $booking->errand;
-        $errand->update(['delivery_photo_path' => $this->storePhoto($errand, 'delivery', $photo), 'delivered_at' => now()]);
+        $errand->update(['delivery_photo_path' => $this->storePhoto($errand, 'delivery', $photo), 'delivered_at' => $at ?? now()]);
 
         return $errand;
     }
