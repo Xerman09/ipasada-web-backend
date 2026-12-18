@@ -8,20 +8,29 @@
     <div class="space-y-6">
         @foreach ($apps as $app => $appLabel)
             @php
-                $list = $releases->get($app, collect()); $newestLive = $list->firstWhere('is_active', true);
+                $list = $releases->get($app, collect());
                 $versions = $inUse->get($app, collect()); $phonesOn = $versions->pluck('phones', 'version');
             @endphp
             <section class="card overflow-hidden" aria-labelledby="h_{{ $app }}">
                 <div class="flex flex-wrap items-start justify-between gap-2 p-6">
                     <div>
                         <h2 id="h_{{ $app }}" class="heading-6 text-ink">{{ $appLabel }}</h2>
-                        <p class="caption-5 text-muted">
-                            @if ($newestLive)
-                                Apps older than {{ $newestLive->version_name }} are offered the update when they open.
-                            @else
-                                No active release, so this app shows no update popup.
-                            @endif
-                        </p>
+                        {{-- Phase 41.5: each install source is offered only its own releases. --}}
+                        <ul class="mt-1 space-y-0.5">
+                            @foreach ($channels as $channel => $channelLabel)
+                                @php $newestLive = $list->first(fn ($r) => $r->channel === $channel && $r->is_active); @endphp
+                                <li class="caption-5 text-muted">
+                                    <span class="font-semibold text-ink-2">{{ $channelLabel }}:</span>
+                                    @if ($newestLive)
+                                        apps older than {{ $newestLive->version_name }} are offered the update when they open.
+                                    @elseif ($channel !== 'apk' && ! $storeLinks[$app][$channel])
+                                        no store link set on the server yet.
+                                    @else
+                                        no active release, so no update popup.
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
                     </div>
                 </div>
                 {{-- Phase 32.6: how many phones run each version, to know when an old one can be forced off. --}}
@@ -45,15 +54,21 @@
                     <x-empty-state icon="ph-package" title="No releases yet" body="Tagging v1.2.3 in the mobile repo builds both APKs and lists them here. You can also add one by hand." />
                 @else
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[760px]">
-                            <thead class="bg-surface-2"><tr><th class="table-head">Version</th><th class="table-head">Notes</th><th class="table-head">Phones</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
+                        <table class="w-full min-w-[860px]">
+                            <thead class="bg-surface-2"><tr><th class="table-head">Version</th><th class="table-head">From</th><th class="table-head">Notes</th><th class="table-head">Phones</th><th class="table-head">Status</th><th class="table-head">Forced update</th><th class="table-head">Added</th><th class="table-head"><span class="sr-only">Actions</span></th></tr></thead>
                             <tbody class="divide-y divide-line-soft">
                                 @foreach ($list as $r)
                                     <tr @class(['opacity-60' => ! $r->is_active])>
                                         <td class="table-cell">
-                                            <a href="{{ $r->apk_download_url }}" class="font-semibold text-ink hover:underline" rel="noopener noreferrer" target="_blank">{{ $r->version_name }}</a>
+                                            @php $link = $r->apk_download_url ?? $storeLinks[$app][$r->channel] ?? null; @endphp
+                                            @if ($link)
+                                                <a href="{{ $link }}" class="font-semibold text-ink hover:underline" rel="noopener noreferrer" target="_blank">{{ $r->version_name }}</a>
+                                            @else
+                                                <span class="font-semibold text-ink">{{ $r->version_name }}</span>
+                                            @endif
                                             <div class="caption-5 text-muted">code {{ $r->version_code }}</div>
                                         </td>
+                                        <td class="table-cell caption-5 text-ink">{{ $channels[$r->channel] ?? $r->channel }}</td>
                                         <td class="table-cell max-w-xs caption-5 whitespace-pre-line text-ink-3">{{ Str::limit($r->release_notes ?? '—', 160) }}</td>
                                         <td class="table-cell caption-5 text-ink">{{ number_format($phonesOn->get($r->version_name, 0)) }}</td>
                                         <td class="table-cell"><x-status-badge :status="$r->is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
@@ -92,7 +107,7 @@
     <form method="POST" action="{{ route('admin.releases.store') }}" class="card space-y-4 p-6">
         @csrf
         <h2 class="heading-6 text-ink">Add a release by hand</h2>
-        <p class="caption-5 text-muted">Only needed when the build workflow did not list it. The APK's version must match.</p>
+        <p class="caption-5 text-muted">APK releases normally come from the build workflow. Add a Google Play or App Store release once the store has published it, so phones are not sent to an update they cannot get yet.</p>
         <div>
             <label for="app" class="label">App</label>
             <select id="app" name="app" class="input" required>
@@ -101,8 +116,17 @@
                 @endforeach
             </select>
         </div>
+        <div>
+            <label for="channel" class="label">Installed from</label>
+            <select id="channel" name="channel" class="input" required>
+                @foreach ($channels as $value => $label)
+                    <option value="{{ $value }}" @selected(old('channel', 'apk') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            @error('channel')<p class="field-error">{{ $message }}</p>@enderror
+        </div>
         <x-field name="tag" label="Version" required placeholder="1.2.3" help="Version code is worked out from it: 1.2.3 is 10203." />
-        <x-field name="apk_download_url" label="APK download link" type="url" required placeholder="https://github.com/…/itrike-rider-v1.2.3.apk" />
+        <x-field name="apk_download_url" label="APK download link" type="url" placeholder="https://github.com/…/itrike-rider-v1.2.3.apk" help="Only for APK downloads. Store releases open the store page." />
         <div>
             <label for="release_notes" class="label">What's new (optional)</label>
             <textarea id="release_notes" name="release_notes" rows="3" maxlength="5000" class="input">{{ old('release_notes') }}</textarea>

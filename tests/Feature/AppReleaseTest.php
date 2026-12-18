@@ -175,6 +175,61 @@ class AppReleaseTest extends TestCase
         $this->actingAs($president)->patch("/admin/releases/{$release->id}", ['is_active' => '1'])->assertForbidden();
     }
 
+    /** Phase 41.5: store builds are offered only store releases, and never an APK link. */
+    public function test_store_builds_get_only_store_releases_and_the_store_page(): void
+    {
+        $this->release('rider', '1.1.0');
+        AppRelease::create(['app' => 'rider', 'channel' => 'play', 'version_name' => '1.0.5', 'version_code' => 10005, 'is_active' => true]);
+
+        // An APK build that predates channels sends no channel and sees exactly what it did before.
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000')->assertOk()
+            ->assertJsonPath('channel', 'apk')
+            ->assertJsonPath('latest.version_name', '1.1.0')
+            ->assertJsonPath('latest.apk_download_url', 'https://github.com/example/itrike/releases/download/v1.1.0/itrike-rider-v1.1.0.apk')
+            ->assertJsonPath('latest.download_url', 'https://github.com/example/itrike/releases/download/v1.1.0/itrike-rider-v1.1.0.apk');
+
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000&channel=play')->assertOk()
+            ->assertJsonPath('latest.version_name', '1.0.5')
+            ->assertJsonPath('latest.apk_download_url', null)
+            ->assertJsonPath('latest.download_url', 'https://play.google.com/store/apps/details?id=ph.itrike.rider');
+
+        // The APK 1.1.0 is newer, but a Play install is not offered it.
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10005&channel=play')->assertJsonPath('update_available', false);
+
+        // No App Store release yet; no link set either.
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000&channel=app_store')->assertJsonPath('update_available', false);
+        $this->getJson('/api/v1/app/version-check?app=rider&version_code=10000&channel=testflight')->assertStatus(422);
+    }
+
+    public function test_admins_add_store_releases_only_once_the_store_link_is_set(): void
+    {
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        $admin = User::create(['full_name' => 'Release Admin', 'phone_number' => '+639002999001', 'password' => 'unused-password', 'role' => UserRole::ADMIN]);
+        config(['services.app_stores.customer.app_store' => null]);
+
+        $this->actingAs($admin)->get('/admin/releases')->assertOk()->assertSee('Google Play')->assertSee('no store link set on the server yet');
+
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'channel' => 'app_store', 'tag' => '1.2.0'])->assertSessionHasErrors('channel');
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'channel' => 'apk', 'tag' => '1.2.0'])->assertSessionHasErrors('apk_download_url');
+
+        // Google Play needs no APK link; the same version can also be listed as an APK.
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'channel' => 'play', 'tag' => '1.2.0', 'apk_download_url' => 'https://example.com/ignored.apk'])
+            ->assertSessionHasNoErrors()->assertSessionHas('status');
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'tag' => '1.2.0', 'apk_download_url' => 'https://example.com/a.apk'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'channel' => 'play', 'tag' => '1.2.0'])->assertSessionHasErrors('tag');
+
+        $play = AppRelease::where('channel', 'play')->sole();
+        $this->assertNull($play->apk_download_url);
+        $this->actingAs($admin)->patch("/admin/releases/{$play->id}", ['is_force_update' => '1'])->assertRedirect();
+        $this->getJson('/api/v1/app/version-check?app=customer&version_code=10100&channel=play')->assertJsonPath('force_update', true);
+        $this->getJson('/api/v1/app/version-check?app=customer&version_code=10100')->assertJsonPath('force_update', false);
+
+        config(['services.app_stores.customer.app_store' => 'https://apps.apple.com/ph/app/ipasada/id123']);
+        $this->actingAs($admin)->post('/admin/releases', ['app' => 'customer', 'channel' => 'app_store', 'tag' => '1.2.0'])->assertSessionHasNoErrors();
+        $this->getJson('/api/v1/app/version-check?app=customer&version_code=10100&channel=app_store')
+            ->assertJsonPath('latest.download_url', 'https://apps.apple.com/ph/app/ipasada/id123');
+    }
+
     /** Phase 32.6: the releases page counts phones per version, without linking them to anyone. */
     public function test_the_releases_page_counts_phones_per_version(): void
     {

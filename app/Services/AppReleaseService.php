@@ -36,9 +36,9 @@ class AppReleaseService
      * newer active release is marked forced, so skipping a critical patch is not possible by
      * waiting for the next ordinary release.
      */
-    public function check(string $app, int $installedCode): array
+    public function check(string $app, int $installedCode, string $channel = 'apk'): array
     {
-        $newer = AppRelease::liveFor($app)->where('version_code', '>', $installedCode);
+        $newer = AppRelease::liveFor($app, $channel)->where('version_code', '>', $installedCode);
         $latest = (clone $newer)->orderByDesc('version_code')->first();
         $forced = $latest !== null && (clone $newer)->where('is_force_update', true)->exists();
 
@@ -47,25 +47,37 @@ class AppReleaseService
             'installed_version_code' => $installedCode,
             'update_available' => $latest !== null,
             'force_update' => $forced,
+            'channel' => $channel,
             'latest' => $latest ? [
                 'version_name' => $latest->version_name,
                 'version_code' => $latest->version_code,
-                'apk_download_url' => $latest->apk_download_url,
+                // Old apps read apk_download_url; it stays null for store releases so a store
+                // build is never sent to an APK (Google Play does not allow self-updating).
+                'apk_download_url' => $channel === 'apk' ? $latest->apk_download_url : null,
+                'download_url' => $channel === 'apk' ? $latest->apk_download_url : self::storeUrl($app, $channel),
                 'release_notes' => $latest->release_notes,
                 'published_at' => $latest->created_at?->toIso8601String(),
             ] : null,
         ];
     }
 
+    /** The store page an update opens (Phase 41.5), or null when it is not set up yet. */
+    public static function storeUrl(string $app, string $channel): ?string
+    {
+        $url = config("services.app_stores.{$app}.{$channel}");
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
     /**
      * Records (or refreshes) a release. Re-sending the same app and version updates the link
      * and notes but never changes the admin's force-update or active choices.
      */
-    public function record(string $app, string $versionName, int $versionCode, string $url, ?string $notes, bool $force, string $source): AppRelease
+    public function record(string $app, string $versionName, int $versionCode, ?string $url, ?string $notes, bool $force, string $source, string $channel = 'apk'): AppRelease
     {
         $notes = $notes === null ? null : Str::limit(trim(str_replace(self::FORCE_MARKER, '', $notes)), 5000, '…');
 
-        $release = AppRelease::where('app', $app)->where('version_code', $versionCode)->first();
+        $release = AppRelease::where('app', $app)->where('channel', $channel)->where('version_code', $versionCode)->first();
         if ($release) {
             $release->update(['version_name' => $versionName, 'apk_download_url' => $url, 'release_notes' => $notes]);
             $this->logger->log('app_release_updated', $release, null, ['source' => $source, 'version_name' => $versionName]);
@@ -75,6 +87,7 @@ class AppReleaseService
 
         $release = AppRelease::create([
             'app' => $app,
+            'channel' => $channel,
             'version_name' => $versionName,
             'version_code' => $versionCode,
             'apk_download_url' => $url,
@@ -83,7 +96,7 @@ class AppReleaseService
             'is_active' => true,
         ]);
         $this->logger->log('app_release_created', $release, null, [
-            'source' => $source, 'app' => $app, 'version_name' => $versionName, 'version_code' => $versionCode, 'is_force_update' => $force,
+            'source' => $source, 'app' => $app, 'channel' => $channel, 'version_name' => $versionName, 'version_code' => $versionCode, 'is_force_update' => $force,
         ]);
 
         return $release;

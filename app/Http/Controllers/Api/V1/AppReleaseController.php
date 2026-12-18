@@ -28,9 +28,11 @@ class AppReleaseController extends Controller
         $data = $request->validate([
             'app' => ['required', 'in:'.implode(',', array_keys(AppRelease::APPS))],
             'version_code' => ['required', 'integer', 'min:0', 'max:2100000000'],
+            // Phase 41.5: store builds send play or app_store; older APK builds send nothing.
+            'channel' => ['sometimes', 'in:'.implode(',', array_keys(AppRelease::CHANNELS))],
         ]);
 
-        return response()->json($this->releases->check($data['app'], (int) $data['version_code']));
+        return response()->json($this->releases->check($data['app'], (int) $data['version_code'], $data['channel'] ?? 'apk'));
     }
 
     public function githubWebhook(Request $request): JsonResponse

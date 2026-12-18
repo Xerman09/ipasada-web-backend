@@ -76,6 +76,19 @@ return [
     ],
 
     // Phase 39.5: masked calls (App\Services\MaskedCallService). Driver: log | twilio; blank = Call button off.
+    // Phase 41.5: the store pages the update popup opens. The App Store links exist only once
+    // Apple has given each app its id (https://apps.apple.com/ph/app/ipasada/id123...).
+    'app_stores' => [
+        'customer' => [
+            'play' => env('PLAY_STORE_URL_CUSTOMER', 'https://play.google.com/store/apps/details?id=ph.itrike.customer'),
+            'app_store' => env('APP_STORE_URL_CUSTOMER'),
+        ],
+        'rider' => [
+            'play' => env('PLAY_STORE_URL_RIDER', 'https://play.google.com/store/apps/details?id=ph.itrike.rider'),
+            'app_store' => env('APP_STORE_URL_RIDER'),
+        ],
+    ],
+
     'calls' => [
         'driver' => env('CALLS_DRIVER', ''),
         'from' => env('CALLS_FROM_NUMBER'),

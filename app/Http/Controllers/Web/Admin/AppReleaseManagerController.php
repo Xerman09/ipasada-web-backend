@@ -14,7 +14,8 @@ use Illuminate\View\View;
 /**
  * Release manager (Task 9.7): the APK releases the apps' update popup offers. Releases normally
  * arrive from the GitHub build workflow; admins can add one by hand, mark a critical security
- * or compliance patch as a forced update, or withdraw a bad release.
+ * or compliance patch as a forced update, or withdraw a bad release. Google Play and App Store
+ * releases (Phase 41.5) are added by hand once the store has published them.
  */
 class AppReleaseManagerController extends Controller
 {
@@ -22,28 +23,43 @@ class AppReleaseManagerController extends Controller
     {
         $releases = AppRelease::orderByDesc('version_code')->orderByDesc('created_at')->get()->groupBy('app');
 
+        $storeLinks = collect(AppRelease::APPS)->map(fn ($label, $app) => collect(['play', 'app_store'])
+            ->mapWithKeys(fn ($c) => [$c => AppReleaseService::storeUrl($app, $c)]));
+
         return view('admin.releases.index', ['releases' => $releases, 'apps' => AppRelease::APPS,
+            'channels' => AppRelease::CHANNELS, 'storeLinks' => $storeLinks,
             'inUse' => $installs->versionsInUse(), 'activeDays' => AppInstallService::ACTIVE_DAYS]);
     }
 
     public function store(Request $request, AppReleaseService $service): RedirectResponse
     {
+        $request->mergeIfMissing(['channel' => 'apk']);
         $data = $request->validate([
             'app' => ['required', 'in:'.implode(',', array_keys(AppRelease::APPS))],
+            'channel' => ['required', 'in:'.implode(',', array_keys(AppRelease::CHANNELS))],
             'tag' => ['required', 'string', 'regex:'.AppReleaseService::TAG_PATTERN],
-            'apk_download_url' => ['required', 'url:https', 'max:2000'],
+            'apk_download_url' => ['exclude_unless:channel,apk', 'required', 'url:https', 'max:2000'],
             'release_notes' => ['nullable', 'string', 'max:5000'],
             'is_force_update' => ['nullable', 'boolean'],
         ], ['tag.regex' => 'Use a version like 1.2.3 (each part 0 to 99, the first up to 999).']);
 
-        [$name, $code] = AppReleaseService::parseTag($data['tag']);
-        if (AppRelease::where('app', $data['app'])->where('version_code', $code)->exists()) {
-            return back()->withInput()->withErrors(['tag' => "Version {$name} of this app is already listed."]);
+        $channel = $data['channel'];
+        $where = AppRelease::CHANNELS[$channel];
+        // Phase 41.5: a store release is only useful once the popup has a store page to open.
+        if ($channel !== 'apk' && AppReleaseService::storeUrl($data['app'], $channel) === null) {
+            return back()->withInput()->withErrors(['channel' => "The {$where} link for this app is not set on the server yet."]);
         }
 
-        $service->record($data['app'], $name, $code, $data['apk_download_url'], $data['release_notes'] ?? null, $request->boolean('is_force_update'), 'admin');
+        [$name, $code] = AppReleaseService::parseTag($data['tag']);
+        if (AppRelease::where('app', $data['app'])->where('channel', $channel)->where('version_code', $code)->exists()) {
+            return back()->withInput()->withErrors(['tag' => "Version {$name} of this app is already listed for {$where}."]);
+        }
 
-        return back()->with('status', "Version {$name} added. Apps older than it will now be offered the update.");
+        $service->record($data['app'], $name, $code, $data['apk_download_url'] ?? null, $data['release_notes'] ?? null, $request->boolean('is_force_update'), 'admin', $channel);
+
+        return back()->with('status', $channel === 'apk'
+            ? "Version {$name} added. Apps older than it will now be offered the update."
+            : "Version {$name} added for {$where}. Apps installed from {$where} will now be offered the update.");
     }
 
     public function update(Request $request, AppRelease $release, ActivityLoggerService $logger): RedirectResponse

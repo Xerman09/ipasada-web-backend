@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **App releases now know where an app was installed from (Phase 41.5).** Each release is an APK
+  download, a Google Play release or an App Store release. Apps installed from a store are only
+  offered that store's releases and are sent to the store page, never to an APK, which Google Play
+  does not allow. Admins add a store release on the App releases page once the store has published
+  it, so nobody is sent to an update they cannot get yet. Older APK apps work exactly as before.
+  The App Store links are set with `APP_STORE_URL_CUSTOMER` and `APP_STORE_URL_RIDER` once Apple
+  gives each app its id.
+
 - **Fix: fairer drop-off fare cap when GPS was thin (Phase 39.4 follow-up).** If the driver's location wasn't being sent during the ride, the cap fell to the base fare, so an honest longer ride couldn't be charged properly. The cap now also uses the straight line to the trip's last known GPS point. GPS points after the drop-off time are ignored (drop-offs saved offline and sent later), and tiny GPS jumps while parked no longer add distance. A new test covers the town ordinance cap.
 
 - **Fix: TODA pages no longer fail for app sign-ins (Phase 39.3 follow-up).** The new "switched-off account" check on TODA pages also runs on mobile API calls, which have no web session. That made some president API requests fail with an error. It now signs out only web sessions, and treats an account as switched off only when it really is.
