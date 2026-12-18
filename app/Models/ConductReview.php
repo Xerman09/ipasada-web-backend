@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Phase 26: repeated complaints about one driver, waiting for the TODA or an admin to look. It
@@ -12,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * no action is needed.
  *
  * Phase 37.6: the driver is told when it opens and can give their side while it is open.
+ *
+ * @property Carbon|null $closed_at
+ * @property Carbon|null $driver_notified_at
+ * @property Carbon|null $driver_responded_at
  */
 class ConductReview extends Model
 {
@@ -21,7 +26,12 @@ class ConductReview extends Model
 
     protected function casts(): array
     {
-        return ['ticket_ids' => 'array', 'closed_at' => 'datetime', 'driver_notified_at' => 'datetime', 'driver_responded_at' => 'datetime'];
+        return [
+            'ticket_ids' => 'array',
+            'closed_at' => 'datetime',
+            'driver_notified_at' => 'datetime',
+            'driver_responded_at' => 'datetime',
+        ];
     }
 
     /** As the rider app shows it: no passenger names and no staff names. */
@@ -45,6 +55,7 @@ class ConductReview extends Model
         return $this->belongsTo(User::class, 'driver_id');
     }
 
+    /** @return BelongsTo<Toda, $this> */
     public function toda(): BelongsTo
     {
         return $this->belongsTo(Toda::class, 'toda_id');

@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Code check fix for conduct reviews (Phase 37.6).** Declared the review's date fields and the TODA link so the static check (Larastan) passes without adding to its list of ignored errors. No change in behaviour.
+
 - **Drivers are told when a review about them opens, and can give their side (Phase 37.6).** When repeated complaints open a conduct review, the driver now gets a notification. In the rider app's Conduct notices they can write their side, and change it until the review closes. The TODA president is notified when they do. The TODA and admins see the driver's side on the driver's conduct page, and a "Driver gave their side" tag in the review lists. When the review closes, the driver sees the outcome. No passenger names are shown to the driver.
 
 - **On-call rota for late support requests (Phase 37.5).** New page: Support inbox â†’ On-call rota. Admins and support agents set who is on call each weekday and between which hours (Philippine time); the page shows who is on call now and how many hours a week have no one. When an iPasada request goes late, and again at the second alert, the person on call gets an email and a notification listing the requests, along with the support lead. If no one is on call, the lead's email says so. The Support inbox shows who is on call now.
