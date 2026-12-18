@@ -14,6 +14,7 @@
                     <li class="body-6 flex flex-wrap items-center gap-2">
                         <span class="font-semibold text-ink">{{ $r->driver?->full_name }}</span>
                         <span class="text-muted">{{ $r->reason }}</span>
+                        @if ($r->driver_response)<span class="caption-4 rounded-full bg-surface-3 px-2 py-0.5 text-ink-3">Driver gave their side</span>@endif
                         @if ($r->driver?->driverProfile)<a href="{{ route('toda.conduct.show', $r->driver->driverProfile) }}" class="caption-3 text-brand-sky hover:underline">Open record</a>@endif
                     </li>
                 @endforeach

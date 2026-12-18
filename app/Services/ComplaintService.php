@@ -235,12 +235,36 @@ class ComplaintService
             }
             $review = ConductReview::create(['driver_id' => $driverId, 'toda_id' => $todaId, 'reason' => $reason, 'ticket_ids' => $ids->values()->all()]);
             $this->logger->log('conduct_review_opened', $review, null, ['complaints' => $ids->count()]);
+            // Phase 37.6: the driver hears about it and can give their side in the app.
+            if ($driver = User::find($driverId)) {
+                rescue(fn () => $this->push->send($driver, Text::for($driver, 'Your rides are being reviewed'),
+                    Text::for($driver, 'Passengers sent {count} complaints in {days} days. Open Account → Conduct notices to give your side.', ['count' => $ids->count(), 'days' => $days]),
+                    ['type' => 'CONDUCT_REVIEW', 'review_id' => $review->id]), report: false);
+                $review->update(['driver_notified_at' => now()]);
+            }
             if ($todaId && ($toda = Toda::find($todaId))) {
                 $this->notifyPresident($toda, Text::msg('A driver needs a review'), Text::msg('One of your drivers has {count} complaints in {days} days. Open Complaints in the portal.'), $latest, ['count' => $ids->count(), 'days' => $days]);
             }
 
             return $review;
         });
+    }
+
+    /** Phase 37.6: the driver's side of an open review. Their TODA president is told. */
+    public function respond(ConductReview $review, User $driver, string $text): ConductReview
+    {
+        abort_unless($review->driver_id === $driver->id, 404, 'Review not found.');
+        abort_unless($review->status === 'OPEN', 422, 'This review is closed.');
+        $first = $review->driver_response === null;
+        $review->update(['driver_response' => trim($text), 'driver_responded_at' => now()]);
+        $this->logger->log('conduct_review_driver_response', $review, null, ['first' => $first]);
+        if ($review->toda && ($president = $review->toda->president)) {
+            rescue(fn () => $this->push->send($president, Text::for($president, 'A driver gave their side'),
+                Text::for($president, '{name} answered the complaints about them. Open Complaints in the portal to read it.', ['name' => $driver->full_name]),
+                ['type' => 'TODA_COMPLAINT', 'review_id' => $review->id]), report: false);
+        }
+
+        return $review;
     }
 
     /** Closes a driver's open review: after a warning or suspension, or when someone decides no action is needed. */

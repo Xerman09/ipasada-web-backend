@@ -26,6 +26,15 @@
         <div class="card mb-6 border-l-4 border-brand-amber p-5">
             <p class="title-4 text-ink"><i class="ph ph-flag" aria-hidden="true"></i> Needs a review: {{ $review->reason }}</p>
             <p class="body-6 mt-1 text-ink-3">Opened {{ $review->created_at->timezone('Asia/Manila')->format('M j, Y g:i A') }} from repeated passenger complaints. It closes when you give a warning{{ $isAdmin ? ' or suspension' : '' }}, or decide no action is needed.</p>
+            {{-- Phase 37.6 --}}
+            @if ($review->driver_response)
+                <div class="mt-3 rounded-lg bg-surface-2 p-3">
+                    <p class="caption-3 text-ink">The driver's side · {{ $review->driver_responded_at?->timezone('Asia/Manila')->format('M j, g:i A') }}</p>
+                    <p class="body-6 mt-1 whitespace-pre-line text-ink-2">{{ $review->driver_response }}</p>
+                </div>
+            @else
+                <p class="caption-5 mt-2 text-muted">The driver was told{{ $review->driver_notified_at ? ' on '.$review->driver_notified_at->timezone('Asia/Manila')->format('M j') : '' }} and can give their side in the rider app. Nothing yet.</p>
+            @endif
             <form method="POST" action="{{ route($routes.'.review', $driver) }}" class="mt-3 flex flex-wrap items-end gap-2">
                 @csrf
                 <div class="min-w-[260px] flex-1">

@@ -244,6 +244,46 @@ class ComplaintDeadlinesTest extends TestCase
         $this->post("/admin/support/{$account->id}/hand-over", ['to' => 'TODA'])->assertStatus(422);
     }
 
+    public function test_the_driver_is_told_about_a_review_and_can_give_their_side(): void
+    {
+        foreach (['A', 'B', 'C'] as $name) {
+            $this->complain($this->passenger($name));
+        }
+        $review = ConductReview::sole();
+        $this->assertNotNull($review->driver_notified_at);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->driver->id, 'type' => 'CONDUCT_REVIEW', 'title' => 'Your rides are being reviewed']);
+
+        $this->actingAs($this->driver, 'sanctum')->getJson('/api/v1/driver/conduct')->assertOk()
+            ->assertJsonPath('reviews_waiting', 1)
+            ->assertJsonPath('reviews.0.reason', '3 complaints in 30 days.')
+            ->assertJsonPath('reviews.0.can_respond', true)
+            ->assertJsonPath('reviews.0.response', null)
+            ->assertJsonMissing(['name' => 'A']);
+        $this->postJson("/api/v1/driver/conduct/reviews/{$review->id}/response", ['response' => 'short'])->assertJsonValidationErrors('response');
+        $this->postJson("/api/v1/driver/conduct/reviews/{$review->id}/response", ['response' => 'There was a road closure that week, so trips took longer.'])->assertOk()
+            ->assertJsonPath('response', 'There was a road closure that week, so trips took longer.');
+        $this->getJson('/api/v1/driver/conduct')->assertJsonPath('reviews_waiting', 0);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->president->id, 'title' => 'A driver gave their side']);
+
+        // Another driver can't answer it.
+        $other = User::factory()->role(UserRole::DRIVER)->create();
+        DriverProfile::create(['user_id' => $other->id, 'license_number' => 'L2', 'verification_status' => 'APPROVED']);
+        DriverTodaMembership::create(['driver_id' => $other->id, 'toda_id' => $this->terminal->toda_id, 'body_number' => '15', 'is_active' => true, 'approved_at' => now()]);
+        $this->actingAs($other, 'sanctum')->postJson("/api/v1/driver/conduct/reviews/{$review->id}/response", ['response' => 'Not my review at all, really.'])->assertNotFound();
+
+        // The TODA and admins read it before deciding.
+        $profile = DriverProfile::where('user_id', $this->driver->id)->firstOrFail();
+        $this->actingAs($this->president)->get('/toda/complaints')->assertOk()->assertSee('Driver gave their side');
+        $this->get("/toda/drivers/{$profile->id}/conduct")->assertOk()->assertSee("The driver's side", false)->assertSee('road closure that week');
+
+        // Once closed, the driver sees the outcome and can no longer change their side.
+        $this->post("/toda/drivers/{$profile->id}/conduct/review", ['outcome' => 'Checked: the road was closed that week.'])->assertRedirect();
+        $this->actingAs($this->driver, 'sanctum')->getJson('/api/v1/driver/conduct')
+            ->assertJsonPath('reviews.0.status', 'CLOSED')->assertJsonPath('reviews.0.can_respond', false)
+            ->assertJsonPath('reviews.0.outcome', 'No action: Checked: the road was closed that week.');
+        $this->postJson("/api/v1/driver/conduct/reviews/{$review->id}/response", ['response' => 'One more thing to add here.'])->assertStatus(422);
+    }
+
     public function test_repeated_complaints_about_a_driver_open_a_review_that_closes_with_a_warning_or_no_action(): void
     {
         $this->complain($this->passenger('A'));

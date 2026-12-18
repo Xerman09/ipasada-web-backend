@@ -187,6 +187,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/renewals', [DriverRenewalController::class, 'index']);
         Route::get('/conduct', [DriverConductNoticeController::class, 'index']);
         Route::post('/conduct/{action}/acknowledge', [DriverConductNoticeController::class, 'acknowledge'])->whereUuid('action');
+        Route::post('/conduct/reviews/{review}/response', [DriverConductNoticeController::class, 'respond'])->whereUuid('review')->middleware('throttle:10,60');
         Route::post('/renewals', [DriverRenewalController::class, 'store'])->middleware('throttle:20,60');
     });
     // Fare sheet before booking (Task 9.3): prices, peak pricing and payment-upgrade check.

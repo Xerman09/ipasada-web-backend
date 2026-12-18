@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Drivers are told when a review about them opens, and can give their side (Phase 37.6).** When repeated complaints open a conduct review, the driver now gets a notification. In the rider app's Conduct notices they can write their side, and change it until the review closes. The TODA president is notified when they do. The TODA and admins see the driver's side on the driver's conduct page, and a "Driver gave their side" tag in the review lists. When the review closes, the driver sees the outcome. No passenger names are shown to the driver.
+
 - **On-call rota for late support requests (Phase 37.5).** New page: Support inbox â†’ On-call rota. Admins and support agents set who is on call each weekday and between which hours (Philippine time); the page shows who is on call now and how many hours a week have no one. When an iPasada request goes late, and again at the second alert, the person on call gets an email and a notification listing the requests, along with the support lead. If no one is on call, the lead's email says so. The Support inbox shows who is on call now.
 
 - **Late iPasada requests get a second alert (Phase 37.4).** When an iPasada support request passes its deadline, the support lead is emailed as before. If it is still open 4 hours later, a second alert goes out and the request's history shows "Still late: support lead told again" (staff only). The wait is `SUPPORT_SECOND_ALERT_HOURS` in Configuration. Passing a request to another team resets both alerts.
