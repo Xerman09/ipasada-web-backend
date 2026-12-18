@@ -67,6 +67,8 @@ class Errand extends Model
             'errand_fee' => (float) $this->errand_fee,
             'recipient_name' => $this->recipient_name,
             'recipient_phone' => $this->recipient_phone,
+            // Phase 38.1: the rider app asks for the receiver's code at drop-off (never the code itself).
+            'needs_delivery_code' => $this->kind === 'PADALA' && $this->delivery_code !== null,
             'item_cost' => $this->item_cost !== null ? (float) $this->item_cost : null,
             'amount_due' => $this->amountDue($booking),
             'picked_up_at' => $this->picked_up_at?->toIso8601String(),

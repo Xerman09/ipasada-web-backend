@@ -228,11 +228,11 @@ class ErrandsTest extends TestCase
         $offer = DispatchLog::where('booking_id', $booking->id)->whereNull('outcome')->firstOrFail();
         $driver = User::findOrFail($offer->driver_id);
         $accepted = $this->as($driver)->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
-        $this->assertStringNotContainsString('delivery_code', $accepted->getContent());
-        $this->assertStringNotContainsString('delivery_code', $this->getJson('/api/v1/driver/trips/current')->assertOk()->getContent());
+        $this->assertStringNotContainsString('"delivery_code"', $accepted->getContent());
+        $this->assertStringNotContainsString('"delivery_code"', $this->getJson('/api/v1/driver/trips/current')->assertOk()->assertJsonPath('trip.bookings.0.errand.needs_delivery_code', true)->getContent());
 
         $pickup = $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => UploadedFile::fake()->image('cake.jpg')], ['Accept' => 'application/json'])->assertOk();
-        $this->assertStringNotContainsString('delivery_code', $pickup->getContent());
+        $this->assertStringNotContainsString('"delivery_code"', $pickup->getContent());
         $this->assertCount(1, $sms->texts);
         [$to, $text] = $sms->texts[0];
         $this->assertSame('09171234567', $to);

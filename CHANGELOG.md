@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Rider app knows when to ask for the delivery code (Phase 38.1).** An errand now says whether its drop-off needs the receiver's code, without giving the code itself, so the rider app can show the code box only when it is needed.
+
 - **Padala delivery code (Phase 38.1).** Each padala now gets a 4-digit delivery code. When the driver picks up the parcel, the receiver gets the code by text (English and Filipino), and the driver must enter it at the drop-off before the trip can finish. Five wrong codes lock it for 15 minutes, like the boarding PIN. The sender sees the code in their app in case the text is late; the driver never sees it. Padala booked before this change finish without a code. This proves the parcel reached the right person.
 
 - **Code check fix for conduct reviews (Phase 37.6).** Declared the review's date fields and the TODA link so the static check (Larastan) passes without adding to its list of ignored errors. No change in behaviour.
