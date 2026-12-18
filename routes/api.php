@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\DestinationQrController;
 use App\Http\Controllers\Api\V1\DiscountApplicationController;
 use App\Http\Controllers\Api\V1\DriverAccountController;
 use App\Http\Controllers\Api\V1\DriverConductNoticeController;
+use App\Http\Controllers\Api\V1\DriverDemandHintController;
 use App\Http\Controllers\Api\V1\DriverIncentiveController;
 use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
@@ -174,6 +175,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/earnings/year', [DriverInsightsController::class, 'year']);
         Route::post('/earnings/year/link', [DriverInsightsController::class, 'yearLink'])->middleware('throttle:10,1');
         Route::get('/incentives', [DriverIncentiveController::class, 'index']);
+        // Phase 36.5: where rides usually start at this hour.
+        Route::get('/demand-hint', DriverDemandHintController::class)->middleware('throttle:30,1');
         Route::get('/vehicle-care', [VehicleCareController::class, 'index']);
         Route::post('/vehicle-care', [VehicleCareController::class, 'store'])->middleware('throttle:30,1');
         Route::put('/vehicle-care/{item}', [VehicleCareController::class, 'update'])->whereUuid('item');
