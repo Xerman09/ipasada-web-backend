@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Support\Text;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -38,7 +40,11 @@ class RewardService
         'REWARD_BLOCK_PESOS' => 10,
         'REFERRAL_REWARD_PESOS' => 10,
         'REFERRAL_MONTHLY_CAP' => 10,
+        'REWARD_POINTS_EXPIRY_MONTHS' => 12,   // Phase 38.5; 0: points never expire
     ];
+
+    /** Passengers are reminded this many days before points expire. */
+    public const EXPIRY_REMINDER_DAYS = 30;
 
     /** How long a referral voucher can be used. */
     public const REFERRAL_VOUCHER_DAYS = 60;
@@ -59,6 +65,92 @@ class RewardService
     public function pointsBalance(string $passengerId): int
     {
         return (int) RewardPointEntry::where('passenger_id', $passengerId)->sum('points');
+    }
+
+    /**
+     * Phase 38.5: points that have expired (or will by $at) and are not yet taken off. Points are
+     * used oldest first, so what is left of the points earned before the cutoff is everything
+     * earned then less everything taken off since (rides, expiries, corrections).
+     */
+    public function pointsExpiring(string $passengerId, ?Carbon $at = null): int
+    {
+        $months = self::setting('REWARD_POINTS_EXPIRY_MONTHS');
+        if ($months <= 0) {
+            return 0;
+        }
+        $cutoff = ($at ?? now())->copy()->subMonthsNoOverflow($months);
+        $row = RewardPointEntry::where('passenger_id', $passengerId)
+            ->selectRaw('COALESCE(SUM(CASE WHEN points > 0 AND created_at <= ? THEN points ELSE 0 END), 0) AS old_points', [$cutoff])
+            ->selectRaw('COALESCE(SUM(CASE WHEN points < 0 THEN -points ELSE 0 END), 0) AS used')
+            ->toBase()->first();
+
+        return max(0, (int) $row->old_points - (int) $row->used);
+    }
+
+    /** Takes expired points off. Safe to run again: what is taken off counts as used. */
+    public function expirePoints(string $passengerId): int
+    {
+        return (int) DB::transaction(function () use ($passengerId) {
+            User::whereKey($passengerId)->lockForUpdate()->value('id');   // one run at a time per passenger
+            $points = $this->pointsExpiring($passengerId);
+            if ($points > 0) {
+                RewardPointEntry::create(['passenger_id' => $passengerId, 'points' => -$points, 'reason' => 'EXPIRE',
+                    'note' => 'Points older than '.self::setting('REWARD_POINTS_EXPIRY_MONTHS').' months']);
+            }
+
+            return $points;
+        });
+    }
+
+    /** The next points to expire within the reminder window: [points, date] or null. */
+    public function nextExpiry(string $passengerId): ?array
+    {
+        $months = self::setting('REWARD_POINTS_EXPIRY_MONTHS');
+        $soon = $this->pointsExpiring($passengerId, now()->addDays(self::EXPIRY_REMINDER_DAYS)) - $this->pointsExpiring($passengerId);
+        if ($months <= 0 || $soon <= 0) {
+            return null;
+        }
+        // The oldest points still held decide the date.
+        $used = (int) -RewardPointEntry::where('passenger_id', $passengerId)->where('points', '<', 0)->sum('points');
+        $date = null;
+        foreach (RewardPointEntry::where('passenger_id', $passengerId)->where('points', '>', 0)->orderBy('created_at')->cursor() as $e) {
+            $used -= $e->points;
+            if ($used < 0) {
+                $date = $e->created_at->copy()->addMonthsNoOverflow($months);
+                break;
+            }
+        }
+
+        return $date ? ['points' => $soon, 'on' => $date] : null;
+    }
+
+    /** Daily: takes expired points off and reminds passengers whose points expire soon. */
+    public function runPointsExpiry(): array
+    {
+        $months = self::setting('REWARD_POINTS_EXPIRY_MONTHS');
+        if ($months <= 0) {
+            return ['expired' => 0, 'reminded' => 0];
+        }
+        $expired = $reminded = 0;
+        $passengers = RewardPointEntry::where('points', '>', 0)->where('created_at', '<=', now()->addDays(self::EXPIRY_REMINDER_DAYS)->subMonthsNoOverflow($months))
+            ->distinct()->pluck('passenger_id');
+        foreach ($passengers as $id) {
+            $expired += $this->expirePoints($id);
+            $next = $this->nextExpiry($id);
+            // Once per batch of points: the date names the batch.
+            if ($next && Cache::add("points-expiry-reminder:{$id}:".$next['on']->toDateString(), true, now()->addDays(self::EXPIRY_REMINDER_DAYS + 5))) {
+                $user = User::find($id);
+                if ($user) {
+                    rescue(fn () => $this->push->send($user, Text::for($user, 'Points expiring soon'),
+                        Text::for($user, '{points} of your reward points expire on {date}. Use them on your next ride.', [
+                            'points' => number_format($next['points']), 'date' => $next['on']->timezone('Asia/Manila')->format('M j'),
+                        ]), ['type' => 'REWARD_POINTS_EXPIRING']), report: false);
+                    $reminded++;
+                }
+            }
+        }
+
+        return ['expired' => $expired, 'reminded' => $reminded];
     }
 
     public function referralCode(User $passenger): string
@@ -336,6 +428,8 @@ class RewardService
                 'per_block' => $perBlock,
                 'block_pesos' => self::setting('REWARD_BLOCK_PESOS'),
                 'worth' => $perBlock > 0 ? intdiv($balance, $perBlock) * self::setting('REWARD_BLOCK_PESOS') : 0,
+                'expiry_months' => self::setting('REWARD_POINTS_EXPIRY_MONTHS'),
+                'expiring' => ($next = $this->nextExpiry($passenger->id)) ? ['points' => $next['points'], 'on' => $next['on']->toIso8601String()] : null,
                 'history' => RewardPointEntry::where('passenger_id', $passenger->id)->latest()->limit(20)->get()
                     ->map(fn ($e) => ['points' => $e->points, 'reason' => $e->reason, 'note' => $e->note, 'created_at' => $e->created_at->toIso8601String()])->values(),
             ],

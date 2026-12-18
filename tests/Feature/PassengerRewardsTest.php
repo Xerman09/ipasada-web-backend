@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WalletTransaction;
 use App\Services\RewardBudgetService;
+use App\Services\RewardService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -285,5 +286,37 @@ class PassengerRewardsTest extends TestCase
         // A new month starts fresh.
         $this->travelTo(Carbon::parse('2027-01-01 08:00:00', 'Asia/Manila'));
         $this->as($liza)->postJson('/api/v1/passenger/rewards/promo', ['code' => 'XMAS'])->assertCreated();
+    }
+
+    /** Phase 38.5 */
+    public function test_points_expire_oldest_first_after_twelve_months_with_a_reminder(): void
+    {
+        $liza = $this->passenger();
+        $entry = fn (int $points, string $reason, string $at) => RewardPointEntry::forceCreate(['passenger_id' => $liza->id, 'points' => $points, 'reason' => $reason, 'note' => 'Test', 'created_at' => Carbon::parse($at, 'Asia/Manila'), 'updated_at' => Carbon::parse($at, 'Asia/Manila')]);
+        $entry(100, 'EARN', '2025-11-01 10:00');    // expires 2026-11-01
+        $entry(-60, 'REDEEM', '2026-02-01 10:00');  // used the oldest first: 40 of these left
+        $entry(50, 'EARN', '2025-12-20 10:00');     // expires 2026-12-20, inside the reminder window
+        $entry(30, 'EARN', '2026-06-01 10:00');
+        $rewards = app(RewardService::class);
+        $this->assertSame(40, $rewards->pointsExpiring($liza->id));
+
+        $this->artisan('itrike:rewards:expire-points')->assertSuccessful()->expectsOutput('40 points expired; 1 passengers reminded.');
+        $this->assertSame(80, $rewards->pointsBalance($liza->id));
+        $this->assertDatabaseHas('reward_point_entries', ['passenger_id' => $liza->id, 'points' => -40, 'reason' => 'EXPIRE']);
+        $this->as($liza)->getJson('/api/v1/passenger/rewards')->assertOk()->assertJsonPath('points.balance', 80)
+            ->assertJsonPath('points.expiry_months', 12)->assertJsonPath('points.expiring.points', 50)
+            ->assertJsonPath('points.expiring.on', Carbon::parse('2026-12-20 10:00', 'Asia/Manila')->toIso8601String());
+
+        // Running again takes nothing more off and does not remind twice.
+        $this->artisan('itrike:rewards:expire-points')->expectsOutput('0 points expired; 0 passengers reminded.');
+        $this->travelTo(Carbon::parse('2026-12-21 08:00', 'Asia/Manila'));
+        $this->artisan('itrike:rewards:expire-points')->expectsOutput('50 points expired; 0 passengers reminded.');
+        $this->assertSame(30, $rewards->pointsBalance($liza->id));
+
+        // 0 turns expiry off.
+        SystemConfiguration::updateOrCreate(['key' => 'REWARD_POINTS_EXPIRY_MONTHS'], ['value' => '0']);
+        $this->travelTo(Carbon::parse('2027-07-01 08:00', 'Asia/Manila'));
+        $this->assertSame(0, $rewards->pointsExpiring($liza->id));
+        $this->getJson('/api/v1/passenger/rewards')->assertJsonPath('points.expiring', null);
     }
 }

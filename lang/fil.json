@@ -134,5 +134,7 @@
     "iPasada: The ride is yours. Pick up {name} at {pickup}. Open the app when you have signal.": "iPasada: Sa iyo na ang sakay. Sunduin si {name} sa {pickup}. Buksan ang app kapag may signal na.",
     "iPasada: You passed on the ride.": "iPasada: Ipinasa mo ang sakay.",
     "iPasada: That ride offer has ended.": "iPasada: Tapos na ang alok na sakay na iyan.",
-    "the terminal": "ang terminal"
+    "the terminal": "ang terminal",
+    "Points expiring soon": "Mag-e-expire na ang points",
+    "{points} of your reward points expire on {date}. Use them on your next ride.": "Mag-e-expire sa {date} ang {points} sa reward points mo. Gamitin mo sa susunod mong sakay."
 }

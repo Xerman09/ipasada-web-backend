@@ -23,6 +23,7 @@ use App\Services\DriverLocationService;
 use App\Services\FraudScanService;
 use App\Services\GoLiveChecklist;
 use App\Services\LegalContentService;
+use App\Services\RewardService;
 use App\Services\ScheduledRideService;
 use App\Services\SystemHealthService;
 use App\Services\TodaDocumentCheckService;
@@ -342,6 +343,13 @@ Artisan::command('itrike:loadtest:cleanup {--file=loadtest/tokens.txt}', functio
 })->purpose('Remove the load test passengers and revoke their tokens');
 
 // Signed-in app tokens expire (SANCTUM_EXPIRATION); expired ones are removed nightly.
+// Phase 38.5: reward points older than REWARD_POINTS_EXPIRY_MONTHS expire; a reminder 30 days before.
+Artisan::command('itrike:rewards:expire-points', function (RewardService $rewards) {
+    $done = $rewards->runPointsExpiry();
+    $this->info("{$done['expired']} points expired; {$done['reminded']} passengers reminded.");
+})->purpose('Expire old reward points and remind passengers before they expire');
+Schedule::command('itrike:rewards:expire-points')->dailyAt('06:30')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezone('Asia/Manila')->onOneServer();
 
 /* ---------- Book ahead and regular rides (Phase 20) ---------- */

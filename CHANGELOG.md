@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Reward points expire after 12 months (Phase 38.5).** Unused points expire 12 months after they are earned, and the oldest are used and expired first. A daily job at 6:30 am (`itrike:rewards:expire-points`) takes off what has expired and pushes a reminder 30 days before points expire, once for each batch. Running the job twice takes nothing more off. The passenger rewards API now gives `expiring` (how many points and when) and `expiry_months`. The period is `REWARD_POINTS_EXPIRY_MONTHS` in Configuration, and 0 means points never expire. This stops points from piling up into a cost with no end.
+
 - **Monthly budgets for discounts and driver bonuses (Phase 38.4).** There are two new settings in Configuration: `REWARD_MONTHLY_BUDGET` for passenger discounts and `BONUS_MONTHLY_BUDGET` for driver bonuses iPasada funds. A town can also set its own on the Towns page. Both start at 0, which means no limit. When a budget is used up for the month:
   - New promo claims, referral gifts and reward points stop until the 1st. Vouchers and points passengers already hold still work, so spending can go over the budget by what is already held.
   - iPasada-funded bonuses stop. TODA-funded bonuses go on.

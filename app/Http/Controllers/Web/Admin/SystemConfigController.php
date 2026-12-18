@@ -24,6 +24,7 @@ class SystemConfigController extends Controller
         'REWARD_BLOCK_PESOS' => ['required', 'integer', 'between:0,100'],
         'REFERRAL_REWARD_PESOS' => ['required', 'integer', 'between:0,200'],
         'REFERRAL_MONTHLY_CAP' => ['required', 'integer', 'between:0,100'],
+        'REWARD_POINTS_EXPIRY_MONTHS' => ['required', 'integer', 'between:0,60'],
         'REWARD_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],
         'BONUS_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],
         'ERRAND_FEE_PABILI' => ['required', 'integer', 'between:0,500'],

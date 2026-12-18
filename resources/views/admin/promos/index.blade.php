@@ -66,6 +66,7 @@
             <ul class="body-6 mt-2 list-disc space-y-1 pl-5 text-ink-3">
                 <li>Each completed ride booked in the app earns <strong>{{ $settings['REWARD_POINTS_PER_RIDE'] }} points</strong>. Every {{ $settings['REWARD_POINTS_PER_BLOCK'] }} points take <strong>₱{{ $settings['REWARD_BLOCK_PESOS'] }}</strong> off a fare.</li>
                 <li>A new passenger who enters a friend’s code (in their first {{ \App\Services\RewardService::REFERRAL_ENTRY_DAYS }} days) gets <strong>₱{{ $settings['REFERRAL_REWARD_PESOS'] }} off</strong> after their first ride, and so does the friend, up to {{ $settings['REFERRAL_MONTHLY_CAP'] }} friends a month.</li>
+                <li>{{ $settings['REWARD_POINTS_EXPIRY_MONTHS'] > 0 ? 'Points expire '.$settings['REWARD_POINTS_EXPIRY_MONTHS'].' months after they are earned, oldest first; passengers get a reminder '.\App\Services\RewardService::EXPIRY_REMINDER_DAYS.' days before.' : 'Points never expire.' }}</li>
                 <li>One reward per ride. A cancelled or missed ride gives the points or voucher back.</li>
             </ul>
             @if (\App\Support\StaffAccess::allows(auth()->user(), 'admin.config.index'))
