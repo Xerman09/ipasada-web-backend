@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Padala delivery code (Phase 38.1).** Each padala now gets a 4-digit delivery code. When the driver picks up the parcel, the receiver gets the code by text (English and Filipino), and the driver must enter it at the drop-off before the trip can finish. Five wrong codes lock it for 15 minutes, like the boarding PIN. The sender sees the code in their app in case the text is late; the driver never sees it. Padala booked before this change finish without a code. This proves the parcel reached the right person.
+
 - **Code check fix for conduct reviews (Phase 37.6).** Declared the review's date fields and the TODA link so the static check (Larastan) passes without adding to its list of ignored errors. No change in behaviour.
 
 - **Drivers are told when a review about them opens, and can give their side (Phase 37.6).** When repeated complaints open a conduct review, the driver now gets a notification. In the rider app's Conduct notices they can write their side, and change it until the review closes. The TODA president is notified when they do. The TODA and admins see the driver's side on the driver's conduct page, and a "Driver gave their side" tag in the review lists. When the review closes, the driver sees the outcome. No passenger names are shown to the driver.

@@ -18,6 +18,7 @@ use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\SmsService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -195,7 +196,75 @@ class ErrandsTest extends TestCase
         $this->getJson('/api/v1/driver/trips/current')->assertOk()->assertJsonPath('trip.bookings.0.errand.recipient_phone', '09171234567');
         $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => UploadedFile::fake()->image('box.jpg')], ['Accept' => 'application/json'])->assertOk()
             ->assertJsonPath('errand.item_cost', null);
-        $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => UploadedFile::fake()->image('handover.jpg')], ['Accept' => 'application/json'])->assertOk()
+        $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => UploadedFile::fake()->image('handover.jpg'), 'delivery_code' => $booking->errand->fresh()->delivery_code], ['Accept' => 'application/json'])->assertOk()
             ->assertJsonPath('amount_due', (float) $booking->calculated_fare);
+    }
+
+    /** Phase 38.1 */
+    public function test_padala_receiver_gets_a_code_by_text_that_the_driver_enters_at_drop_off(): void
+    {
+        $sms = new class extends SmsService
+        {
+            /** @var list<array{0: string, 1: string}> */
+            public array $texts = [];
+
+            public function send(string $phoneNumber, string $message): bool
+            {
+                $this->texts[] = [$phoneNumber, $message];
+
+                return true;
+            }
+        };
+        $this->app->instance(SmsService::class, $sms);
+        $this->driver();
+        $nena = $this->passenger();
+        $res = $this->book($nena, ['kind' => 'PADALA', 'items' => 'Birthday cake', 'recipient_name' => 'Ana Reyes', 'recipient_phone' => '09171234567'])->assertCreated();
+        $code = $res->json('booking.errand.delivery_code');
+        $this->assertMatchesRegularExpression('/^\d{4}$/', (string) $code);
+        $booking = Booking::with('errand')->findOrFail($res->json('booking.id'));
+        $this->assertSame([], $sms->texts, 'No text until the parcel is picked up.');
+
+        // The driver never sees the code: not in the offer, not on the trip.
+        $offer = DispatchLog::where('booking_id', $booking->id)->whereNull('outcome')->firstOrFail();
+        $driver = User::findOrFail($offer->driver_id);
+        $accepted = $this->as($driver)->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        $this->assertStringNotContainsString('delivery_code', $accepted->getContent());
+        $this->assertStringNotContainsString('delivery_code', $this->getJson('/api/v1/driver/trips/current')->assertOk()->getContent());
+
+        $pickup = $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => UploadedFile::fake()->image('cake.jpg')], ['Accept' => 'application/json'])->assertOk();
+        $this->assertStringNotContainsString('delivery_code', $pickup->getContent());
+        $this->assertCount(1, $sms->texts);
+        [$to, $text] = $sms->texts[0];
+        $this->assertSame('09171234567', $to);
+        $this->assertStringContainsString("code {$code}", $text);
+        $this->assertStringContainsString('Nena', $text);
+
+        $drop = fn (array $extra) => $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => UploadedFile::fake()->image('handover.jpg')] + $extra, ['Accept' => 'application/json']);
+        $drop([])->assertStatus(422)->assertJsonValidationErrors('delivery_code');
+        $wrong = $code === '0000' ? '1111' : '0000';
+        $drop(['delivery_code' => $wrong])->assertStatus(422)->assertJsonPath('reason', 'INVALID_DELIVERY_CODE');
+        $this->assertNull($booking->errand->fresh()->delivery_photo_path, 'A wrong code keeps no photo.');
+        $this->assertSame('BOARDED', $booking->fresh()->status);
+        foreach (range(2, 5) as $_) {
+            $drop(['delivery_code' => $wrong])->assertStatus(422);
+        }
+        $drop(['delivery_code' => $code])->assertStatus(429)->assertJsonPath('reason', 'PIN_LOCKED');
+
+        $this->travel(16)->minutes();
+        $drop(['delivery_code' => $code])->assertOk()->assertJsonPath('booking_status', 'COMPLETED');
+        $this->assertNotNull($booking->errand->fresh()->delivery_photo_path);
+    }
+
+    /** Phase 38.1: a padala booked before codes existed still finishes without one. */
+    public function test_an_older_padala_without_a_code_finishes_without_one(): void
+    {
+        $this->driver();
+        $nena = $this->passenger();
+        $res = $this->book($nena, ['kind' => 'PADALA', 'items' => 'Documents', 'recipient_name' => 'Ana Reyes', 'recipient_phone' => '09171234567'])->assertCreated();
+        $booking = Booking::with('errand')->findOrFail($res->json('booking.id'));
+        $booking->errand->update(['delivery_code' => null]);
+        $this->accept($booking);
+        $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => UploadedFile::fake()->image('box.jpg')], ['Accept' => 'application/json'])->assertOk();
+        $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => UploadedFile::fake()->image('handover.jpg')], ['Accept' => 'application/json'])->assertOk();
     }
 }

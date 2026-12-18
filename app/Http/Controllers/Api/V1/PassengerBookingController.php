@@ -254,7 +254,8 @@ class PassengerBookingController extends Controller
             'discount_amount_applied' => (float) $booking->discount_amount_applied,
             'reward_discount' => (float) $booking->reward_discount,
             'reward_points' => (int) $booking->reward_points,
-            'errand' => $booking->errand?->toApi($booking),
+            // Phase 38.1: the sender sees the padala's delivery code, to pass on if the text is late.
+            'errand' => $booking->errand ? $booking->errand->toApi($booking) + ['delivery_code' => $booking->errand->delivery_code] : null,
             'origin_risk_score' => $booking->origin_risk_score,
             'created_at' => $booking->created_at,
         ];

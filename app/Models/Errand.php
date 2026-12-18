@@ -19,6 +19,9 @@ class Errand extends Model
 
     protected $guarded = ['id'];
 
+    /** Phase 38.1: only the sender (in their app) and the receiver (by SMS) see the code. */
+    protected $hidden = ['delivery_code'];
+
     protected function casts(): array
     {
         return [
@@ -27,6 +30,7 @@ class Errand extends Model
             'item_cost' => 'decimal:2',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'delivery_code_sent_at' => 'datetime',
         ];
     }
 

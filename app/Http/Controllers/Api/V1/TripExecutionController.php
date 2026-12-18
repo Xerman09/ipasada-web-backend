@@ -137,6 +137,7 @@ class TripExecutionController extends Controller
         $errand = $errands->pickUp($booking, $request->file('photo'), isset($data['item_cost']) ? (float) $data['item_cost'] : null, $at);
         $this->logLate('errand_picked_up', $booking, $at);
         $this->logger->log('errand_picked_up', $booking, null, ['kind' => $errand->kind, 'item_cost' => $errand->item_cost]);
+        rescue(fn () => $errands->textDeliveryCode($booking, $errand), report: true);
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_BOARDED', $booking->fresh());
         $p = $booking->passenger;
         rescue(fn () => app(PushNotificationService::class)->send($p, Text::for($p, $errand->kind === 'PABILI' ? 'Your items are bought' : 'Your parcel is picked up'),
@@ -148,7 +149,10 @@ class TripExecutionController extends Controller
         return response()->json(['message' => 'Pickup photo saved. Errand on the way.', 'booking_status' => 'BOARDED', 'trip_status' => 'IN_PROGRESS', 'errand' => $errand->toApi($booking->fresh())]);
     }
 
-    /** POST /driver/bookings/{booking}/dropoff {photo?}: an errand needs a delivery photo (Phase 24). */
+    /**
+     * POST /driver/bookings/{booking}/dropoff {photo?, delivery_code?}: an errand needs a delivery
+     * photo (Phase 24), and a padala the receiver's code (Phase 38.1), checked before the photo is kept.
+     */
     public function dropoff(Request $request, Booking $booking, ErrandService $errands): JsonResponse
     {
         $trip = $this->tripOf($request, $booking);
@@ -156,6 +160,12 @@ class TripExecutionController extends Controller
         $request->validate(StepTime::rules());
         $at = StepTime::of($request, $booking->boarded_at);
         $errand = $booking->errand;
+        if ($errand && $errands->needsCode($errand)) {
+            $refused = $this->checkDeliveryCode($request, $booking, (string) $errand->delivery_code);
+            if ($refused) {
+                return $refused;
+            }
+        }
         if ($errand) {
             $request->validate(['photo' => ['required', 'image', 'max:8192']], ['photo.required' => 'Take a photo of the delivery first.']);
             $errand = $errands->deliver($booking, $request->file('photo'), $at);
@@ -252,6 +262,33 @@ class TripExecutionController extends Controller
     }
 
     /** Phase 40.1: a step saved on the phone without signal and sent later is noted, for disputes. */
+    /** Phase 38.1: the receiver's code, locked like the boarding PIN after too many wrong tries. */
+    private function checkDeliveryCode(Request $request, Booking $booking, string $code): ?JsonResponse
+    {
+        $data = $request->validate(
+            ['delivery_code' => ['required', 'string', 'regex:/^\d{4}$/']],
+            ['delivery_code.required' => 'Ask the receiver for the 4-digit code they got by text.', 'delivery_code.regex' => 'The delivery code is 4 digits.'],
+        );
+        $limiterKey = 'delivery-code:'.$booking->id;
+        if (RateLimiter::tooManyAttempts($limiterKey, self::MAX_PIN_ATTEMPTS)) {
+            return response()->json([
+                'message' => 'Too many wrong codes. Ask the sender to read the code from their iPasada app, then try again in '.ceil(RateLimiter::availableIn($limiterKey) / 60).' minute(s).',
+                'reason' => 'PIN_LOCKED',   // the rider app's offline queue shows this to the driver instead of retrying
+            ], 429);
+        }
+        if (! hash_equals($code, $data['delivery_code'])) {
+            RateLimiter::hit($limiterKey, 900);
+            if (RateLimiter::attempts($limiterKey) >= self::MAX_PIN_ATTEMPTS) {
+                $this->logger->log('delivery_code_locked', $booking, null, ['driver_id' => $request->user()->id]);
+            }
+
+            return response()->json(['message' => 'Wrong delivery code. Check it with the receiver.', 'reason' => 'INVALID_DELIVERY_CODE'], 422);
+        }
+        RateLimiter::clear($limiterKey);
+
+        return null;
+    }
+
     private function logLate(string $step, Booking|Trip $model, Carbon $at): void
     {
         $delay = StepTime::delay($at);

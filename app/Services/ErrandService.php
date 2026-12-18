@@ -73,10 +73,39 @@ class ErrandService
         ];
     }
 
-    /** Saves the errand with its booking (inside the booking's transaction). */
+    public function __construct(private readonly SmsService $sms) {}
+
+    /**
+     * Saves the errand with its booking (inside the booking's transaction). Phase 38.1: a padala
+     * gets a delivery code the receiver gives the driver at the drop-off.
+     */
     public function attach(Booking $booking, array $errand): Errand
     {
-        return Errand::create($errand + ['booking_id' => $booking->id]);
+        $code = $errand['kind'] === 'PADALA' ? str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
+
+        return Errand::create($errand + ['booking_id' => $booking->id, 'delivery_code' => $code]);
+    }
+
+    /**
+     * Phase 38.1: texts the receiver their code once the parcel is on its way (not at booking, so
+     * a cancelled padala never texts them). The receiver has no account, so the text is in both
+     * English and Filipino. The sender also sees the code in their app in case the text is late.
+     */
+    public function textDeliveryCode(Booking $booking, Errand $errand): void
+    {
+        if ($errand->kind !== 'PADALA' || ! $errand->delivery_code || $errand->delivery_code_sent_at || ! $errand->recipient_phone) {
+            return;
+        }
+        $sender = strtok((string) $booking->passenger?->full_name, ' ') ?: 'Someone';
+        $this->sms->send($errand->recipient_phone, "iPasada: {$sender} sent you a parcel by tricycle. Give the driver code {$errand->delivery_code} when you receive it. "
+            ."/ May padala si {$sender} para sa iyo. Ibigay ang code {$errand->delivery_code} sa driver pagdating nito.");
+        $errand->update(['delivery_code_sent_at' => now()]);
+    }
+
+    /** Phase 38.1: whether a padala needs a code at the drop-off (none for older bookings). */
+    public function needsCode(Errand $errand): bool
+    {
+        return $errand->kind === 'PADALA' && $errand->delivery_code !== null;
     }
 
     /**

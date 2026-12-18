@@ -58,6 +58,7 @@ class Booking extends Model
         return $this->belongsTo(Trip::class, 'trip_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function passenger(): BelongsTo
     {
         return $this->belongsTo(User::class, 'passenger_id');
@@ -79,6 +80,7 @@ class Booking extends Model
     }
 
     /** Phase 24: set when this booking is a pabili or padala. */
+    /** @return HasOne<Errand, $this> */
     public function errand(): HasOne
     {
         return $this->hasOne(Errand::class, 'booking_id');
