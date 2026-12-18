@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **On-call rota for late support requests (Phase 37.5).** New page: Support inbox â†’ On-call rota. Admins and support agents set who is on call each weekday and between which hours (Philippine time); the page shows who is on call now and how many hours a week have no one. When an iPasada request goes late, and again at the second alert, the person on call gets an email and a notification listing the requests, along with the support lead. If no one is on call, the lead's email says so. The Support inbox shows who is on call now.
+
 - **Late iPasada requests get a second alert (Phase 37.4).** When an iPasada support request passes its deadline, the support lead is emailed as before. If it is still open 4 hours later, a second alert goes out and the request's history shows "Still late: support lead told again" (staff only). The wait is `SUPPORT_SECOND_ALERT_HOURS` in Configuration. Passing a request to another team resets both alerts.
 
 - **TODA complaint deadlines pause at night and on holidays (Phase 37.2 and 37.3).** Decision: TODA officers answer by day, so a TODA's deadline now counts only open hours (7 AM to 8 PM by default) and skips the dates on a new holiday list. A ride complaint sent Friday morning with 48 hours is now due the following Tuesday evening, not Sunday morning. Configuration has `TODA_OPEN_HOUR`, `TODA_CLOSE_HOUR` and `SUPPORT_HOLIDAYS` (seeded with the fixed-date Philippine holidays; add Holy Week and other proclaimed days). Each town can set its own hours and add its own holidays, such as the fiesta, on the Towns page. iPasada's deadlines, including safety ones, still run around the clock.

@@ -37,6 +37,7 @@
             <div>
                 <h2 class="heading-6 text-ink">Requests from passengers and drivers</h2>
                 <p class="caption-5 text-muted">Safety concerns first, then by deadline. Ride problems go to the driver's TODA first; iPasada takes over if it runs late.</p>
+                <p class="caption-5 mt-1 text-muted">On call now: <span class="{{ $onCallNow ? 'font-semibold text-ink' : 'font-semibold text-brand-crimson' }}">{{ $onCallNow?->full_name ?? 'no one' }}</span> · <a href="{{ route('admin.support.on-call.index') }}" class="text-brand-sky hover:underline">On-call rota</a></p>
             </div>
             <nav class="flex flex-wrap gap-2" aria-label="Filter">
                 @foreach ([null => 'All open', 'LATE' => 'Late', 'IPASADA' => 'With iPasada', 'TODA' => 'With a TODA', 'IN_PROGRESS' => 'In progress', 'RESOLVED' => 'Resolved'] as $value => $label)

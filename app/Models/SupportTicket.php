@@ -34,8 +34,8 @@ class SupportTicket extends Model
         'REASSIGNED' => 'Passed to another team',
         'REMINDER' => 'Reminder: deadline near',
         'ESCALATED' => 'Late: iPasada support took over',
-        'LATE' => 'Late: flagged to the support lead',
-        'LATE_AGAIN' => 'Still late: support lead told again',
+        'LATE' => 'Late: flagged to the support lead and on call',
+        'LATE_AGAIN' => 'Still late: support lead and on call told again',
         'RATED' => 'Rated',
     ];
 

@@ -173,6 +173,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('live-map/feed', [LiveMapController::class, 'feed'])->name('live-map.feed');
 
         Route::get('support', [Admin\SupportTicketController::class, 'index'])->name('support.index');
+        // Phase 37.5: the on-call rota for late requests.
+        Route::get('support/on-call', [Admin\SupportOnCallController::class, 'index'])->name('support.on-call.index');
+        Route::post('support/on-call', [Admin\SupportOnCallController::class, 'store'])->name('support.on-call.store');
+        Route::delete('support/on-call/{shift}', [Admin\SupportOnCallController::class, 'destroy'])->whereUuid('shift')->name('support.on-call.destroy');
         Route::get('support/{ticket}', [Admin\SupportTicketController::class, 'show'])->whereUuid('ticket')->name('support.show');
         Route::post('support/{ticket}/reply', [Admin\SupportTicketController::class, 'reply'])->whereUuid('ticket')->name('support.reply');
         Route::post('support/{ticket}/hand-over', [Admin\SupportTicketController::class, 'handOver'])->whereUuid('ticket')->name('support.hand-over');

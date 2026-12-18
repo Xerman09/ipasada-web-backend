@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\ComplaintService;
+use App\Services\OnCallService;
 use App\Support\TownScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ class SupportTicketController extends Controller
 
     public const FILTERS = ['LATE', 'IPASADA', 'TODA', 'IN_PROGRESS', 'RESOLVED'];
 
-    public function index(Request $request, ComplaintService $complaints): View
+    public function index(Request $request, ComplaintService $complaints, OnCallService $onCall): View
     {
         $filter = in_array($request->query('status'), self::FILTERS, true) ? $request->query('status') : null;
 
@@ -47,6 +48,7 @@ class SupportTicketController extends Controller
             'lateCount' => $this->inTowns(SupportTicket::query(), $request)->where('status', '!=', 'RESOLVED')->where('due_at', '<', now())->count(),
             'reviews' => $complaints->openReviews(),
             'handled' => $this->handled(),
+            'onCallNow' => $onCall->current(),
         ]);
     }
 
