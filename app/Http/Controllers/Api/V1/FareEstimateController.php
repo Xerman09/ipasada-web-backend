@@ -14,6 +14,7 @@ use App\Services\FareCalculatorService;
 use App\Services\Payments\RidePaymentService;
 use App\Services\RoadRestrictionService;
 use App\Services\TodaAreaService;
+use App\Services\TravelTimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,8 @@ class FareEstimateController extends Controller
             'toda' => ['id' => $terminal->toda_id, 'name' => $terminal->toda_name],
             'terminal' => ['id' => $terminal->id, 'name' => $terminal->name, 'distance_meters' => (int) round((float) $terminal->meters), 'at_terminal' => $atTerminal],
             'distance_meters' => (int) round($this->fares->distanceMeters($pickup, $dropoff)),
+            // Phase 36.4: about how long the ride takes, from the town's past rides at this hour.
+            'trip_minutes' => app(TravelTimeService::class)->minutes($pickup, $dropoff, $terminal->town),
             'options' => $options,
             'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
             // Phase 33.3: GCash and Maya show on the fare sheet only when a gateway is connected.

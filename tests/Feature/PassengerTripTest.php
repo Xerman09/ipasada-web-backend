@@ -85,7 +85,10 @@ class PassengerTripTest extends TestCase
             ->assertJsonPath('trip.driver.first_name', 'Ramon')
             ->assertJsonPath('trip.driver.body_number', 'P-07')
             ->assertJsonPath('trip.driver.plate_number', '707-PTV')
-            ->assertJsonPath('trip.driver_location.latitude', 14.071);
+            ->assertJsonPath('trip.driver_location.latitude', 14.071)
+            // Phase 36.4: Ana is on board, so the estimate is to her drop-off: about 2.1 km at the
+            // starting 14 km/h (no past rides yet) is 9 minutes.
+            ->assertJsonPath('trip.eta', ['kind' => 'DROPOFF', 'minutes' => 9]);
 
         // Both picked up; Ben's drop-off (nearer) comes before Ana's.
         $stops = $res->json('trip.stops');

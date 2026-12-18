@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Arrival times learned from past rides (Phase 36.4).** A new `TravelTimeService` learns how fast tricycles really get around each town at each hour of the day. It uses finished rides from the last 60 days: the straight-line distance over the time from boarding to drop-off, taking the middle value and leaving out odd rides. An hour with fewer than 8 rides uses the town's all-day speed; a town without enough rides starts at 14 km/h. The passenger's trip now includes `eta` (minutes to the pickup, or to the drop-off once on board), and the fare estimate includes `trip_minutes`.
+
 - **Wheelchair rides wait for a driver who can take the wheelchair (Phase 36.3).** Decided: when drivers are in line but none is tagged for wheelchairs, the ride now waits (3 minutes by default, new setting `DISPATCH_WHEELCHAIR_WAIT_SECONDS`, 0 turns it off) and looks at the line again every 30 seconds. A tagged driver who joins gets it, even without the ride's other tags. When the wait is over, the first in line is asked as before. The ride doesn't wait if the TODA has no driver tagged for wheelchairs, since there's nobody to wait for. The booking reports `waiting_for_help` so the passenger app can say why it's taking longer.
 
 - **Fares above the town's ordinance stay refused (Phase 36.2).** Decided: a TODA fare request above the fare ordinance is refused, not lowered to the ceiling on its own, so the TODA always sees and approves the fare that goes live. A new test locks this in, including that every part over the ceiling is named, a fare exactly at the ceiling is fine, peak pricing stops at the town's cap and another town's ordinance doesn't count.

@@ -58,7 +58,9 @@ class FareEstimateTest extends TestCase
             ->assertJsonPath('options.IRIDE.available', true)
             ->assertJsonPath('options.WERIDE.trip_type', 'WERIDE')
             ->assertJsonPath('peak.active', false)
-            ->assertJsonPath('payment.upgrade_required', false);
+            ->assertJsonPath('payment.upgrade_required', false)
+            // Phase 36.4: 2.2 km at the starting 14 km/h (no past rides yet).
+            ->assertJsonPath('trip_minutes', 10);
 
         // 2.2 km: ₱15 for the first km plus ₱5 per km after (iRide), ₱12 + ₱3 per km (weRide).
         $this->assertEqualsWithDelta(21.12, $res->json('options.IRIDE.quote.total'), 0.2);

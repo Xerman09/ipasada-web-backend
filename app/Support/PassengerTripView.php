@@ -4,13 +4,18 @@ namespace App\Support;
 
 use App\Events\TripStatusChanged;
 use App\Models\Booking;
+use App\Models\Town;
 use App\Models\TripLocationTrack;
+use App\Services\TravelTimeService;
 use Illuminate\Support\Str;
 
 /**
  * The trip as the passenger sees it (Task 9.4): who is driving, where the tricycle is, the
  * 5-minute pickup wait, and on shared rides the order of stops. Other passengers' stops are
  * listed without their names or locations (RA 10173).
+ *
+ * Phase 36.4: eta is about how many minutes until the driver reaches the pickup (before boarding)
+ * or the drop-off (on board), from the driver's last GPS fix and the town's past ride speeds.
  */
 class PassengerTripView
 {
@@ -50,8 +55,25 @@ class PassengerTripView
                 'arrived_at' => $booking->driver_arrived_at->toIso8601String(),
                 'ends_at' => $booking->driver_arrived_at->copy()->addSeconds(TripStatusChanged::WAIT_SECONDS)->toIso8601String(),
             ] : null,
+            'eta' => self::eta($booking, $last),
             'stops' => self::stops($booking),
         ];
+    }
+
+    /** @return array{kind: string, minutes: int}|null */
+    private static function eta(Booking $booking, ?TripLocationTrack $last): ?array
+    {
+        $kind = match (true) {
+            $booking->status === 'ACCEPTED' && ! $booking->driver_arrived_at => 'PICKUP',
+            $booking->status === 'BOARDED' => 'DROPOFF',
+            default => null,
+        };
+        if (! $kind || ! $last) {
+            return null;
+        }
+        $to = $kind === 'PICKUP' ? $booking->pickup_location : $booking->dropoff_location;
+
+        return ['kind' => $kind, 'minutes' => app(TravelTimeService::class)->minutes($last->location, $to, Town::ofToda($booking->toda_id))];
     }
 
     /**
