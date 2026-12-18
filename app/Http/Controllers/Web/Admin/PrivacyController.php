@@ -108,6 +108,9 @@ class PrivacyController extends Controller
         $request->validate(['confirm' => ['required', 'in:ERASE']], ['confirm.in' => 'Type ERASE to confirm.', 'confirm.required' => 'Type ERASE to confirm.']);
         $user = $dataRequest->user;
         abort_unless($dataRequest->type === 'ERASURE' && $dataRequest->status === 'OPEN' && $user && ! $user->is_delete, 404);
+        if ($notHere = $erasure->portalBlocker($user)) {
+            return back()->withErrors(['confirm' => $notHere]);
+        }
 
         try {
             $erasure->erase($user);

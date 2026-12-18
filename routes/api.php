@@ -106,7 +106,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/{booking}/item-refund', [PassengerBookingController::class, 'itemRefund'])->whereUuid('booking')->middleware('throttle:5,60');
     });
     // The passenger's own account (Account tab).
-    Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:5,1']);
+    // Phase 41: drivers too (both app stores require in-app account deletion).
+    Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER', 'throttle:5,1']);
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::patch('/profile', [PassengerAccountController::class, 'update'])->middleware('throttle:20,1');
         Route::patch('/preferences', [PassengerAccountController::class, 'updatePreferences'])->middleware('throttle:30,1');

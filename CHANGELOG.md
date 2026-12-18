@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Drivers can delete their own account in the app (Phase 41).** Both app stores require it. A
+  driver confirms with their password, and it only works when their wallet is at exactly â‚±0,
+  nothing is still being paid to them, and they are not on a trip, in a terminal queue, holding
+  a scheduled ride or on hold. Each case tells them what to do first. Deleting signs them out
+  everywhere, blanks their personal details, frees their mobile number and their TODA body
+  number, and removes their vehicle and vehicle-care notes. Their license, papers, selfies,
+  trips, earnings and commissions are kept for safety reports and the law. The portal's privacy
+  request page still erases passenger accounts only.
+
 - **App releases now know where an app was installed from (Phase 41.5).** Each release is an APK
   download, a Google Play release or an App Store release. Apps installed from a store are only
   offered that store's releases and are sent to the store page, never to an APK, which Google Play

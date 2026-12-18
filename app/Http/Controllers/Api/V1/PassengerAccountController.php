@@ -183,7 +183,8 @@ class PassengerAccountController extends Controller
     }
 
     /**
-     * DELETE /me {password}: erases the passenger's account (RA 10173 right to erasure).
+     * DELETE /me {password}: erases the passenger's or (Phase 41) driver's account (RA 10173 right
+     * to erasure). Driver rules are in AccountErasureService.
      *
      * Signs out every device; removes saved places, trusted phones and emergency contacts;
      * blanks the name, birthday, sex, email and address; frees the mobile number for a new
