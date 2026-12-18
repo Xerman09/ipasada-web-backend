@@ -138,6 +138,12 @@
 @endsection
 
 @section('inspector')
+    @if ($isDispatcher)
+        <div class="card space-y-2 p-6">
+            <h2 class="heading-6 text-ink">Your bookings</h2>
+            <p class="body-6 text-muted">The Today list shows the rides you booked. Only you or your TODA president can cancel them. Riders who text to book are handled by the president.</p>
+        </div>
+    @else
     <form method="POST" action="{{ route('toda.bookings.codes') }}" class="card space-y-4 p-6">
         @csrf
         <div>
@@ -161,6 +167,7 @@
             <button class="btn-ghost w-full"><i class="ph ph-floppy-disk" aria-hidden="true"></i> Save codes</button>
         @endif
     </form>
+    @endif
 
     <div class="card space-y-2 p-6">
         <h2 class="heading-6 text-ink">TODA hotline</h2>

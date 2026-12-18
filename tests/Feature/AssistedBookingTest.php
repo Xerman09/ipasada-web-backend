@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AssistedBookingService;
 use App\Services\DataRetentionService;
+use App\Services\OtpService;
 use App\Services\SmsService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -107,6 +108,55 @@ class AssistedBookingTest extends TestCase
         $this->postJson("/api/v1/bookings/{$booking->id}/messages", ['body' => 'Nandito na po ako'])->assertStatus(409);
 
         $this->assertDatabaseHas('system_activity_logs', ['action' => 'assisted_booking_created']);
+    }
+
+    /** Phase 39.3 */
+    public function test_a_president_adds_dispatchers_who_only_book_rides(): void
+    {
+        $this->withoutVite();
+        $this->driver();
+        $this->actingAs($this->president)->get('/toda/dispatchers')->assertOk()->assertSee('No dispatchers yet');
+        $body = ['full_name' => 'Lorna Reyes', 'phone_number' => '+639171230001', 'password' => 'Terminal2026', 'password_confirmation' => 'Terminal2026'];
+        $this->post('/toda/dispatchers', ['password' => 'short'] + $body)->assertSessionHasErrors('password');
+        $this->post('/toda/dispatchers', ['phone_number' => $this->president->phone_number] + $body)->assertSessionHasErrors('phone_number');
+        $this->post('/toda/dispatchers', $body)->assertSessionHas('status');
+        $lorna = User::where('phone_number', '+639171230001')->sole();
+        $this->assertSame(UserRole::TODA_DISPATCHER, $lorna->role);
+        $this->assertSame($this->president->toda_id, $lorna->toda_id);
+        // The president's own walk-in booking.
+        $this->post('/toda/book', $this->walkIn(['contact_name' => 'Booked by president']))->assertSessionHas('status');
+        $this->get('/toda/dispatchers')->assertSee('Lorna Reyes')->assertSee('+639171230001');
+
+        // Lorna signs in with her password and the texted code, and lands on Book a ride.
+        $this->post('/logout');
+        $this->app['auth']->forgetGuards();
+        $this->post('/login', ['phone_number' => '+639171230001', 'password' => 'Terminal2026'])->assertRedirect('/login/verify');
+        $this->post('/login/verify', ['code' => OtpService::MOCK_CODE])->assertRedirect('/toda/book');
+        $this->assertAuthenticatedAs($lorna);
+        $this->get('/dashboard')->assertRedirect('/toda/book');
+        $this->get('/toda/book')->assertOk()->assertSee('Your bookings')->assertDontSee('Save codes')->assertDontSee('Driver vetting');
+        foreach (['/toda/queue', '/toda/fares', '/toda/dispatchers', '/toda/rides', '/admin/users', '/dashboard/queue'] as $page) {
+            $this->get($page)->assertForbidden();
+        }
+        $this->post('/toda/book/codes', ['codes' => []])->assertForbidden();
+
+        // She books, sees only her own rides, and cannot cancel the president's.
+        $this->driver(2);
+        $this->post('/toda/book', $this->walkIn(['contact_name' => 'Booked by Lorna']))->assertSessionHas('status');
+        $mine = Booking::where('contact_name', 'Booked by Lorna')->sole();
+        $this->assertSame($lorna->id, $mine->booked_by);
+        $this->getJson('/toda/book/feed')->assertOk()->assertJsonCount(1)->assertJsonPath('0.name', 'Booked by Lorna');
+        $theirs = Booking::where('contact_name', 'Booked by president')->sole();
+        $theirs->update(['status' => 'PENDING', 'trip_id' => null]);
+        $this->post("/toda/book/{$theirs->id}/cancel")->assertForbidden();
+
+        // Switched off: signed out at once.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->president)->post("/toda/dispatchers/{$lorna->id}/toggle")->assertSessionHas('status');
+        $this->assertFalse($lorna->fresh()->is_active);
+        $this->actingAs($lorna->fresh())->get('/toda/book')->assertForbidden();
+        $this->assertGuest();
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'toda_dispatcher_disabled']);
     }
 
     public function test_a_phoned_in_booking_goes_to_the_nearest_terminal_and_can_be_cancelled(): void

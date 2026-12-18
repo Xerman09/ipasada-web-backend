@@ -2,6 +2,8 @@
     $user = auth()->user();
     $isAdmin = $user->hasRole('SUPER_ADMIN', 'ADMIN');
     $isLgu = $user->hasRole('LGU');
+    // Phase 39.3: a dispatcher has one page.
+    $dispatcherNav = [['Bookings', [['Book a ride', 'toda.bookings.index', 'toda.bookings.*', 'ph-phone-call']]]];
     $lguNav = [
         ['Town', [
             ['Town overview', 'lgu.overview', 'lgu.overview', 'ph-buildings'],
@@ -12,7 +14,7 @@
             ['Monthly report', 'lgu.reports.monthly', 'lgu.reports.monthly*', 'ph-file-text'],
         ]],
     ];
-    $nav = $isLgu ? $lguNav : ($isAdmin
+    $nav = $user->hasRole('TODA_DISPATCHER') ? $dispatcherNav : ($isLgu ? $lguNav : ($isAdmin
         ? [
             ['Overview', [
                 ['Command center', 'dashboard', 'dashboard', 'ph-gauge'],
@@ -90,8 +92,9 @@
                 ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
                 ['Demand and service', 'toda.reports.service', 'toda.reports.service', 'ph-chart-bar'],
                 ['Monthly summary', 'toda.reports.monthly', 'toda.reports.monthly', 'ph-file-text'],
+                ['Dispatchers', 'toda.dispatchers.index', 'toda.dispatchers.*', 'ph-headset'],
             ]],
-        ]);
+        ]));
     if ($isAdmin) {
         // Staff roles (support, finance, compliance, marketing) only see their own pages.
         $nav = collect($nav)->map(fn ($g) => [$g[0], array_values(array_filter($g[1], fn ($i) => \App\Support\StaffAccess::allows($user, $i[1])))])

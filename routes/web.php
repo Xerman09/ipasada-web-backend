@@ -75,9 +75,9 @@ Route::get('/earnings-summary/{driver}/{year}', [DriverInsightsController::class
     ->whereUuid('driver')->whereNumber('year')->middleware(['signed', 'throttle:30,1'])->name('earnings.summary');
 
 /* ---------- Portal ---------- */
-Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(function () {
+Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPATCHER'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard/queue', [DashboardController::class, 'queue'])->name('dashboard.queue');
+    Route::get('/dashboard/queue', [DashboardController::class, 'queue'])->middleware('role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU')->name('dashboard.queue');
 
     /* Super Admin & Admin */
     Route::middleware(['role:SUPER_ADMIN,ADMIN', 'staff.area'])->prefix('admin')->name('admin.')->group(function () {
@@ -258,6 +258,15 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('restrictions', [Lgu\LguController::class, 'restrictions'])->name('restrictions');
     });
 
+    /* Book a ride: the TODA president and the TODA's dispatchers (Phase 39.3), hard-scoped to users.toda_id */
+    Route::middleware(['role:TODA_PRESIDENT,TODA_DISPATCHER', 'toda.scope'])->prefix('toda')->name('toda.')->group(function () {
+        Route::get('book', [Toda\AssistedBookingController::class, 'index'])->name('bookings.index');
+        Route::get('book/feed', [Toda\AssistedBookingController::class, 'feed'])->name('bookings.feed');
+        Route::post('book/quote', [Toda\AssistedBookingController::class, 'quote'])->name('bookings.quote');
+        Route::post('book', [Toda\AssistedBookingController::class, 'store'])->middleware('throttle:30,1')->name('bookings.store');
+        Route::post('book/{bookingId}/cancel', [Toda\AssistedBookingController::class, 'cancel'])->whereUuid('bookingId')->name('bookings.cancel');
+    });
+
     /* TODA President (hard-scoped to users.toda_id) */
     Route::middleware(['role:TODA_PRESIDENT', 'toda.scope'])->prefix('toda')->name('toda.')->group(function () {
         Route::get('queue', [Toda\TodaQueueMonitorController::class, 'index'])->name('queue.index');
@@ -306,12 +315,11 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::get('qr/{qr}/poster', [Toda\DestinationQrGeneratorController::class, 'poster'])->name('qr.poster');
         Route::delete('qr/{qr}', [Toda\DestinationQrGeneratorController::class, 'destroy'])->name('qr.destroy');
 
-        Route::get('book', [Toda\AssistedBookingController::class, 'index'])->name('bookings.index');
-        Route::get('book/feed', [Toda\AssistedBookingController::class, 'feed'])->name('bookings.feed');
-        Route::post('book/quote', [Toda\AssistedBookingController::class, 'quote'])->name('bookings.quote');
-        Route::post('book', [Toda\AssistedBookingController::class, 'store'])->middleware('throttle:30,1')->name('bookings.store');
-        Route::post('book/{bookingId}/cancel', [Toda\AssistedBookingController::class, 'cancel'])->whereUuid('bookingId')->name('bookings.cancel');
         Route::post('book/codes', [Toda\AssistedBookingController::class, 'codes'])->name('bookings.codes');
+        // Phase 39.3: terminal staff who book rides for the TODA.
+        Route::get('dispatchers', [Toda\DispatcherController::class, 'index'])->name('dispatchers.index');
+        Route::post('dispatchers', [Toda\DispatcherController::class, 'store'])->name('dispatchers.store');
+        Route::post('dispatchers/{dispatcherId}/toggle', [Toda\DispatcherController::class, 'toggle'])->whereUuid('dispatcherId')->name('dispatchers.toggle');
 
         Route::get('incentives', [IncentiveManagerController::class, 'index'])->name('incentives.index');
         Route::post('incentives', [IncentiveManagerController::class, 'store'])->name('incentives.store');

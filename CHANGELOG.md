@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **TODA dispatchers (Phase 39.3).** A TODA president can now add terminal staff under Operations â†’ Dispatchers: name, phone and password, up to 10 per TODA. A dispatcher signs in like a president (password plus a texted code) but only sees Book a ride, and only the rides they booked themselves. They can't open the queue, fares, drivers or any admin page. The president can switch a dispatcher off at any time, which also signs them out. Walk-in riders can now be booked by the staff at the bay, not only by the president.
+
 - **Fix: the budget month and points expiry (Phase 38 follow-up).**
   - The monthly budgets now count the Philippine calendar month. Before, rides in the last 8 hours of a month were counted in the next month, and the totals did not match the Promos page.
   - Cancelling a ride that used points now gives the points back with their original age. Before, a cancelled ride made old points look newly earned, so booking and cancelling could keep points from ever expiring.

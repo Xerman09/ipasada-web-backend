@@ -23,7 +23,7 @@ class LoginController extends Controller
      * Only these roles may sign in to the web portal. Drivers and passengers use the app.
      * Sign-in has two steps: the password, then a 6-digit code texted to the account's phone.
      */
-    private const PORTAL_ROLES = [UserRole::SUPER_ADMIN, UserRole::ADMIN, UserRole::TODA_PRESIDENT, UserRole::LGU];
+    private const PORTAL_ROLES = [UserRole::SUPER_ADMIN, UserRole::ADMIN, UserRole::TODA_PRESIDENT, UserRole::LGU, UserRole::TODA_DISPATCHER];
 
     /** Session key for an account that passed the password and still needs the texted code. */
     private const PENDING = 'login.pending';
@@ -106,6 +106,13 @@ class LoginController extends Controller
         Auth::login($user, $remember);
         $request->session()->regenerate();
         $logger->log('portal_login', $user, null, ['two_step' => true]);
+
+        // Phase 39.3: a dispatcher's portal is Book a ride.
+        if ($user->hasRole('TODA_DISPATCHER')) {
+            $request->session()->forget('url.intended');
+
+            return redirect()->route('toda.bookings.index');
+        }
 
         return redirect()->intended(route('dashboard'));
     }

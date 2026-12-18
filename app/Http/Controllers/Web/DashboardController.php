@@ -40,6 +40,10 @@ class DashboardController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
+        // Phase 39.3: a dispatcher only books rides.
+        if ($request->user()->hasRole('TODA_DISPATCHER')) {
+            return redirect()->route('toda.bookings.index');
+        }
         // Phase 25: a town official starts on the town overview.
         if ($request->user()->hasRole('LGU')) {
             return redirect()->route('lgu.overview');

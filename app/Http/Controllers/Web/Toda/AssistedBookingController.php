@@ -35,7 +35,8 @@ class AssistedBookingController extends Controller
         return view('toda.bookings.index', [
             'terminals' => Terminal::where('toda_id', $todaId)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'sms_code', 'location']),
             'landmarks' => DestinationQrCode::where('toda_id', $todaId)->where('qr_type', 'DESTINATION_LANDMARK')->orderBy('landmark_name')->get(['id', 'landmark_name', 'destination_location']),
-            'feed' => $this->rows($todaId),
+            'feed' => $this->rows($todaId, $this->bookedBy($request)),
+            'isDispatcher' => $request->user()->hasRole('TODA_DISPATCHER'),
             'smsEnabled' => filled(config('services.sms_inbound.secret')),
         ]);
     }
@@ -43,7 +44,7 @@ class AssistedBookingController extends Controller
     /** JSON for the "Today" list, polled every 10 seconds. */
     public function feed(Request $request): JsonResponse
     {
-        return response()->json($this->rows($request->user()->toda_id));
+        return response()->json($this->rows($request->user()->toda_id, $this->bookedBy($request)));
     }
 
     /** Fare preview for the form. */
@@ -104,6 +105,8 @@ class AssistedBookingController extends Controller
     {
         $booking = Booking::findOrFail($bookingId);
         abort_unless($booking->booking_channel !== 'APP' && $this->inToda($booking, $request->user()->toda_id), 404);
+        // Phase 39.3: a dispatcher cancels only the rides they booked.
+        abort_if(($by = $this->bookedBy($request)) && $booking->booked_by !== $by, 403, 'Only the president or the dispatcher who booked it can cancel this ride.');
 
         try {
             $this->bookings->cancel($request->user(), $booking);
@@ -148,13 +151,20 @@ class AssistedBookingController extends Controller
         return $toda && $booking->passenger_id === $this->bookings->walkInAccount($toda)->id;
     }
 
+    /** Phase 39.3: a dispatcher sees and cancels only their own bookings; the president sees all. */
+    private function bookedBy(Request $request): ?string
+    {
+        return $request->user()->hasRole('TODA_DISPATCHER') ? $request->user()->id : null;
+    }
+
     /** Today's rides booked for people without the app, newest first. */
-    private function rows(string $todaId): array
+    private function rows(string $todaId, ?string $bookedBy = null): array
     {
         $account = $this->bookings->walkInAccount(Toda::findOrFail($todaId));
 
         return Booking::with('trip.driver:id,full_name', 'trip.vehicle:id,plate_number')
             ->where('passenger_id', $account->id)->where('created_at', '>=', today())
+            ->when($bookedBy, fn ($q) => $q->where('booked_by', $bookedBy))
             ->latest()->limit(50)->get()
             ->map(fn (Booking $b) => [
                 'id' => $b->id,

@@ -8,10 +8,11 @@ use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Hard tenant scoping for TODA_PRESIDENT users.
+ * Hard tenant scoping for TODA_PRESIDENT and TODA_DISPATCHER users.
  *
  * - The user must be assigned to a TODA (users.toda_id).
  * - Every route-bound model must belong to that TODA, either through its own
@@ -22,6 +23,12 @@ class EnsureTodaScope
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
+        // Phase 39.3: an account switched off (a dispatcher let go) is signed out at once.
+        if ($user && ! $user->is_active) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            abort(403, 'This account was switched off. Ask your TODA president.');
+        }
         $todaId = $user?->toda_id;
 
         if (! $todaId || ! ($toda = Toda::find($todaId))) {
