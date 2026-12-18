@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Roads where tricycles may not stop, for the apps' maps (Phase 36.1).** The town info the apps load (`/me/town`) now lists the town's no-stop roads that are in force, with their shape and reason. The passenger app draws them on the booking map and the driver app gets a map and list of them.
+
 - **Ride offers by SMS when the driver app has no signal (Phase 40.4).** When a ride is offered to
   a driver whose app has sent nothing (no queue heartbeat, no GPS fix) for 60 seconds, the offer
   is also texted to the driver with a 4-digit code. The driver replies `OO 1234` to take the ride

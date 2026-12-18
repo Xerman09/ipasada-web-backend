@@ -10,6 +10,7 @@ use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\FareOrdinance;
 use App\Models\PassengerProfile;
+use App\Models\RoadRestriction;
 use App\Models\SupportTicket;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
@@ -33,7 +34,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use MatanYadaev\EloquentSpatial\Objects\LineString;
 use MatanYadaev\EloquentSpatial\Objects\Point;
+use MatanYadaev\EloquentSpatial\Objects\Polygon;
 use Tests\TestCase;
 
 /** Phase 28: several towns on one system, each with its own status and settings. */
@@ -251,6 +254,24 @@ class TownsTest extends TestCase
         // No terminals yet: nothing to save.
         Terminal::query()->delete();
         $this->getJson('/api/v1/me/town')->assertOk()->assertJsonPath('town.area', null);
+    }
+
+    /** Phase 36.1: the town's roads where tricycles may not stop, for both apps' maps. */
+    public function test_my_town_lists_the_roads_where_tricycles_may_not_stop(): void
+    {
+        $driver = $this->waitingDriver();
+        $box = fn (float $lat) => new Polygon([new LineString([
+            new Point($lat, 121.0, 4326), new Point($lat, 121.01, 4326), new Point($lat + 0.01, 121.01, 4326), new Point($lat, 121.0, 4326),
+        ], 4326)], 4326);
+        RoadRestriction::create(['lgu_municipality' => self::TOWN, 'name' => 'National highway', 'reason' => 'Ordinance 12', 'area' => $box(14.0)]);
+        RoadRestriction::create(['lgu_municipality' => self::TOWN, 'name' => 'Old closure', 'area' => $box(14.1), 'ends_at' => now()->subDay()]);
+        RoadRestriction::create(['lgu_municipality' => self::TOWN, 'name' => 'Switched off', 'area' => $box(14.2), 'is_active' => false]);
+        RoadRestriction::create(['lgu_municipality' => 'Another Town', 'name' => 'Elsewhere', 'area' => $box(14.3)]);
+
+        $list = $this->actingAs($driver, 'sanctum')->getJson('/api/v1/me/town')->assertOk()->json('town.restrictions');
+        $this->assertCount(1, $list);
+        $this->assertSame(['National highway', 'Ordinance 12', true], [$list[0]['name'], $list[0]['reason'], $list[0]['in_force']]);
+        $this->assertEqualsWithDelta([[14.0, 121.0], [14.0, 121.01], [14.01, 121.01]], $list[0]['points'], 0.000001);
     }
 
     public function test_drivers_and_passengers_see_their_towns_hotline(): void
