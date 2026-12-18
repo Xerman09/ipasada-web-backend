@@ -159,6 +159,42 @@ class LguDashboardTest extends TestCase
         $this->actingAs($lgu)->get('/town/fares')->assertDontSee('Above:');
     }
 
+    /**
+     * Phase 36.2 decision (2026-12-18): a fare request above the ordinance is refused, never cut
+     * down to the ceiling on its own. The TODA is told every part that goes over and fixes it.
+     */
+    public function test_fares_above_the_ordinance_are_refused_not_cut_down(): void
+    {
+        $president = User::factory()->role(UserRole::TODA_PRESIDENT)->create(['toda_id' => $this->toda->id]);
+        $ordinance = ['ordinance_number' => '2026-020', 'base_distance_meters' => 1000, 'effective_from' => '2026-12-01'];
+        FareOrdinance::create([...$ordinance, 'lgu_municipality' => 'Sample Municipality', 'trip_type' => 'IRIDE', 'base_fare' => 15, 'per_km_rate' => 5, 'night_differential_fee' => 5, 'max_peak_multiplier' => 1.5]);
+        // A cheaper town's ordinance does not apply to this TODA.
+        FareOrdinance::create([...$ordinance, 'lgu_municipality' => 'Far Town', 'trip_type' => 'IRIDE', 'base_fare' => 8, 'per_km_rate' => 2, 'night_differential_fee' => 0, 'max_peak_multiplier' => 1]);
+        $before = FareRule::where('toda_id', $this->toda->id)->orderBy('trip_type')->get(['trip_type', 'base_fare', 'per_km_rate', 'night_differential_fee'])->toArray();
+        $fares = fn (array $iride, array $weride = []) => ['fares' => [
+            'IRIDE' => [...['base_fare' => 15, 'base_distance_meters' => 1000, 'per_km_rate' => 5, 'night_differential_fee' => 5, 'is_active' => 1], ...$iride],
+            'WERIDE' => [...['base_fare' => 12, 'base_distance_meters' => 1000, 'per_km_rate' => 3, 'night_differential_fee' => 3, 'is_active' => 1], ...$weride],
+        ]];
+
+        // Two parts over: refused, both named, nothing saved or lowered.
+        $this->actingAs($president)->put('/toda/fares', $fares(['per_km_rate' => 6, 'night_differential_fee' => 7]))->assertSessionHasErrors('fare');
+        $error = session('errors')->first('fare');
+        $this->assertStringContainsString('per km ₱6.00 is above the ordinance\'s ₱5.00', $error);
+        $this->assertStringContainsString('night fee ₱7.00 is above the ordinance\'s ₱5.00', $error);
+        $this->assertSame(0, FareChangeRequest::count());
+        $this->assertSame($before, FareRule::where('toda_id', $this->toda->id)->orderBy('trip_type')->get(['trip_type', 'base_fare', 'per_km_rate', 'night_differential_fee'])->toArray());
+
+        // Exactly at the ceiling is fine; weRide has no ordinance, so it is not limited.
+        $this->put('/toda/fares', $fares(['base_fare' => 15, 'per_km_rate' => 5], ['base_fare' => 20]))->assertSessionHas('status');
+        $sent = FareChangeRequest::sole();
+        $this->assertEquals(20, $sent->proposed['WERIDE']['base_fare'], 'sent as asked, not changed');
+
+        // Peak pricing up to the cap only.
+        $this->post('/toda/fares/peak-hours', ['day_of_week' => 1, 'start_time' => '07:00', 'end_time' => '09:00', 'multiplier' => 1.5])->assertSessionHas('status');
+        $this->post('/toda/fares/peak-hours', ['day_of_week' => 2, 'start_time' => '07:00', 'end_time' => '09:00', 'multiplier' => 1.6])->assertSessionHasErrors('fare');
+        $this->assertStringContainsString('up to 1.5x only', session('errors')->first('fare'));
+    }
+
     public function test_pickups_and_drop_offs_on_a_restricted_road_are_refused_while_it_is_in_force(): void
     {
         $t = Terminal::firstOrFail()->location;

@@ -13,6 +13,9 @@ use Illuminate\Support\Collection;
  * charges more at any point: a higher flag-down, per-km or night fee, a shorter distance covered
  * by the flag-down, or a peak multiplier above what the ordinance allows. New fare requests above
  * it are refused; fares already above it are flagged for the town and the admins.
+ *
+ * Phase 36.2 decision (2026-12-18): keep refusing. A request above the ceiling is never cut down
+ * on its own; the TODA is told every part that goes over and sends a corrected one.
  */
 class FareOrdinanceService
 {

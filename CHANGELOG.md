@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Fares above the town's ordinance stay refused (Phase 36.2).** Decided: a TODA fare request above the fare ordinance is refused, not lowered to the ceiling on its own, so the TODA always sees and approves the fare that goes live. A new test locks this in, including that every part over the ceiling is named, a fare exactly at the ceiling is fine, peak pricing stops at the town's cap and another town's ordinance doesn't count.
+
 - **Roads where tricycles may not stop, for the apps' maps (Phase 36.1).** The town info the apps load (`/me/town`) now lists the town's no-stop roads that are in force, with their shape and reason. The passenger app draws them on the booking map and the driver app gets a map and list of them.
 
 - **Ride offers by SMS when the driver app has no signal (Phase 40.4).** When a ride is offered to
