@@ -7,6 +7,7 @@ use App\Models\DriverIncentive;
 use App\Models\DriverTodaMembership;
 use App\Models\DriverWallet;
 use App\Models\IncentiveAward;
+use App\Models\Town;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Support\Text;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class IncentiveService
 {
-    public function __construct(private readonly PushNotificationService $push, private readonly ActivityLoggerService $logger) {}
+    public function __construct(private readonly PushNotificationService $push, private readonly ActivityLoggerService $logger, private readonly RewardBudgetService $budget) {}
 
     /** @return list<string> the TODAs the driver currently drives for */
     public function todaIdsOf(string $driverId): array
@@ -132,6 +133,11 @@ class IncentiveService
         if (IncentiveAward::where(['incentive_id' => $incentive->id, 'driver_id' => $driverId, 'period_key' => $key])->exists()) {
             return null;
         }
+        // Phase 38.4: iPasada's bonus budget for the month is used up (TODA-funded bonuses go on).
+        $town = Town::ofToda($todaId);
+        if ($incentive->funded_by === 'IPASADA' && $this->budget->reached('BONUSES', $town)) {
+            return null;
+        }
 
         try {
             $award = DB::transaction(function () use ($incentive, $driverId, $todaId, $key, $bookingId) {
@@ -161,6 +167,9 @@ class IncentiveService
         }
 
         $this->logger->log('incentive_awarded', $award, null, ['incentive_id' => $incentive->id, 'kind' => $incentive->kind, 'amount' => (float) $incentive->amount]);
+        if ($incentive->funded_by === 'IPASADA') {
+            $this->budget->afterSpend('BONUSES', $town);
+        }
         if ($incentive->kind !== 'BOOST') {
             $peso = '₱'.number_format((float) $incentive->amount, 2);
             rescue(function () use ($driverId, $incentive, $peso) {

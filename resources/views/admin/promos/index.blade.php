@@ -6,6 +6,7 @@
 
 @section('content')
     <div class="space-y-6">
+        <x-budget-bar kind="DISCOUNTS" />
         <div class="grid gap-4 sm:grid-cols-3">
             @foreach ([
                 ['Discounts paid this month', '₱'.number_format($stats['discounts'], 2), 'ph-hand-coins', $stats['rides'].' '.Str::plural('ride', $stats['rides']).'; iPasada pays each one into the driver’s wallet'],

@@ -20,9 +20,11 @@ use App\Models\RewardPointEntry;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
+use App\Models\Town;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WalletTransaction;
+use App\Services\RewardBudgetService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -241,5 +243,47 @@ class PassengerRewardsTest extends TestCase
         $dina = $this->passenger('Dina Lim');
         $this->travel(15)->days();
         $this->as($dina)->postJson('/api/v1/passenger/rewards/referral', ['code' => $code])->assertStatus(422);
+    }
+
+    /** Phase 38.4 */
+    public function test_a_used_up_discount_budget_stops_new_rewards_but_honours_what_is_held(): void
+    {
+        config(['mail.default' => 'array', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        SystemConfiguration::updateOrCreate(['key' => 'REWARD_MONTHLY_BUDGET'], ['value' => '20']);
+        PromoCode::create(['code' => 'XMAS', 'description' => 'Christmas', 'amount_off' => 5, 'valid_days' => 30, 'is_active' => true, 'starts_at' => now()]);
+        $liza = $this->passenger();
+        RewardPointEntry::create(['passenger_id' => $liza->id, 'points' => 200, 'reason' => 'ADJUST', 'note' => 'Test']);
+        $held = PassengerVoucher::create(['passenger_id' => $liza->id, 'source' => 'PROMO', 'label' => 'Held', 'amount_off' => 5, 'expires_at' => now()->addDays(10)]);
+        $this->assertFalse(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Sample Municipality'));
+
+        [$booking] = $this->bookAndRide($liza, ['use_points' => true]);
+        $this->assertSame(20.0, (float) $booking->fresh()->reward_discount);
+        $this->assertSame(20.0, RewardBudgetService::spent('DISCOUNTS'));
+        $this->assertTrue(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Sample Municipality'));
+        $this->assertFalse(RewardPointEntry::where('booking_id', $booking->id)->where('reason', 'EARN')->exists(), 'No new points once the budget is used.');
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'reward_budget_100']);
+
+        // New promo claims stop; the voucher Liza already holds still works.
+        $this->as($liza)->postJson('/api/v1/passenger/rewards/promo', ['code' => 'XMAS'])->assertStatus(422)
+            ->assertJsonPath('message', 'Promos are paused for the rest of the month. Try again on the 1st.');
+        $this->bookAndRide($liza, ['voucher_id' => $held->id]);
+        $this->assertSame('USED', $held->fresh()->status);
+
+        $admin = User::create(['full_name' => 'Ana Admin', 'phone_number' => '+639005999999', 'password' => 'unused-password', 'role' => UserRole::ADMIN]);
+        $this->withoutVite()->actingAs($admin)->get('/admin/promos')->assertOk()->assertSee('Monthly budget for passenger discounts')->assertSee('Used up');
+
+        // A town budget counts only that town's rides.
+        Town::updateOrCreate(['name' => 'Sample Municipality'], ['status' => 'ACTIVE', 'settings' => ['REWARD_MONTHLY_BUDGET' => '100']]);
+        $this->assertSame(25.0, RewardBudgetService::spent('DISCOUNTS', 'Sample Municipality'));
+        $this->assertSame(0.0, RewardBudgetService::spent('DISCOUNTS', 'Other Town'));
+        SystemConfiguration::where('key', 'REWARD_MONTHLY_BUDGET')->update(['value' => '0']);
+        $this->assertFalse(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Sample Municipality'));
+        Town::where('name', 'Sample Municipality')->update(['settings' => ['REWARD_MONTHLY_BUDGET' => '25']]);
+        $this->assertTrue(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Sample Municipality'));
+        $this->assertFalse(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Other Town'));
+
+        // A new month starts fresh.
+        $this->travelTo(Carbon::parse('2027-01-01 08:00:00', 'Asia/Manila'));
+        $this->as($liza)->postJson('/api/v1/passenger/rewards/promo', ['code' => 'XMAS'])->assertCreated();
     }
 }

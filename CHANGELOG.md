@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Monthly budgets for discounts and driver bonuses (Phase 38.4).** There are two new settings in Configuration: `REWARD_MONTHLY_BUDGET` for passenger discounts and `BONUS_MONTHLY_BUDGET` for driver bonuses iPasada funds. A town can also set its own on the Towns page. Both start at 0, which means no limit. When a budget is used up for the month:
+  - New promo claims, referral gifts and reward points stop until the 1st. Vouchers and points passengers already hold still work, so spending can go over the budget by what is already held.
+  - iPasada-funded bonuses stop. TODA-funded bonuses go on.
+  - The operator gets an email at 80% and at 100%, once a month for each budget.
+  - The Promos and Incentives pages show a bar with how much of the budget is used.
+
+  This keeps rewards from costing more than planned.
+
 - **Each TODA sets its own pabili limit (Phase 38.3).** On the TODA portal's Fares page, a president can set the most a passenger may ask their drivers to spend on pabili items, up to iPasada's â‚±1,000 limit (ERRAND_MAX_BUDGET). The passenger app's fare sheet shows that TODA's limit, and a bigger budget is refused when booking. Leaving it empty uses iPasada's limit. This matters because drivers pay the store with their own money first.
 
 - **Pabili item refunds (Phase 38.2).** Within 3 days of a pabili delivery, the passenger can ask for the item cost back (wrong items, some missing, damaged, or not delivered), up to what the receipt said. Admins see the requests at the top of Adjustments and refunds, next to the receipt and delivery photos. They decline with a reason, or approve and choose who pays: the driver (taken from their wallet) or iPasada. The passenger is paid back by GCash or cash outside the app, and the reference is kept. Big refunds wait for a second admin like other money changes; if that admin rejects it, the request goes back to the queue. Passenger history and booking details show the refund's status.

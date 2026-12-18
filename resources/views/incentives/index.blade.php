@@ -10,6 +10,9 @@
 
 @section('content')
     <div class="space-y-6">
+        @if ($isAdmin)
+            <x-budget-bar kind="BONUSES" />
+        @endif
         @php
             $stats = [['Running now', $incentives->filter->isRunning()->count(), 'ph-lightning'], ['Earned this month', '₱'.number_format($monthTotal, 2), 'ph-coins']];
             if (! $isAdmin) {

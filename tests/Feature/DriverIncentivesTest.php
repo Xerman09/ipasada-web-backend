@@ -11,6 +11,7 @@ use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\DriverWallet;
 use App\Models\IncentiveAward;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\Trip;
 use App\Models\User;
@@ -18,6 +19,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleCareItem;
 use App\Models\WalletTransaction;
 use App\Services\PushNotificationService;
+use App\Services\RewardBudgetService;
 use App\Services\VehicleCareService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -216,5 +218,25 @@ class DriverIncentivesTest extends TestCase
         $push->shouldReceive('send')->twice()->andReturnTrue();
         $this->assertSame(2, app(VehicleCareService::class)->sendReminders());
         $this->assertSame(0, app(VehicleCareService::class)->sendReminders());
+    }
+
+    /** Phase 38.4 */
+    public function test_ipasada_bonuses_stop_when_the_monthly_budget_is_used_up(): void
+    {
+        config(['mail.default' => 'array', 'operations.alerts.email' => 'ops@example.test', 'operations.alerts.always' => true]);
+        SystemConfiguration::updateOrCreate(['key' => 'BONUS_MONTHLY_BUDGET'], ['value' => '10']);
+        $admin = $this->admin();
+        $this->actingAs($admin)->post('/admin/incentives', ['kind' => 'BOOST', 'name' => 'Rainy morning', 'amount' => 5, 'run_for_hours' => 2])->assertSessionHasNoErrors();
+
+        [$a, $b, $c] = $this->passengers(3);
+        $this->asDriver()->postJson("/api/v1/driver/bookings/{$a->id}/dropoff")->assertOk()->assertJsonPath('bonus', 5);
+        $this->assertDatabaseMissing('system_activity_logs', ['action' => 'reward_budget_80']);   // half used: no alert yet
+        $this->postJson("/api/v1/driver/bookings/{$b->id}/dropoff")->assertOk()->assertJsonPath('bonus', 5);
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'reward_budget_100']);
+        $this->postJson("/api/v1/driver/bookings/{$c->id}/dropoff")->assertOk()->assertJsonPath('bonus', 0);
+        $this->assertSame(10.0, RewardBudgetService::spent('BONUSES'));
+
+        $this->app['auth']->forgetGuards();
+        $this->withoutVite()->actingAs($admin)->get('/admin/incentives')->assertOk()->assertSee('Monthly budget for iPasada driver bonuses')->assertSee('Used up');
     }
 }

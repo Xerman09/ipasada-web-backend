@@ -46,7 +46,7 @@ class RewardService
     /** A friend's code can be entered this many days after signing up, before the first ride. */
     public const REFERRAL_ENTRY_DAYS = 14;
 
-    public function __construct(private readonly PushNotificationService $push, private readonly ActivityLoggerService $logger) {}
+    public function __construct(private readonly PushNotificationService $push, private readonly ActivityLoggerService $logger, private readonly RewardBudgetService $budget) {}
 
     /** Phase 35.5: a town's own value (points per ride) wins over the system setting. */
     public static function setting(string $key, ?string $town = null): int
@@ -126,6 +126,10 @@ class RewardService
             }
             if ($promo->new_riders_only && $this->hasCompletedRide($passenger->id)) {
                 throw new \DomainException('This promo is for first rides only.');
+            }
+            // Phase 38.4: the month's discount budget is used up.
+            if ($this->budget->reached('DISCOUNTS', Town::ofUser($passenger))) {
+                throw new \DomainException('Promos are paused for the rest of the month. Try again on the 1st.');
             }
             $promo->increment('uses_count');
             $expires = now()->addDays($promo->valid_days);
@@ -226,18 +230,22 @@ class RewardService
         }
         $discount = (float) $booking->reward_discount;
         $driverId = $booking->trip?->driver_id;
+        $town = Town::ofToda($booking->toda_id);
         if ($discount > 0 && $driverId) {
             $this->creditDriver($booking, $driverId, $discount);
+            $this->budget->afterSpend('DISCOUNTS', $town);   // Phase 38.4
         }
         if (($booking->booking_channel ?? 'APP') !== 'APP') {
             return;   // walk-ins and texts share one account, so they earn nothing
         }
+        // Phase 38.4: with the month's discount budget used up, no new points or referral gifts.
+        $stopped = $this->budget->reached('DISCOUNTS', $town);
 
-        $points = self::setting('REWARD_POINTS_PER_RIDE', Town::ofToda($booking->toda_id));
+        $points = $stopped ? 0 : self::setting('REWARD_POINTS_PER_RIDE', $town);
         if ($points > 0 && ! RewardPointEntry::where('booking_id', $booking->id)->where('reason', 'EARN')->exists()) {
             RewardPointEntry::create(['passenger_id' => $booking->passenger_id, 'points' => $points, 'reason' => 'EARN', 'booking_id' => $booking->id, 'note' => 'Completed ride']);
         }
-        $this->rewardReferral($booking);
+        $this->rewardReferral($booking, $stopped);
     }
 
     private function creditDriver(Booking $booking, string $driverId, float $amount): void
@@ -259,14 +267,14 @@ class RewardService
     }
 
     /** The friend's first completed ride: a voucher each, up to the referrer's monthly cap. */
-    private function rewardReferral(Booking $booking): void
+    private function rewardReferral(Booking $booking, bool $budgetReached = false): void
     {
         $referral = Referral::where('referred_id', $booking->passenger_id)->where('status', 'PENDING')->first();
         if (! $referral || Booking::where('passenger_id', $booking->passenger_id)->where('status', 'COMPLETED')->count() !== 1) {
             return;
         }
-        $amount = self::setting('REFERRAL_REWARD_PESOS');
-        $capped = Referral::where('referrer_id', $referral->referrer_id)->where('status', 'REWARDED')
+        $amount = $budgetReached ? 0 : self::setting('REFERRAL_REWARD_PESOS');
+        $capped = $budgetReached || Referral::where('referrer_id', $referral->referrer_id)->where('status', 'REWARDED')
             ->where('rewarded_at', '>=', now()->startOfMonth())->count() >= self::setting('REFERRAL_MONTHLY_CAP');
         $referral->update(['status' => $capped ? 'CAPPED' : 'REWARDED', 'booking_id' => $booking->id, 'rewarded_at' => now()]);
         if ($amount <= 0) {

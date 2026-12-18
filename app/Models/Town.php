@@ -50,6 +50,9 @@ class Town extends Model
         'TODA_CLOSE_HOUR' => ['TODA closes (hour)', ['nullable', 'integer', 'between:1,24'], 'Hour (1 to 24) TODA complaint deadlines stop counting each day.'],
         'SUPPORT_HOLIDAYS' => ['Town holidays', ['nullable', 'string', 'max:1000', 'regex:'.self::DATE_LIST], 'Extra days here when TODA deadlines pause, such as the town fiesta, added to the list in Configuration. Dates like 2027-01-20, separated by commas.'],
         'REWARD_POINTS_PER_RIDE' => ['Reward points per ride', ['nullable', 'integer', 'between:0,1000'], 'Points a passenger earns for each ride booked in the app here (0 turns points off in this town).'],
+        // Phase 38.4
+        'REWARD_MONTHLY_BUDGET' => ['Discount budget a month (₱)', ['nullable', 'integer', 'between:0,10000000'], 'Most iPasada pays for passenger discounts on rides here in a month. When reached, new promos, referral gifts and points stop here until the 1st. Empty or 0: only the system budget applies.'],
+        'BONUS_MONTHLY_BUDGET' => ['Driver bonus budget a month (₱)', ['nullable', 'integer', 'between:0,10000000'], 'Most iPasada pays for driver bonuses here in a month. When reached, new iPasada bonuses stop here until the 1st. Empty or 0: only the system budget applies.'],
         'STANDARD_PASSENGER_CAPACITY' => ['Passengers per tricycle', ['nullable', 'integer', 'between:1,6'], 'Most passengers on one shared (weRide) tricycle here, as the town ordinance allows.'],
     ];
 
