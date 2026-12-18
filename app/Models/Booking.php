@@ -41,6 +41,9 @@ class Booking extends Model
     {
         return [
             'calculated_fare' => 'decimal:2',
+            'fare_at_dropoff' => 'boolean',
+            'fare_ceiling' => 'decimal:2',
+            'fare_set_at' => 'datetime',
             'assistance' => 'array',
             'discount_amount_applied' => 'decimal:2',
             'reward_discount' => 'decimal:2',

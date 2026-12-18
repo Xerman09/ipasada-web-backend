@@ -10,6 +10,7 @@ use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
 use App\Services\ActivityLoggerService;
+use App\Services\DropoffFareService;
 use App\Services\ErrandService;
 use App\Services\IncentiveService;
 use App\Services\NoShowService;
@@ -153,12 +154,29 @@ class TripExecutionController extends Controller
      * POST /driver/bookings/{booking}/dropoff {photo?, delivery_code?}: an errand needs a delivery
      * photo (Phase 24), and a padala the receiver's code (Phase 38.1), checked before the photo is kept.
      */
-    public function dropoff(Request $request, Booking $booking, ErrandService $errands): JsonResponse
+    public function dropoff(Request $request, Booking $booking, ErrandService $errands, DropoffFareService $dropoffFares): JsonResponse
     {
         $trip = $this->tripOf($request, $booking);
         abort_unless($booking->status === 'BOARDED', 409, 'Only a passenger on board can be dropped off.');
         $request->validate(StepTime::rules());
         $at = StepTime::of($request, $booking->boarded_at);
+        // Phase 39.4: a text ride to an unknown place: the driver enters the fare, up to the limit.
+        if ($dropoffFares->needsFare($booking)) {
+            $data = $request->validate([
+                'fare' => ['nullable', 'numeric', 'min:0', 'max:5000'],
+                'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            ]);
+            $here = isset($data['latitude'], $data['longitude']) ? new Point((float) $data['latitude'], (float) $data['longitude'], 4326) : null;
+            if (! isset($data['fare'])) {
+                return response()->json(['message' => 'Enter the fare for this ride.', 'reason' => 'FARE_REQUIRED'] + $dropoffFares->limit($booking, $here), 422);
+            }
+            try {
+                $dropoffFares->setFare($booking, (float) $data['fare'], $here);
+            } catch (\DomainException $e) {
+                return response()->json(['message' => $e->getMessage(), 'reason' => 'FARE_TOO_HIGH'] + $dropoffFares->limit($booking, $here), 422);
+            }
+            $booking->refresh();
+        }
         $errand = $booking->errand;
         if ($errand && $errands->needsCode($errand)) {
             $refused = $this->checkDeliveryCode($request, $booking, (string) $errand->delivery_code);
@@ -186,6 +204,17 @@ class TripExecutionController extends Controller
             'bonus' => round((float) $bonuses->sum('amount'), 2),
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
         ]);
+    }
+
+    /** Phase 39.4: GET /driver/bookings/{booking}/fare-limit?latitude&longitude: the most the driver may charge now. */
+    public function fareLimit(Request $request, Booking $booking, DropoffFareService $dropoffFares): JsonResponse
+    {
+        $this->tripOf($request, $booking);
+        abort_unless($dropoffFares->needsFare($booking), 409, 'This ride already has its fare.');
+        $data = $request->validate(['latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180']]);
+        $here = isset($data['latitude'], $data['longitude']) ? new Point((float) $data['latitude'], (float) $data['longitude'], 4326) : null;
+
+        return response()->json($dropoffFares->limit($booking, $here) + ['minimum' => (float) $booking->calculated_fare]);
     }
 
     /**

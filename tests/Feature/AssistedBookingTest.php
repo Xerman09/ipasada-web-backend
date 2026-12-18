@@ -13,6 +13,7 @@ use App\Models\DriverTodaMembership;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\Town;
+use App\Models\TripLocationTrack;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AssistedBookingService;
@@ -235,6 +236,51 @@ class AssistedBookingTest extends TestCase
             $text('hi', '09190000000');
         }
         $text('hi', '09190000000')->assertOk()->assertJsonPath('reply', null);
+    }
+
+    /** Phase 39.4 */
+    public function test_a_text_ride_to_an_unknown_place_gets_its_fare_at_dropoff(): void
+    {
+        config(['services.sms_inbound.secret' => 's3cret']);
+        $this->terminal->update(['sms_code' => 'BAY1']);
+        $pedro = $this->driver();
+        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'])
+            ->assertJsonPath('reply', fn ($r) => str_contains($r, 'by distance, set when you get off'));
+        $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
+        $this->assertTrue($booking->fare_at_dropoff);
+        $quoted = (float) $booking->calculated_fare;
+
+        $this->sms->shouldReceive('send')->once()->with('+639181112222', Mockery::on(fn ($m) => str_contains($m, 'Fare by distance, from ₱')))->andReturnTrue();
+        $offer = DispatchLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->actingAs($pedro, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        $this->getJson('/api/v1/driver/trips/current')->assertJsonPath('trip.bookings.0.fare_at_dropoff', true);
+
+        // On board, then about 2.2 km along the GPS trail (more than the straight line).
+        $booking->refresh()->update(['status' => 'BOARDED', 'boarded_at' => now()->subMinutes(10)]);
+        $t = $this->terminal->location;
+        foreach ([[0, 0], [0.01, 0], [0.01, 0.0104]] as $i => [$dLat, $dLng]) {
+            TripLocationTrack::create(['trip_id' => $booking->trip_id, 'driver_id' => $pedro->id, 'location' => new Point($t->latitude + $dLat, $t->longitude + $dLng, 4326), 'recorded_at' => now()->subMinutes(9 - $i)]);
+        }
+        $limit = $this->getJson("/api/v1/driver/bookings/{$booking->id}/fare-limit")->assertOk()->json();
+        $this->assertEqualsWithDelta(2.2, $limit['distance_km'], 0.15);
+        $this->assertTrue($limit['from_gps']);
+        $this->assertGreaterThan($quoted, $limit['max']);
+        $this->assertSame($quoted, (float) $limit['minimum']);
+
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff")->assertStatus(422)->assertJsonPath('reason', 'FARE_REQUIRED');
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['fare' => $limit['max'] + 1])->assertStatus(422)->assertJsonPath('reason', 'FARE_TOO_HIGH');
+        $this->assertSame('BOARDED', $booking->fresh()->status);
+
+        $fare = $limit['max'] - 2;
+        $this->sms->shouldReceive('send')->once()->with('+639181112222', Mockery::on(fn ($m) => str_contains($m, 'Your fare is ₱'.number_format($fare, 0))))->andReturnTrue();
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['fare' => $fare])->assertOk()->assertJsonPath('fare', fn ($f) => (float) $f === (float) $fare);
+        $booking->refresh();
+        $this->assertSame('COMPLETED', $booking->status);
+        $this->assertSame((float) $fare, (float) $booking->calculated_fare);
+        $this->assertNotNull($booking->fare_set_at);
+        $this->assertSame(0, $booking->payments()->where('status', 'PENDING')->where('amount', '!=', $fare)->count());
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'dropoff_fare_set']);
+        $this->getJson("/api/v1/driver/bookings/{$booking->id}/fare-limit")->assertStatus(409);
     }
 
     public function test_text_codes_are_unique_and_contacts_are_cleared_after_the_retention_period(): void

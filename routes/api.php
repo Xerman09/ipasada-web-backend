@@ -239,6 +239,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/bookings/{booking}/pickup', [TripExecutionController::class, 'pickup'])->whereUuid('booking')->middleware('throttle:30,1');
         Route::post('/bookings/{booking}/errand-pickup', [TripExecutionController::class, 'errandPickup'])->whereUuid('booking')->middleware('throttle:30,1');
         Route::post('/bookings/{booking}/dropoff', [TripExecutionController::class, 'dropoff'])->whereUuid('booking');
+        Route::get('/bookings/{booking}/fare-limit', [TripExecutionController::class, 'fareLimit'])->whereUuid('booking');
         Route::post('/bookings/{booking}/no-show', [TripExecutionController::class, 'noShow'])->whereUuid('booking');
     });
 

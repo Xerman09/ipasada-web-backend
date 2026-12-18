@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Fare set at drop-off for text rides (Phase 39.4).** Someone who books by text to a place iPasada doesn't know no longer gets a made-up drop-off fare. The reply says the fare goes by distance and is set on arrival. At drop-off the driver types the fare. The server caps it at the town's ordinance fare for the distance actually driven, measured from the trip's GPS trail (or a straight line if the trail is thin), plus â‚±5 for rounding. If the town has no ordinance, the TODA's own fare is used. The passenger gets the final fare by SMS. This protects riders from overcharging without blocking honest drivers.
+
 - **TODA dispatchers (Phase 39.3).** A TODA president can now add terminal staff under Operations â†’ Dispatchers: name, phone and password, up to 10 per TODA. A dispatcher signs in like a president (password plus a texted code) but only sees Book a ride, and only the rides they booked themselves. They can't open the queue, fares, drivers or any admin page. The president can switch a dispatcher off at any time, which also signs them out. Walk-in riders can now be booked by the staff at the bay, not only by the president.
 
 - **Fix: the budget month and points expiry (Phase 38 follow-up).**

@@ -39,6 +39,8 @@ final class DriverBookingView
             // Phase 27: help the passenger asked for, as short labels for the driver.
             'assistance' => Assistance::forDriver($booking->assistance),
             'pickup_note' => $booking->pickup_note,
+            // Phase 39.4: the driver enters the fare at drop-off (GET fare-limit gives the most).
+            'fare_at_dropoff' => (bool) $booking->fare_at_dropoff && $booking->fare_set_at === null,
             'boarded_at' => $booking->boarded_at?->toIso8601String(),
             'dropped_off_at' => $booking->dropped_off_at?->toIso8601String(),
             'area' => $booking->origin_municipality,

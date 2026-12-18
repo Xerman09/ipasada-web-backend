@@ -134,7 +134,8 @@ class AssistedBookingService
             $driver = strtok((string) $booking->trip?->driver?->full_name, ' ') ?: 'Your driver';
             $plate = $booking->trip?->vehicle?->plate_number;
             $this->sms->send($booking->contact_phone, "iPasada: {$driver}".($plate ? " (plate {$plate})" : '').' is coming for your tricycle ride. '
-                ."Tell the driver your boarding PIN: {$booking->boarding_pin}. Fare ₱".number_format((float) $booking->calculated_fare, 0).', cash.');
+                ."Tell the driver your boarding PIN: {$booking->boarding_pin}. "
+                .($booking->fare_at_dropoff ? 'Fare by distance, from ₱'.number_format((float) $booking->calculated_fare, 0).', cash; we text it when you get off.' : 'Fare ₱'.number_format((float) $booking->calculated_fare, 0).', cash.'));
         } elseif ($state === 'CANCELLED') {
             $again = $booking->booking_channel === 'SMS' ? ' Text SAKAY and the terminal code to try again.' : '';
             $town = $booking->toda_id ? Toda::whereKey($booking->toda_id)->value('lgu_municipality') : null;
@@ -216,6 +217,8 @@ class AssistedBookingService
                 'pickup_address' => $terminal->name,
                 'dropoff_address' => $landmark?->landmark_name ?? ($place !== '' ? $place : null),
                 'pickup_note' => $landmark || $place === '' ? 'Booked by text.' : "Booked by text. Going to: {$place}",
+                // Phase 39.4: with no known place, the driver sets the fare at drop-off.
+                'fare_at_dropoff' => ! $landmark,
             ], $terminal);
         } catch (DispatchException $e) {
             // Phase 35.4: the town's hotline goes with every reply once the terminal (so the town) is known.
@@ -227,7 +230,7 @@ class AssistedBookingService
 
         $fare = '₱'.number_format((float) $booking->calculated_fare, 0);
 
-        return "iPasada: Finding you a tricycle at {$terminal->name}".($landmark ? " to {$landmark->landmark_name}, fare {$fare}" : ", fare from {$fare}")
+        return "iPasada: Finding you a tricycle at {$terminal->name}".($landmark ? " to {$landmark->landmark_name}, fare {$fare}" : ", fare from {$fare} by distance, set when you get off")
             .'. We will text you the driver and your PIN. Text CANCEL to cancel.'.self::hotline($town);
     }
 
