@@ -17,6 +17,7 @@
             'FREQUENT_PAIR' => $e['rides'].' finished rides together in '.$e['days'].' days · ₱'.number_format($e['fares'], 2).' in fares'.($e['discounts'] > 0 ? ', ₱'.number_format($e['discounts'], 2).' in discounts' : '').'. Could be a regular passenger, or fake trips.',
             'FAKE_GPS' => $e['mock_gps'].' mock-GPS and '.$e['impossible_jumps'].' impossible-jump attempts in '.$e['days'].' days, last '.\Carbon\Carbon::parse($e['last_at'])->diffForHumans().'.',
             'HIGH_RISK_BOOKINGS' => $e['bookings'].' bookings with a risk score of '.\App\Services\FraudScanService::RISK_SCORE.'+ in '.$e['days'].' days (average '.$e['average_score'].'), '.$e['no_shows'].' missed pickups, '.$e['cancelled'].' cancelled.',
+            'REFERRAL_BURST' => $e['signups'].' friends signed up with this passenger’s code within '.max(1, $e['hours']).' '.Str::plural('hour', max(1, $e['hours'])).', '.$e['rewarded'].' already rewarded'.($e['same_phone'] > 0 ? ', '.$e['same_phone'].' on the referrer’s own phone' : '').'. Could be fake accounts made for referral vouchers.',
             'PAYMENT_MISMATCH' => match ($e['issue'] ?? '') {
                 'NOT_SETTLED' => 'Marked paid here, but '.ucfirst($e['gateway']).' has no such payment ('.$e['payment_ref'].', ₱'.number_format($e['our_amount'] ?? 0, 2).'). Check it was really paid before the money goes out.',
                 'AMOUNT_DIFFERS' => ucfirst($e['gateway']).' settled ₱'.number_format($e['gateway_amount'] ?? 0, 2).' for '.$e['payment_ref'].', but ₱'.number_format($e['our_amount'] ?? 0, 2).' was expected.',
@@ -56,7 +57,7 @@
     @forelse ($flags as $f)
         <section class="card mb-4 p-6">
             <div class="flex flex-wrap items-start gap-3">
-                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning', 'PAYMENT_MISMATCH' => 'ph-currency-circle-dollar'][$f->type] }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
+                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning', 'PAYMENT_MISMATCH' => 'ph-currency-circle-dollar', 'REFERRAL_BURST' => 'ph-users-three'][$f->type] }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
                 <div class="min-w-0 flex-1">
                     <h2 class="body-4 text-ink">{{ $labels[$f->type] }}</h2>
                     <p class="body-6 mt-1 text-ink-2">{{ $explain($f) }}</p>

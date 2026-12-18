@@ -74,17 +74,27 @@ class IncentiveService
     }
 
     /**
-     * Passengers dropped off per Philippine day.
+     * Phase 38.6: rides with the same app passenger that count toward goals and streaks in a day.
+     * Stops a driver and a friend booking short rides back and forth to reach a goal. Walk-ins and
+     * texts share one account, so each of those counts.
+     */
+    public const GOAL_RIDES_PER_PASSENGER = 2;
+
+    /**
+     * Passengers dropped off per Philippine day, at most GOAL_RIDES_PER_PASSENGER per app passenger.
      *
      * @return array<string, int> Y-m-d => count
      */
     public function passengersByDay(string $driverId, \DateTimeInterface $from, \DateTimeInterface $to): array
     {
-        return DB::table('bookings')->join('trips', 'trips.id', '=', 'bookings.trip_id')
+        $perPassenger = DB::table('bookings')->join('trips', 'trips.id', '=', 'bookings.trip_id')
             ->where('trips.driver_id', $driverId)->where('bookings.status', 'COMPLETED')->where('bookings.is_delete', false)
             ->whereBetween('bookings.dropped_off_at', [$from, $to])
-            ->groupByRaw('DATE(bookings.dropped_off_at)')
-            ->selectRaw('DATE(bookings.dropped_off_at) AS k, COUNT(*) AS n')->pluck('n', 'k')
+            ->selectRaw("DATE(bookings.dropped_off_at) AS k, CASE WHEN COALESCE(bookings.booking_channel, 'APP') = 'APP' THEN bookings.passenger_id ELSE bookings.id END AS who, COUNT(*) AS n")
+            ->groupBy('k', 'who');
+
+        return DB::query()->fromSub($perPassenger, 'p')->groupBy('k')
+            ->selectRaw('k, SUM(LEAST(n, ?)) AS n', [self::GOAL_RIDES_PER_PASSENGER])->pluck('n', 'k')
             ->map(fn ($n) => (int) $n)->all();
     }
 

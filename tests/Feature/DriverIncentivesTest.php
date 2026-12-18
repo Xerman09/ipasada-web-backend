@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleCareItem;
 use App\Models\WalletTransaction;
+use App\Services\IncentiveService;
 use App\Services\PushNotificationService;
 use App\Services\RewardBudgetService;
 use App\Services\VehicleCareService;
@@ -238,5 +239,28 @@ class DriverIncentivesTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->withoutVite()->actingAs($admin)->get('/admin/incentives')->assertOk()->assertSee('Monthly budget for iPasada driver bonuses')->assertSee('Used up');
+    }
+
+    /** Phase 38.6 */
+    public function test_rides_with_one_passenger_count_toward_a_goal_only_twice_a_day(): void
+    {
+        $this->actingAs($this->admin())->post('/admin/incentives', ['kind' => 'GOAL', 'name' => 'Four today', 'amount' => 40, 'period' => 'DAY', 'target_rides' => 4])->assertSessionHasNoErrors();
+        [$a] = $this->passengers(1, now()->subHours(2));
+        $friend = $a->passenger_id;
+        // The same friend three more times: only the first two of the four rides count.
+        foreach (range(1, 3) as $i) {
+            [$again] = $this->passengers(1, now()->subHour());
+            $again->update(['passenger_id' => $friend]);
+        }
+        $service = app(IncentiveService::class);
+        $this->assertSame(IncentiveService::GOAL_RIDES_PER_PASSENGER, array_sum($service->passengersByDay($this->driver->id, now()->startOfDay(), now()->endOfDay())));
+
+        // Walk-ins share one account, so each one counts.
+        foreach (range(1, 2) as $i) {
+            [$walkIn] = $this->passengers(1, now()->subMinutes(30));
+            $walkIn->update(['passenger_id' => $friend, 'booking_channel' => 'WALK_IN']);
+        }
+        $this->assertSame(4, array_sum($service->passengersByDay($this->driver->id, now()->startOfDay(), now()->endOfDay())));
+        $this->asDriver()->getJson('/api/v1/driver/incentives')->assertOk()->assertJsonPath('goals.0.done', 4);
     }
 }

@@ -30,6 +30,9 @@ class FraudScanService
 
     public const RISK_SCORE = BookingOriginTrackerService::UPGRADE_RISK_SCORE;
 
+    /** Phase 38.6: sign-ups with one referral code in WINDOW_DAYS that raise a flag. */
+    public const REFERRAL_SIGNUPS = 5;
+
     public const GPS_ACTIONS = ['location_mock_gps_blocked', 'queue_join_mock_gps_blocked', 'location_impossible_jump_blocked'];
 
     public function __construct(private ActivityLoggerService $logger) {}
@@ -38,7 +41,7 @@ class FraudScanService
     public function scan(): int
     {
         $raised = 0;
-        foreach ([...$this->sharedDevices(), ...$this->frequentPairs(), ...$this->fakeGps(), ...$this->riskyBookings()] as $finding) {
+        foreach ([...$this->sharedDevices(), ...$this->frequentPairs(), ...$this->fakeGps(), ...$this->riskyBookings(), ...$this->referralBursts()] as $finding) {
             $raised += $this->record($finding) ? 1 : 0;
         }
 
@@ -139,6 +142,26 @@ class FraudScanService
             ->map(fn ($r) => [
                 'type' => 'FAKE_GPS', 'key' => "gps:{$r->user_id}", 'user_id' => $r->user_id, 'related_user_id' => null, 'count' => (int) $r->total,
                 'evidence' => ['mock_gps' => (int) $r->mock, 'impossible_jumps' => (int) $r->jumps, 'last_at' => (string) $r->last_at, 'days' => self::WINDOW_DAYS],
+            ])->all();
+    }
+
+    /**
+     * Phase 38.6: many friends signing up with one code in a short time, often fake accounts made
+     * to collect referral vouchers. Evidence: how many, how many were rewarded, and how many
+     * signed in on the referrer's own phone.
+     */
+    private function referralBursts(): array
+    {
+        return DB::table('referrals as r')->join('users as friend', 'friend.id', '=', 'r.referred_id')->join('users as ref', 'ref.id', '=', 'r.referrer_id')
+            ->where('r.created_at', '>=', now()->subDays(self::WINDOW_DAYS))
+            ->groupBy('r.referrer_id')->havingRaw('COUNT(*) >= ?', [self::REFERRAL_SIGNUPS])
+            ->selectRaw("r.referrer_id, COUNT(*) AS total, SUM(r.status = 'REWARDED') AS rewarded,
+                SUM(friend.device_fingerprint IS NOT NULL AND friend.device_fingerprint = ref.device_fingerprint) AS same_phone,
+                TIMESTAMPDIFF(HOUR, MIN(r.created_at), MAX(r.created_at)) AS hours")
+            ->get()
+            ->map(fn ($r) => [
+                'type' => 'REFERRAL_BURST', 'key' => "referral:{$r->referrer_id}", 'user_id' => $r->referrer_id, 'related_user_id' => null, 'count' => (int) $r->total,
+                'evidence' => ['signups' => (int) $r->total, 'rewarded' => (int) $r->rewarded, 'same_phone' => (int) $r->same_phone, 'hours' => (int) $r->hours, 'days' => self::WINDOW_DAYS],
             ])->all();
     }
 

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\FraudFlag;
 use App\Models\LostItem;
+use App\Models\Referral;
 use App\Models\SupportTicket;
 use App\Models\SystemActivityLog;
 use App\Models\Terminal;
@@ -109,6 +110,38 @@ class SafetyAndFraudTest extends TestCase
 
         $this->post('/admin/fraud/scan')->assertSessionHas('status');
         $this->actingAs(User::factory()->role(UserRole::TODA_PRESIDENT)->create(['toda_id' => $this->terminal->toda_id]))->get('/admin/fraud')->assertForbidden();
+    }
+
+    /** Phase 38.6 */
+    public function test_many_friends_signing_up_with_one_code_raises_a_flag(): void
+    {
+        $referrer = User::factory()->role(UserRole::PASSENGER)->create(['device_fingerprint' => 'phone-R']);
+        $friends = User::factory()->role(UserRole::PASSENGER)->count(FraudScanService::REFERRAL_SIGNUPS)->create();
+        foreach ($friends as $i => $friend) {
+            if ($i < 2) {
+                $friend->update(['device_fingerprint' => 'phone-R']);
+            }
+            Referral::create(['referrer_id' => $referrer->id, 'referred_id' => $friend->id, 'status' => $i === 0 ? 'REWARDED' : 'PENDING']);
+        }
+        // Fewer than the limit, or long ago: no flag.
+        $quiet = User::factory()->role(UserRole::PASSENGER)->create();
+        Referral::create(['referrer_id' => $quiet->id, 'referred_id' => User::factory()->role(UserRole::PASSENGER)->create()->id, 'status' => 'PENDING']);
+
+        $scan = app(FraudScanService::class);
+        $this->assertSame(2, $scan->scan());   // and the shared-phone check sees three accounts on phone-R
+        $this->assertEqualsCanonicalizing(['REFERRAL_BURST', 'SHARED_DEVICE'], FraudFlag::pluck('type')->all());
+        $flag = FraudFlag::where('type', 'REFERRAL_BURST')->sole();
+        $this->assertSame($referrer->id, $flag->user_id);
+        $this->assertSame(['signups' => 5, 'rewarded' => 1, 'same_phone' => 2], array_intersect_key($flag->evidence, ['signups' => 0, 'rewarded' => 0, 'same_phone' => 0]));
+
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create())->get('/admin/fraud')->assertOk()
+            ->assertSee('Many friends signed up with one code')->assertSee('2 on the referrer’s own phone');
+
+        // Older than the window: no new flag for that code.
+        $flag->delete();
+        $this->travel(FraudScanService::WINDOW_DAYS + 1)->days();
+        $scan->scan();
+        $this->assertFalse(FraudFlag::where('type', 'REFERRAL_BURST')->exists());
     }
 
     public function test_a_lost_item_report_is_tracked_until_returned(): void

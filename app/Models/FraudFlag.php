@@ -17,6 +17,7 @@ class FraudFlag extends Model
         'FAKE_GPS' => 'Faked GPS',
         'HIGH_RISK_BOOKINGS' => 'Repeated high-risk bookings',
         'PAYMENT_MISMATCH' => 'Online payment does not match',
+        'REFERRAL_BURST' => 'Many friends signed up with one code',
     ];
 
     protected $guarded = ['id'];

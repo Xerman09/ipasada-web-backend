@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Checks against reward and bonus abuse (Phase 38.6).**
+  - The fraud scan now flags a passenger whose referral code got 5 or more sign-ups within 7 days ("Many friends signed up with one code"). It shows how many were rewarded and how many signed in on the referrer's own phone.
+  - Driver goals and streaks count at most 2 rides a day with the same app passenger. A driver and a friend can no longer reach a goal with short rides back and forth. Walk-ins and texts share one account, so each of those still counts.
+
 - **Reward points expire after 12 months (Phase 38.5).** Unused points expire 12 months after they are earned, and the oldest are used and expired first. A daily job at 6:30 am (`itrike:rewards:expire-points`) takes off what has expired and pushes a reminder 30 days before points expire, once for each batch. Running the job twice takes nothing more off. The passenger rewards API now gives `expiring` (how many points and when) and `expiry_months`. The period is `REWARD_POINTS_EXPIRY_MONTHS` in Configuration, and 0 means points never expire. This stops points from piling up into a cost with no end.
 
 - **Monthly budgets for discounts and driver bonuses (Phase 38.4).** There are two new settings in Configuration: `REWARD_MONTHLY_BUDGET` for passenger discounts and `BONUS_MONTHLY_BUDGET` for driver bonuses iPasada funds. A town can also set its own on the Towns page. Both start at 0, which means no limit. When a budget is used up for the month:
