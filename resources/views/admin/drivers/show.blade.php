@@ -163,4 +163,8 @@
             </form>
         @endif
     </div>
+
+    @if ($driver->user)
+        <div class="mt-4">@include('admin.partials.store-reviewer', ['account' => $driver->user])</div>
+    @endif
 @endsection

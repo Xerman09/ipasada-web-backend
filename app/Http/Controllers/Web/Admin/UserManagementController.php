@@ -77,6 +77,29 @@ class UserManagementController extends Controller
         return redirect()->route('admin.users.index')->with('status', "{$user->full_name} was updated.");
     }
 
+    /**
+     * Phase 41: flag a demo driver or passenger account for App Store / Google Play review.
+     * A flagged account signs in on a new phone without the texted code (reviewers abroad
+     * cannot receive a PH SMS). Never for portal accounts.
+     */
+    public function storeReviewer(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->hasRole(UserRole::DRIVER, UserRole::PASSENGER), 403, 'Only driver and passenger accounts can be store reviewer accounts.');
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        $before = (bool) $user->is_store_reviewer;
+        if ($before !== $enabled) {
+            // Not fillable on purpose: only this action sets it. The audit observer records the change too.
+            $user->forceFill(['is_store_reviewer' => $enabled])->save();
+            app(ActivityLoggerService::class)->log($enabled ? 'store_reviewer_flagged' : 'store_reviewer_unflagged', $user, ['is_store_reviewer' => $before], ['is_store_reviewer' => $enabled]);
+        }
+
+        return back()->with('status', $enabled
+            ? "{$user->full_name} is a store reviewer account: it signs in without the texted code. Turn this off after the app is approved."
+            : "{$user->full_name} is a normal account again: a new phone needs the texted code.");
+    }
+
     private function rules(Request $request, ?User $user = null): array
     {
         return [

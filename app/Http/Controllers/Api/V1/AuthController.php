@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
 use App\Models\UserTrustedDevice;
+use App\Services\ActivityLoggerService;
 use App\Services\LegalContentService;
 use App\Services\OtpService;
 use App\Support\PasswordAttemptLimit;
@@ -214,7 +215,10 @@ class AuthController extends Controller
 
         // App accounts: a password alone is not enough on a phone the account has not used.
         // A texted code proves the SIM is in this phone, and the phone is trusted from then on.
-        if (! $usesOtp && $user->hasRole(UserRole::DRIVER, UserRole::PASSENGER) && ! $this->isTrustedDevice($user, $device)) {
+        // Store reviewer accounts (flagged by an admin for App Store / Google Play review abroad) skip the code.
+        $isAppAccount = $user->hasRole(UserRole::DRIVER, UserRole::PASSENGER);
+        $newDeviceByPassword = ! $usesOtp && $isAppAccount && ! $this->isTrustedDevice($user, $device);
+        if ($newDeviceByPassword && ! $user->is_store_reviewer) {
             if (! filled($data['device_code'] ?? null)) {
                 $sent = $this->otp->sendOtp($user->phone_number, $request->ip());
 
@@ -232,7 +236,14 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
-        if ($user->hasRole(UserRole::DRIVER, UserRole::PASSENGER)) {
+        if ($isAppAccount) {
+            if ($user->is_store_reviewer) {
+                app(ActivityLoggerService::class)->log('store_reviewer_signed_in', $user, null, [
+                    'app' => $data['app'] ?? null,
+                    'with_otp' => $usesOtp,
+                    'skipped_device_code' => $newDeviceByPassword,
+                ]);
+            }
             $this->trustDevice($user, $device);
         }
 

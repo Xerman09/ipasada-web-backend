@@ -173,6 +173,8 @@
             </form>
         @endif
 
+        @include('admin.partials.store-reviewer', ['account' => $passenger])
+
         <p class="caption-5 px-1 text-muted">Opening this page and every action here is written to the audit trail.</p>
     </div>
 @endsection

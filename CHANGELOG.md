@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Store reviewer accounts sign in without the texted code (Phase 41).** App Store and Google
+  Play reviewers sign in from abroad and cannot get a PH SMS. A super admin or a general admin can
+  now flag a demo driver or passenger account as a store reviewer on its portal page ("Store
+  reviewer: signs in without the texted code"). That account skips the new-phone code; the
+  password, the app and role checks and the sign-in limits still apply, and the phone is still
+  trusted as usual. Every reviewer sign-in, and every flag change, is written to the audit trail.
+  Portal and TODA accounts can never be flagged. Turn the flag off after the app is approved.
+
 - **Drivers can delete their own account in the app (Phase 41).** Both app stores require it. A
   driver confirms with their password, and it only works when their wallet is at exactly â‚±0,
   nothing is still being paid to them, and they are not on a trip, in a terminal queue, holding

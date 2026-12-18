@@ -104,6 +104,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::post('drivers/{driver}/documents/{document}/verify', [Admin\AdminDriverAuditController::class, 'verifyDocument'])->name('drivers.verify-document');
 
         Route::resource('users', Admin\UserManagementController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        // Phase 41: only a super admin or a general admin (no staff role) reaches admin.users.*.
+        Route::post('users/{user}/store-reviewer', [Admin\UserManagementController::class, 'storeReviewer'])->whereUuid('user')->name('users.store-reviewer');
 
         Route::get('renewals', [Admin\RenewalReviewController::class, 'index'])->name('renewals.index');
         Route::get('renewals/{renewal}', [Admin\RenewalReviewController::class, 'show'])->whereUuid('renewal')->name('renewals.show');

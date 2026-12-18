@@ -69,6 +69,7 @@ class User extends Authenticatable
             'auto_share_trips' => 'boolean',
             'assistance_needs' => 'array',
             'simple_mode' => 'boolean',
+            'is_store_reviewer' => 'boolean',
         ];
     }
 
