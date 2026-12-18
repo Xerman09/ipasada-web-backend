@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Phase 37.3: a TODA's deadline counts only its open hours and skips holidays (TodaHours), since
  * TODA officers answer by day. iPasada's deadlines, including safety ones, run around the clock.
+ *
+ * Phase 37.4: a late iPasada request is flagged twice: once when it passes the deadline, and again
+ * SUPPORT_SECOND_ALERT_HOURS later if it is still open.
  */
 class ComplaintService
 {
@@ -40,6 +43,7 @@ class ComplaintService
         'SUPPORT_DEADLINE_HOURS' => 48,
         'SUPPORT_SAFETY_DEADLINE_HOURS' => 12,
         'SUPPORT_REMINDER_HOURS' => 6,
+        'SUPPORT_SECOND_ALERT_HOURS' => 4,
         'COMPLAINT_REVIEW_COUNT' => 3,
         'COMPLAINT_REVIEW_DAYS' => 30,
     ];
@@ -122,7 +126,7 @@ class ComplaintService
 
         $town = Town::ofToda($ticket->toda_id);
         $due = $to === 'IPASADA' ? now()->addHours(self::TAKEOVER_HOURS) : TodaHours::forTown($town)->addOpenHours(now(), self::setting('SUPPORT_DEADLINE_HOURS', $town));
-        $ticket->update(['owner' => $to, 'due_at' => $due, 'reminded_at' => null, 'escalated_at' => null]);
+        $ticket->update(['owner' => $to, 'due_at' => $due, 'reminded_at' => null, 'escalated_at' => null, 'second_alert_at' => null]);
         $this->step($ticket, 'REASSIGNED', $by->isAdmin() ? 'IPASADA' : 'TODA', $by->id,
             ($to === 'IPASADA' ? 'Passed to iPasada support' : 'Passed to '.($ticket->toda?->name ?? 'the TODA')).', answer by '.$this->when($due).'.');
         if ($note) {
@@ -146,11 +150,11 @@ class ComplaintService
     /**
      * Scheduled: reminders before the deadline, and what happens when it passes.
      *
-     * @return array{reminded: int, escalated: int, late: int}
+     * @return array{reminded: int, escalated: int, late: int, late_again: int}
      */
     public function tick(): array
     {
-        $counts = ['reminded' => 0, 'escalated' => 0, 'late' => 0];
+        $counts = ['reminded' => 0, 'escalated' => 0, 'late' => 0, 'late_again' => 0];
         $open = fn () => SupportTicket::where('status', '!=', 'RESOLVED')->whereNotNull('due_at');
 
         $open()->whereNull('reminded_at')->where('due_at', '>', now())->where('due_at', '<=', now()->addHours(self::setting('SUPPORT_REMINDER_HOURS')))
@@ -180,9 +184,23 @@ class ComplaintService
                 $counts['late']++;
             });
 
+        // Phase 37.4: still open some hours after the first flag, so the lead is told again.
+        $again = max(1, self::setting('SUPPORT_SECOND_ALERT_HOURS'));
+        $open()->where('owner', 'IPASADA')->whereNotNull('escalated_at')->whereNull('second_alert_at')->where('escalated_at', '<=', now()->subHours($again))->get()
+            ->each(function (SupportTicket $t) use (&$counts, $again) {
+                $t->update(['second_alert_at' => now()]);
+                $this->step($t, 'LATE_AGAIN', 'SYSTEM', null, "Still open {$again} hours after the first flag; the support lead was told again.", false);
+                $this->logger->log('support_ticket_late_again', $t, null, ['hours' => $again]);
+                $counts['late_again']++;
+            });
+
         if ($counts['late'] > 0) {
             AlertService::problem('support-late', 'Support requests are past their deadline',
                 SupportTicket::where('status', '!=', 'RESOLVED')->whereNotNull('escalated_at')->count().' support requests are late. Open the Support inbox and filter Late.');
+        }
+        if ($counts['late_again'] > 0) {
+            AlertService::problem('support-late-again', 'Support requests are still late (second alert)',
+                $counts['late_again']." support requests are still open {$again} hours after they were first flagged late. Answer them or pass them on now: open the Support inbox and filter Late.");
         }
 
         return $counts;

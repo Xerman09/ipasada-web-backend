@@ -35,6 +35,7 @@ class SupportTicket extends Model
         'REMINDER' => 'Reminder: deadline near',
         'ESCALATED' => 'Late: iPasada support took over',
         'LATE' => 'Late: flagged to the support lead',
+        'LATE_AGAIN' => 'Still late: support lead told again',
         'RATED' => 'Rated',
     ];
 
@@ -48,6 +49,7 @@ class SupportTicket extends Model
             'due_at' => 'datetime',
             'reminded_at' => 'datetime',
             'escalated_at' => 'datetime',
+            'second_alert_at' => 'datetime',
             'rated_at' => 'datetime',
             'rating' => 'integer',
         ];

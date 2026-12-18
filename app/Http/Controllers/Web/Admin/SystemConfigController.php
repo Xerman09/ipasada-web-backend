@@ -30,6 +30,7 @@ class SystemConfigController extends Controller
         'SUPPORT_DEADLINE_HOURS' => ['required', 'integer', 'between:1,336'],
         'SUPPORT_SAFETY_DEADLINE_HOURS' => ['required', 'integer', 'between:1,168'],
         'SUPPORT_REMINDER_HOURS' => ['required', 'integer', 'between:0,72'],
+        'SUPPORT_SECOND_ALERT_HOURS' => ['required', 'integer', 'between:1,72'],
         'TODA_OPEN_HOUR' => ['required', 'integer', 'between:0,23'],
         'TODA_CLOSE_HOUR' => ['required', 'integer', 'between:1,24'],
         'SUPPORT_HOLIDAYS' => ['nullable', 'string', 'max:2000', 'regex:'.Town::DATE_LIST],

@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Late iPasada requests get a second alert (Phase 37.4).** When an iPasada support request passes its deadline, the support lead is emailed as before. If it is still open 4 hours later, a second alert goes out and the request's history shows "Still late: support lead told again" (staff only). The wait is `SUPPORT_SECOND_ALERT_HOURS` in Configuration. Passing a request to another team resets both alerts.
+
 - **TODA complaint deadlines pause at night and on holidays (Phase 37.2 and 37.3).** Decision: TODA officers answer by day, so a TODA's deadline now counts only open hours (7 AM to 8 PM by default) and skips the dates on a new holiday list. A ride complaint sent Friday morning with 48 hours is now due the following Tuesday evening, not Sunday morning. Configuration has `TODA_OPEN_HOUR`, `TODA_CLOSE_HOUR` and `SUPPORT_HOLIDAYS` (seeded with the fixed-date Philippine holidays; add Holy Week and other proclaimed days). Each town can set its own hours and add its own holidays, such as the fiesta, on the Towns page. iPasada's deadlines, including safety ones, still run around the clock.
 
 - **Dispatch before and after (Phase 36.6).** The dispatch card on System health now compares the last 7 days with the 7 days before: time to first offer, time to accept, and the share of rides with no driver, each marked faster or slower. This shows whether a change to dispatch, like the wheelchair wait, actually helped. The new `DispatchStatsService::comparison()` reuses the Phase 32.3 numbers.

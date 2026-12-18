@@ -145,7 +145,7 @@ class ComplaintDeadlinesTest extends TestCase
         $service = app(ComplaintService::class);
 
         $this->travel(41)->hours();
-        $this->assertSame(['reminded' => 0, 'escalated' => 0, 'late' => 0], $service->tick());
+        $this->assertSame(['reminded' => 0, 'escalated' => 0, 'late' => 0, 'late_again' => 0], $service->tick());
         $this->travel(2)->hours(); // 5 hours left
         $this->assertSame(1, $service->tick()['reminded']);
         $this->assertSame(0, $service->tick()['reminded'], 'one reminder only');
@@ -170,6 +170,16 @@ class ComplaintDeadlinesTest extends TestCase
         $admin = User::factory()->role(UserRole::ADMIN)->create(['staff_role' => 'SUPPORT']);
         $this->actingAs($admin)->get('/admin/support?status=LATE')->assertOk()->assertSee('Late by')->assertSee('The driver was rude');
         $this->get("/admin/support/{$ticket->id}")->assertOk()->assertSee('Late: flagged to the support lead');
+
+        // Phase 37.4: still open 4 hours after the first flag, it is flagged a second time, once.
+        $this->travel(3)->hours();
+        $this->assertSame(0, $service->tick()['late_again']);
+        $this->travel(1)->hours();
+        $this->assertSame(1, $service->tick()['late_again']);
+        $this->assertSame(0, $service->tick()['late_again'], 'second alert once');
+        $this->assertNotNull($ticket->fresh()->second_alert_at);
+        $this->get("/admin/support/{$ticket->id}")->assertOk()->assertSee('Still late: support lead told again');
+        $this->assertNotContains('Still late: support lead told again', collect($ticket->fresh()->toApi()['steps'])->pluck('label'), 'staff-only');
     }
 
     public function test_toda_deadlines_count_only_open_hours_and_skip_holidays(): void

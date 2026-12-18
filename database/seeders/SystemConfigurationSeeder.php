@@ -32,6 +32,7 @@ class SystemConfigurationSeeder extends Seeder
             'SUPPORT_DEADLINE_HOURS' => ['48', 'Hours the TODA or iPasada has to resolve a support request or complaint.'],
             'SUPPORT_SAFETY_DEADLINE_HOURS' => ['12', 'Hours to resolve a safety concern.'],
             'SUPPORT_REMINDER_HOURS' => ['6', 'Hours before the deadline when the team handling a request gets a reminder.'],
+            'SUPPORT_SECOND_ALERT_HOURS' => ['4', 'Hours after an iPasada request is first flagged late before a second alert goes out if it is still open.'],
             'TODA_OPEN_HOUR' => ['7', 'Hour (0 to 23, Manila time) TODA complaint deadlines start counting each day. Nights and holidays don’t count against the TODA. 0 here and 24 below counts around the clock.'],
             'TODA_CLOSE_HOUR' => ['20', 'Hour (1 to 24) TODA complaint deadlines stop counting each day.'],
             'SUPPORT_HOLIDAYS' => ['2026-12-24, 2026-12-25, 2026-12-30, 2026-12-31, 2027-01-01, 2027-04-09, 2027-05-01, 2027-06-12, 2027-08-21, 2027-11-01, 2027-11-30, 2027-12-08, 2027-12-24, 2027-12-25, 2027-12-30, 2027-12-31', 'Days TODA complaint deadlines pause (dates like 2027-01-01, separated by commas). Add Holy Week, National Heroes Day and other holidays when they are proclaimed. A town can add its own on the Towns page.'],
