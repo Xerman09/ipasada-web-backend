@@ -70,7 +70,9 @@ class RewardService
     /**
      * Phase 38.5: points that have expired (or will by $at) and are not yet taken off. Points are
      * used oldest first, so what is left of the points earned before the cutoff is everything
-     * earned then less everything taken off since (rides, expiries, corrections).
+     * earned then less everything taken off since (rides, expiries, corrections). A REFUND (a
+     * cancelled ride giving points back) undoes a use rather than earning new points, so
+     * cancelling a ride does not make old points young again.
      */
     public function pointsExpiring(string $passengerId, ?Carbon $at = null): int
     {
@@ -80,8 +82,8 @@ class RewardService
         }
         $cutoff = ($at ?? now())->copy()->subMonthsNoOverflow($months);
         $row = RewardPointEntry::where('passenger_id', $passengerId)
-            ->selectRaw('COALESCE(SUM(CASE WHEN points > 0 AND created_at <= ? THEN points ELSE 0 END), 0) AS old_points', [$cutoff])
-            ->selectRaw('COALESCE(SUM(CASE WHEN points < 0 THEN -points ELSE 0 END), 0) AS used')
+            ->selectRaw("COALESCE(SUM(CASE WHEN points > 0 AND reason <> 'REFUND' AND created_at <= ? THEN points ELSE 0 END), 0) AS old_points", [$cutoff])
+            ->selectRaw("COALESCE(SUM(CASE WHEN points < 0 THEN -points WHEN reason = 'REFUND' THEN -points ELSE 0 END), 0) AS used")
             ->toBase()->first();
 
         return max(0, (int) $row->old_points - (int) $row->used);
@@ -111,9 +113,9 @@ class RewardService
             return null;
         }
         // The oldest points still held decide the date.
-        $used = (int) -RewardPointEntry::where('passenger_id', $passengerId)->where('points', '<', 0)->sum('points');
+        $used = (int) -RewardPointEntry::where('passenger_id', $passengerId)->where(fn ($q) => $q->where('points', '<', 0)->orWhere('reason', 'REFUND'))->sum('points');
         $date = null;
-        foreach (RewardPointEntry::where('passenger_id', $passengerId)->where('points', '>', 0)->orderBy('created_at')->cursor() as $e) {
+        foreach (RewardPointEntry::where('passenger_id', $passengerId)->where('points', '>', 0)->where('reason', '<>', 'REFUND')->orderBy('created_at')->cursor() as $e) {
             $used -= $e->points;
             if ($used < 0) {
                 $date = $e->created_at->copy()->addMonthsNoOverflow($months);

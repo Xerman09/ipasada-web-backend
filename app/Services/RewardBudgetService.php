@@ -38,8 +38,10 @@ class RewardBudgetService
     /** What iPasada paid this month (Philippine time), in all towns or in one. */
     public static function spent(string $kind, ?string $town = null, ?Carbon $at = null): float
     {
-        $from = ($at ?? now())->copy()->timezone('Asia/Manila')->startOfMonth()->utc();
-        $to = $from->copy()->timezone('Asia/Manila')->addMonth()->utc();
+        // Dates are stored in the app's timezone; the month is the Philippine month.
+        $start = ($at ?? now())->copy()->timezone('Asia/Manila')->startOfMonth();
+        $from = $start->copy()->timezone(config('app.timezone'));
+        $to = $start->copy()->addMonth()->timezone(config('app.timezone'));
         $query = $kind === 'DISCOUNTS'
             ? DB::table('bookings as x')->where('x.status', 'COMPLETED')->whereBetween('x.dropped_off_at', [$from, $to])->where('x.reward_discount', '>', 0)
                 ->selectRaw('COALESCE(SUM(x.reward_discount), 0) AS total')

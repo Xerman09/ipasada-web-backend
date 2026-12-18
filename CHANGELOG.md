@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Fix: the budget month and points expiry (Phase 38 follow-up).**
+  - The monthly budgets now count the Philippine calendar month. Before, rides in the last 8 hours of a month were counted in the next month, and the totals did not match the Promos page.
+  - Cancelling a ride that used points now gives the points back with their original age. Before, a cancelled ride made old points look newly earned, so booking and cancelling could keep points from ever expiring.
+
 - **Checks against reward and bonus abuse (Phase 38.6).**
   - The fraud scan now flags a passenger whose referral code got 5 or more sign-ups within 7 days ("Many friends signed up with one code"). It shows how many were rewarded and how many signed in on the referrer's own phone.
   - Driver goals and streaks count at most 2 rides a day with the same app passenger. A driver and a friend can no longer reach a goal with short rides back and forth. Walk-ins and texts share one account, so each of those still counts.

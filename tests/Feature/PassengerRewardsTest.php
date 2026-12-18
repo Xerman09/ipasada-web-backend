@@ -283,6 +283,11 @@ class PassengerRewardsTest extends TestCase
         $this->assertTrue(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Sample Municipality'));
         $this->assertFalse(app(RewardBudgetService::class)->reached('DISCOUNTS', 'Other Town'));
 
+        // The month is the Philippine month: a ride at 9 pm on the 31st counts in December.
+        Booking::whereKey($booking->id)->update(['dropped_off_at' => Carbon::parse('2026-12-31 21:00', 'Asia/Manila')]);
+        $this->assertSame(25.0, RewardBudgetService::spent('DISCOUNTS', null, Carbon::parse('2026-12-31 23:59', 'Asia/Manila')));
+        $this->assertSame(0.0, RewardBudgetService::spent('DISCOUNTS', null, Carbon::parse('2027-01-01 00:00', 'Asia/Manila')));
+
         // A new month starts fresh.
         $this->travelTo(Carbon::parse('2027-01-01 08:00:00', 'Asia/Manila'));
         $this->as($liza)->postJson('/api/v1/passenger/rewards/promo', ['code' => 'XMAS'])->assertCreated();
@@ -312,6 +317,16 @@ class PassengerRewardsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-21 08:00', 'Asia/Manila'));
         $this->artisan('itrike:rewards:expire-points')->expectsOutput('50 points expired; 0 passengers reminded.');
         $this->assertSame(30, $rewards->pointsBalance($liza->id));
+
+        // Using points on a ride and cancelling it gives them back without making them young again.
+        $ben = $this->passenger('Ben Cruz');
+        RewardPointEntry::forceCreate(['passenger_id' => $ben->id, 'points' => 100, 'reason' => 'EARN', 'note' => 'Test', 'created_at' => Carbon::parse('2025-12-01 10:00', 'Asia/Manila'), 'updated_at' => now()]);
+        RewardPointEntry::create(['passenger_id' => $ben->id, 'points' => -100, 'reason' => 'REDEEM', 'note' => 'Used on a ride']);
+        RewardPointEntry::create(['passenger_id' => $ben->id, 'points' => 100, 'reason' => 'REFUND', 'note' => 'Ride did not happen']);
+        $this->assertSame(100, $rewards->pointsExpiring($ben->id));
+        $this->assertSame(100, $rewards->expirePoints($ben->id));
+        $this->assertSame(0, $rewards->pointsBalance($ben->id));
+        $this->assertSame(0, $rewards->pointsExpiring($ben->id));
 
         // 0 turns expiry off.
         SystemConfiguration::updateOrCreate(['key' => 'REWARD_POINTS_EXPIRY_MONTHS'], ['value' => '0']);
