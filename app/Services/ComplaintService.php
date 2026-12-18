@@ -10,6 +10,7 @@ use App\Models\Toda;
 use App\Models\Town;
 use App\Models\User;
 use App\Support\Text;
+use App\Support\TodaHours;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * TODA request is taken over by iPasada; a late iPasada request is flagged to the support lead.
  * Every step is recorded, and the passenger rates the outcome. Repeated complaints about one
  * driver open a conduct review.
+ *
+ * Phase 37.3: a TODA's deadline counts only its open hours and skips holidays (TodaHours), since
+ * TODA officers answer by day. iPasada's deadlines, including safety ones, run around the clock.
  */
 class ComplaintService
 {
@@ -66,7 +70,7 @@ class ComplaintService
             'owner' => $toTheToda ? 'TODA' : 'IPASADA',
             'toda_id' => $trip?->toda_id,
             'driver_id' => $driverId,
-            'due_at' => $ticket->created_at->copy()->addHours($hours),
+            'due_at' => $toTheToda ? TodaHours::forTown($town)->addOpenHours($ticket->created_at, $hours) : $ticket->created_at->copy()->addHours($hours),
         ]);
 
         $this->step($ticket, 'CREATED', $ticket->user?->hasRole('DRIVER') ? 'DRIVER' : 'PASSENGER', $ticket->user_id);
@@ -116,7 +120,8 @@ class ComplaintService
         abort_if($to === 'TODA' && ! $ticket->toda_id, 422, 'This request is not about a TODA ride.');
         abort_if($to === $ticket->owner, 422, 'It is already with that team.');
 
-        $due = $to === 'IPASADA' ? now()->addHours(self::TAKEOVER_HOURS) : now()->addHours(self::setting('SUPPORT_DEADLINE_HOURS', Town::ofToda($ticket->toda_id)));
+        $town = Town::ofToda($ticket->toda_id);
+        $due = $to === 'IPASADA' ? now()->addHours(self::TAKEOVER_HOURS) : TodaHours::forTown($town)->addOpenHours(now(), self::setting('SUPPORT_DEADLINE_HOURS', $town));
         $ticket->update(['owner' => $to, 'due_at' => $due, 'reminded_at' => null, 'escalated_at' => null]);
         $this->step($ticket, 'REASSIGNED', $by->isAdmin() ? 'IPASADA' : 'TODA', $by->id,
             ($to === 'IPASADA' ? 'Passed to iPasada support' : 'Passed to '.($ticket->toda?->name ?? 'the TODA')).', answer by '.$this->when($due).'.');

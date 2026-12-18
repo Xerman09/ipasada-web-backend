@@ -8,12 +8,14 @@ use App\Models\ConductReview;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\SupportTicket;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\ComplaintService;
+use App\Support\TodaHours;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,11 +43,20 @@ class ComplaintDeadlinesTest extends TestCase
         $this->withoutVite();
         $this->travelTo(Carbon::parse('2026-12-04 09:00:00', 'Asia/Manila'));
         $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        // These tests follow the plain clock; TODA open hours have their own test below.
+        $this->clockAroundTheClock();
         $this->terminal = Terminal::firstOrFail();
         $this->president = User::where('role', 'TODA_PRESIDENT')->firstOrFail();
         $this->driver = User::factory()->role(UserRole::DRIVER)->create(['full_name' => 'Jun Dela Cruz']);
         DriverProfile::create(['user_id' => $this->driver->id, 'license_number' => 'L1', 'verification_status' => 'APPROVED']);
         DriverTodaMembership::create(['driver_id' => $this->driver->id, 'toda_id' => $this->terminal->toda_id, 'body_number' => '14', 'is_active' => true, 'approved_at' => now()]);
+    }
+
+    private function clockAroundTheClock(): void
+    {
+        SystemConfiguration::where('key', 'TODA_OPEN_HOUR')->update(['value' => '0']);
+        SystemConfiguration::where('key', 'TODA_CLOSE_HOUR')->update(['value' => '24']);
+        SystemConfiguration::where('key', 'SUPPORT_HOLIDAYS')->update(['value' => '']);
     }
 
     private function passenger(string $name = 'Ana Reyes'): User
@@ -159,6 +170,44 @@ class ComplaintDeadlinesTest extends TestCase
         $admin = User::factory()->role(UserRole::ADMIN)->create(['staff_role' => 'SUPPORT']);
         $this->actingAs($admin)->get('/admin/support?status=LATE')->assertOk()->assertSee('Late by')->assertSee('The driver was rude');
         $this->get("/admin/support/{$ticket->id}")->assertOk()->assertSee('Late: flagged to the support lead');
+    }
+
+    public function test_toda_deadlines_count_only_open_hours_and_skip_holidays(): void
+    {
+        // Friday Dec 4, 9:00 AM. TODAs answer 7 AM to 8 PM; Saturday is a holiday.
+        SystemConfiguration::where('key', 'TODA_OPEN_HOUR')->update(['value' => '7']);
+        SystemConfiguration::where('key', 'TODA_CLOSE_HOUR')->update(['value' => '20']);
+        SystemConfiguration::where('key', 'SUPPORT_HOLIDAYS')->update(['value' => '2026-12-05, not-a-date']);
+
+        // 48 open hours: 11 on Friday, none Saturday, 13 Sunday, 13 Monday, 11 Tuesday.
+        $ticket = $this->complain($this->passenger());
+        $this->assertSame('TODA', $ticket->owner);
+        $this->assertSame('2026-12-08 18:00', $ticket->due_at->timezone('Asia/Manila')->format('Y-m-d H:i'));
+        // Safety stays with iPasada on the plain clock.
+        $safety = $this->complain($this->passenger('Bea'), 'SAFETY');
+        $this->assertTrue($safety->due_at->eq(now()->addHours(12)));
+
+        // Handed back to the TODA late at night: the clock starts at 7 the next open morning
+        // (Sunday, after the Saturday holiday): 13 + 13 + 13 hours, then 9 on Wednesday.
+        $this->travelTo(Carbon::parse('2026-12-04 22:30:00', 'Asia/Manila'));
+        $admin = User::factory()->role(UserRole::SUPER_ADMIN)->create();
+        $this->actingAs($this->president)->post("/toda/complaints/{$ticket->id}/hand-over", ['note' => 'For iPasada.'])->assertRedirect();
+        $this->actingAs($admin)->post("/admin/support/{$ticket->id}/hand-over", ['to' => 'TODA', 'note' => 'Back to you.'])->assertRedirect();
+        $this->assertSame('2026-12-09 16:00', $ticket->fresh()->due_at->timezone('Asia/Manila')->format('Y-m-d H:i'));
+
+        $hours = new TodaHours(7, 20, ['2026-12-25']);
+        $this->assertFalse($hours->isOpen(Carbon::parse('2026-12-24 06:59', 'Asia/Manila')));
+        $this->assertTrue($hours->isOpen(Carbon::parse('2026-12-24 07:00', 'Asia/Manila')));
+        $this->assertFalse($hours->isOpen(Carbon::parse('2026-12-25 12:00', 'Asia/Manila')));
+        $this->assertSame('2026-12-26 08:00', $hours->addOpenHours(Carbon::parse('2026-12-24 19:00', 'Asia/Manila'), 2)->timezone('Asia/Manila')->format('Y-m-d H:i'));
+        $this->assertSame(['2027-01-01'], TodaHours::dates('2027-01-01, 2027-02-30, x'));
+        $this->assertTrue((new TodaHours(0, 24, []))->alwaysOpen());
+
+        // The holiday list in Configuration can be cleared, and bad dates are refused.
+        $configs = SystemConfiguration::pluck('value', 'key')->all();
+        $this->actingAs($admin)->put('/admin/config', ['values' => ['SUPPORT_HOLIDAYS' => 'Dec 25'] + $configs])->assertSessionHasErrors('values.SUPPORT_HOLIDAYS');
+        $this->put('/admin/config', ['values' => ['SUPPORT_HOLIDAYS' => ''] + $configs])->assertSessionHasNoErrors();
+        $this->assertSame('', SystemConfiguration::where('key', 'SUPPORT_HOLIDAYS')->value('value'));
     }
 
     public function test_requests_can_be_passed_between_the_toda_and_ipasada(): void

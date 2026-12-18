@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemConfiguration;
+use App\Models\Town;
 use App\Services\ActivityLoggerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,9 @@ class SystemConfigController extends Controller
         'SUPPORT_DEADLINE_HOURS' => ['required', 'integer', 'between:1,336'],
         'SUPPORT_SAFETY_DEADLINE_HOURS' => ['required', 'integer', 'between:1,168'],
         'SUPPORT_REMINDER_HOURS' => ['required', 'integer', 'between:0,72'],
+        'TODA_OPEN_HOUR' => ['required', 'integer', 'between:0,23'],
+        'TODA_CLOSE_HOUR' => ['required', 'integer', 'between:1,24'],
+        'SUPPORT_HOLIDAYS' => ['nullable', 'string', 'max:2000', 'regex:'.Town::DATE_LIST],
         'COMPLAINT_REVIEW_COUNT' => ['required', 'integer', 'between:2,50'],
         'COMPLAINT_REVIEW_DAYS' => ['required', 'integer', 'between:1,365'],
         'RETENTION_GPS_TRACK_DAYS' => ['required', 'integer', 'between:0,36500'],
@@ -61,10 +65,11 @@ class SystemConfigController extends Controller
         $changed = 0;
         foreach ($data['values'] as $key => $value) {
             $config = $configs[$key];
-            if ((string) $config->value !== (string) $value) {
+            $value = (string) $value; // a cleared optional setting (the holiday list) saves as empty
+            if ((string) $config->value !== $value) {
                 $old = $config->value;
-                $config->update(['value' => (string) $value]);
-                $logger->log('system_config_updated', $config, [$key => $old], [$key => (string) $value]);
+                $config->update(['value' => $value]);
+                $logger->log('system_config_updated', $config, [$key => $old], [$key => $value]);
                 $changed++;
             }
         }

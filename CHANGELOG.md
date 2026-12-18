@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **TODA complaint deadlines pause at night and on holidays (Phase 37.2 and 37.3).** Decision: TODA officers answer by day, so a TODA's deadline now counts only open hours (7 AM to 8 PM by default) and skips the dates on a new holiday list. A ride complaint sent Friday morning with 48 hours is now due the following Tuesday evening, not Sunday morning. Configuration has `TODA_OPEN_HOUR`, `TODA_CLOSE_HOUR` and `SUPPORT_HOLIDAYS` (seeded with the fixed-date Philippine holidays; add Holy Week and other proclaimed days). Each town can set its own hours and add its own holidays, such as the fiesta, on the Towns page. iPasada's deadlines, including safety ones, still run around the clock.
+
 - **Dispatch before and after (Phase 36.6).** The dispatch card on System health now compares the last 7 days with the 7 days before: time to first offer, time to accept, and the share of rides with no driver, each marked faster or slower. This shows whether a change to dispatch, like the wheelchair wait, actually helped. The new `DispatchStatsService::comparison()` reuses the Phase 32.3 numbers.
 
 - **"Busy near ... now" for drivers (Phase 36.5).** New `GET /driver/demand-hint`. It returns the pickup spot in the driver's TODA (grouped to about 100 m, like the demand report) where most rides started at this weekday and hour over the last 6 weeks. It only returns a spot that averages at least 1.5 rides in that hour, so drivers aren't sent somewhere quiet. Cached for 10 minutes.

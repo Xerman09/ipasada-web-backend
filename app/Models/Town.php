@@ -35,6 +35,9 @@ class Town extends Model
      * System settings a town may set differently: key => [label, validation rules, help].
      * A town without its own value uses the system setting.
      */
+    /** A comma-separated list of Y-m-d dates, or nothing. */
+    public const DATE_LIST = '/^\s*(\d{4}-\d{2}-\d{2}\s*(,\s*\d{4}-\d{2}-\d{2}\s*)*)?$/';
+
     public const SETTINGS = [
         'DEFAULT_COMMISSION_RATE' => ['Commission rate', ['nullable', 'numeric', 'between:0,0.5'], 'Share of each fare charged to the driver’s wallet, for example 0.10 for 10%.'],
         'ERRAND_FEE_PABILI' => ['Pabili fee (₱)', ['nullable', 'integer', 'between:0,500'], 'Added to the fare for buy-and-bring.'],
@@ -42,6 +45,10 @@ class Town extends Model
         // Phase 35.5
         'SUPPORT_DEADLINE_HOURS' => ['Support deadline (hours)', ['nullable', 'integer', 'between:1,336'], 'Hours the TODA or iPasada has to resolve a support request or complaint about a ride here.'],
         'SUPPORT_SAFETY_DEADLINE_HOURS' => ['Safety deadline (hours)', ['nullable', 'integer', 'between:1,168'], 'Hours to resolve a safety concern about a ride here.'],
+        // Phase 37.3
+        'TODA_OPEN_HOUR' => ['TODA opens (hour)', ['nullable', 'integer', 'between:0,23'], 'Hour (0 to 23) TODA complaint deadlines start counting each day. 0 opens and 24 closes means around the clock.'],
+        'TODA_CLOSE_HOUR' => ['TODA closes (hour)', ['nullable', 'integer', 'between:1,24'], 'Hour (1 to 24) TODA complaint deadlines stop counting each day.'],
+        'SUPPORT_HOLIDAYS' => ['Town holidays', ['nullable', 'string', 'max:1000', 'regex:'.self::DATE_LIST], 'Extra days here when TODA deadlines pause, such as the town fiesta, added to the list in Configuration. Dates like 2027-01-20, separated by commas.'],
         'REWARD_POINTS_PER_RIDE' => ['Reward points per ride', ['nullable', 'integer', 'between:0,1000'], 'Points a passenger earns for each ride booked in the app here (0 turns points off in this town).'],
         'STANDARD_PASSENGER_CAPACITY' => ['Passengers per tricycle', ['nullable', 'integer', 'between:1,6'], 'Most passengers on one shared (weRide) tricycle here, as the town ordinance allows.'],
     ];

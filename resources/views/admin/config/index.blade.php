@@ -18,7 +18,7 @@
                         <p class="caption-5 mt-1 text-muted">{{ $c->description }}</p>
                     </div>
                     <div>
-                        <input id="cfg_{{ $c->key }}" name="values[{{ $c->key }}]" value="{{ old('values.'.$c->key, $c->value) }}" class="input font-mono" required>
+                        <input id="cfg_{{ $c->key }}" name="values[{{ $c->key }}]" value="{{ old('values.'.$c->key, $c->value) }}" class="input font-mono" @unless ($c->key === 'SUPPORT_HOLIDAYS') required @endunless>
                         @error('values.'.$c->key)<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 </li>
