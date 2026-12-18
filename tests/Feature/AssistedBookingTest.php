@@ -238,10 +238,10 @@ class AssistedBookingTest extends TestCase
         $text('hi', '09190000000')->assertOk()->assertJsonPath('reply', null);
     }
 
-    /** Phase 39.4 */
-    public function test_a_text_ride_to_an_unknown_place_gets_its_fare_at_dropoff(): void
+    /** Phase 39.4 and 39.5 */
+    public function test_a_text_ride_to_an_unknown_place_gets_its_fare_at_dropoff_and_can_be_called(): void
     {
-        config(['services.sms_inbound.secret' => 's3cret']);
+        config(['services.sms_inbound.secret' => 's3cret', 'services.calls.driver' => '']);
         $this->terminal->update(['sms_code' => 'BAY1']);
         $pedro = $this->driver();
         $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'])
@@ -253,7 +253,17 @@ class AssistedBookingTest extends TestCase
         $this->sms->shouldReceive('send')->once()->with('+639181112222', Mockery::on(fn ($m) => str_contains($m, 'Fare by distance, from ₱')))->andReturnTrue();
         $offer = DispatchLog::where('booking_id', $booking->id)->firstOrFail();
         $this->actingAs($pedro, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
-        $this->getJson('/api/v1/driver/trips/current')->assertJsonPath('trip.bookings.0.fare_at_dropoff', true);
+        $this->getJson('/api/v1/driver/trips/current')->assertJsonPath('trip.bookings.0.fare_at_dropoff', true)->assertJsonPath('trip.bookings.0.can_call', false);
+
+        // 39.5: calls are off until a provider is set; then the driver can call the text rider.
+        $this->postJson("/api/v1/bookings/{$booking->id}/call")->assertStatus(409)->assertJsonPath('reason', 'CALLS_OFF');
+        config(['services.calls.driver' => 'log']);
+        $this->getJson('/api/v1/driver/trips/current')->assertJsonPath('trip.bookings.0.can_call', true);
+        $this->postJson("/api/v1/bookings/{$booking->id}/call")->assertOk()->assertJsonPath('message', fn ($m) => str_contains($m, 'Your number stays hidden'));
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'masked_call_placed']);
+        $stranger = $this->driver(null);
+        $this->actingAs($stranger, 'sanctum')->postJson("/api/v1/bookings/{$booking->id}/call")->assertNotFound();
+        $this->actingAs($pedro, 'sanctum');
 
         // On board, then about 2.2 km along the GPS trail (more than the straight line).
         $booking->refresh()->update(['status' => 'BOARDED', 'boarded_at' => now()->subMinutes(10)]);
@@ -281,6 +291,8 @@ class AssistedBookingTest extends TestCase
         $this->assertSame(0, $booking->payments()->where('status', 'PENDING')->where('amount', '!=', $fare)->count());
         $this->assertDatabaseHas('system_activity_logs', ['action' => 'dropoff_fare_set']);
         $this->getJson("/api/v1/driver/bookings/{$booking->id}/fare-limit")->assertStatus(409);
+        // A finished ride cannot be called.
+        $this->postJson("/api/v1/bookings/{$booking->id}/call")->assertStatus(409);
     }
 
     public function test_text_codes_are_unique_and_contacts_are_cleared_after_the_retention_period(): void

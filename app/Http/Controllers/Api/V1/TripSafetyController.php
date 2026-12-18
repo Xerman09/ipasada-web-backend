@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\RideCheck;
 use App\Models\TripMessage;
+use App\Services\MaskedCallService;
 use App\Services\TripSafetyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,8 +44,21 @@ class TripSafetyController extends Controller
 
         return response()->json([
             'can_send' => (bool) $booking->trip_id && $this->safety->canChat($booking),
+            'can_call' => app(MaskedCallService::class)->canCall($booking),
             'data' => TripMessage::where('booking_id', $booking->id)->orderBy('created_at')->limit(200)->get()->map->toApi($user)->values(),
         ]);
+    }
+
+    /** Phase 39.5: POST /bookings/{booking}/call: rings the caller, then connects them to the other side. */
+    public function call(Request $request, Booking $booking, MaskedCallService $calls): JsonResponse
+    {
+        abort_unless($this->safety->roleIn($booking, $request->user()), 404, 'Booking not found.');
+        if (! $calls->canCall($booking)) {
+            return response()->json(['message' => MaskedCallService::enabled() ? 'Calls are open only while the ride is on.' : 'Calling is not available yet. Use the chat.', 'reason' => 'CALLS_OFF'], 409);
+        }
+        $result = $calls->call($booking, $request->user());
+
+        return response()->json(['message' => $result['message']], $result['ok'] ? 200 : 502);
     }
 
     /** POST /bookings/{booking}/messages {body} */

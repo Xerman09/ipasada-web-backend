@@ -75,6 +75,14 @@ return [
         'xendit' => ['secret_key' => env('XENDIT_SECRET_KEY'), 'callback_token' => env('XENDIT_CALLBACK_TOKEN')],
     ],
 
+    // Phase 39.5: masked calls (App\Services\MaskedCallService). Driver: log | twilio; blank = Call button off.
+    'calls' => [
+        'driver' => env('CALLS_DRIVER', ''),
+        'from' => env('CALLS_FROM_NUMBER'),
+        'twilio_sid' => env('TWILIO_ACCOUNT_SID'),
+        'twilio_token' => env('TWILIO_AUTH_TOKEN'),
+    ],
+
     // Booking origin reverse geocoding (Task 5.3). Driver: toda (offline, default) | nominatim.
     'geocoder' => [
         'driver' => env('GEOCODER_DRIVER', 'toda'),

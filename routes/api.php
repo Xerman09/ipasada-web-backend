@@ -151,6 +151,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/ride-checks/{check}/answer', [TripSafetyController::class, 'answer'])->whereUuid('check')->middleware('throttle:20,1');
         Route::get('/bookings/{booking}/messages', [TripSafetyController::class, 'messages'])->whereUuid('booking');
         Route::post('/bookings/{booking}/messages', [TripSafetyController::class, 'send'])->whereUuid('booking')->middleware('throttle:30,1');
+        // Phase 39.5: a masked call to the other side of the ride.
+        Route::post('/bookings/{booking}/call', [TripSafetyController::class, 'call'])->whereUuid('booking')->middleware('throttle:5,10');
     });
     // Ads in the passenger app (campaigns approved in the portal).
     Route::middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {

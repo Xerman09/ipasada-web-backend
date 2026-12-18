@@ -3,10 +3,13 @@
 namespace App\Providers;
 
 use Anthropic\Client;
+use App\Contracts\CallBridge;
 use App\Contracts\DocumentVerifier;
 use App\Contracts\KycProvider;
 use App\Contracts\PaymentGateway;
 use App\Contracts\ReverseGeocoder;
+use App\Services\Calls\LogCallBridge;
+use App\Services\Calls\TwilioCallBridge;
 use App\Services\DocumentCheck\ClaudeDocumentVerifier;
 use App\Services\DocumentCheck\FakeDocumentVerifier;
 use App\Services\Geocoding\NominatimGeocoder;
@@ -31,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ReverseGeocoder::class, fn ($app) => config('services.geocoder.driver') === 'nominatim'
             ? new NominatimGeocoder((string) config('services.geocoder.url'), $app->make(TodaBoundaryGeocoder::class))
             : $app->make(TodaBoundaryGeocoder::class));
+
+        // Phase 39.5: masked calls between passenger and driver (CALLS_DRIVER: log | twilio; blank = off).
+        $this->app->bind(CallBridge::class, fn () => config('services.calls.driver') === 'twilio'
+            ? new TwilioCallBridge((string) config('services.calls.twilio_sid'), (string) config('services.calls.twilio_token'), (string) config('services.calls.from'))
+            : new LogCallBridge);
 
         // Phase 33: the online payment gateway new payments go to (PAYMENTS_GATEWAY).
         $this->app->bind(PaymentGateway::class, fn () => GatewayPaymentService::make((string) config('services.payments.gateway', 'paymongo')));

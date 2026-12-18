@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Booking;
+use App\Services\MaskedCallService;
 use App\Services\NoShowService;
 
 /**
@@ -41,6 +42,8 @@ final class DriverBookingView
             'pickup_note' => $booking->pickup_note,
             // Phase 39.4: the driver enters the fare at drop-off (GET fare-limit gives the most).
             'fare_at_dropoff' => (bool) $booking->fare_at_dropoff && $booking->fare_set_at === null,
+            // Phase 39.5: the masked Call button (also for a rider who booked by text).
+            'can_call' => MaskedCallService::enabled() && in_array($booking->status, MaskedCallService::STATUSES, true),
             'boarded_at' => $booking->boarded_at?->toIso8601String(),
             'dropped_off_at' => $booking->dropped_off_at?->toIso8601String(),
             'area' => $booking->origin_municipality,
