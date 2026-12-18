@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\DriverProfile;
+use App\Models\DriverTodaMembership;
 use Illuminate\Support\Collection;
 
 /**
@@ -34,6 +35,24 @@ final class Assistance
 
     /** Pooled rides share the tricycle, so a wheelchair needs a solo ride. */
     public const SOLO_ONLY = ['WHEELCHAIR'];
+
+    /**
+     * Phase 36.3: needs a ride waits for a tagged driver for (DISPATCH_WHEELCHAIR_WAIT_SECONDS)
+     * before it goes to the first in line. Other needs go to the first in line at once.
+     */
+    public const WAITS_FOR_TAGGED = ['WHEELCHAIR'];
+
+    /** Whether an approved, active driver of the TODA is tagged for every one of these needs. */
+    public static function todaHasTaggedDriver(string $todaId, array $needs): bool
+    {
+        $query = DriverProfile::query()->where('verification_status', 'APPROVED')
+            ->whereIn('user_id', DriverTodaMembership::where('toda_id', $todaId)->where('is_active', true)->select('driver_id'));
+        foreach ($needs as $need) {
+            $query->whereJsonContains('assistance_tags', $need);
+        }
+
+        return $query->exists();
+    }
 
     /** Known keys only, in a fixed order, no repeats; null when empty. */
     public static function normalize(?array $keys): ?array

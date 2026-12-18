@@ -9,6 +9,7 @@ use App\Events\PassengerJoinedTrip;
 use App\Events\TerminalQueueUpdated;
 use App\Exceptions\DispatchException;
 use App\Jobs\CheckDriverOfferTimeoutJob;
+use App\Jobs\RetryAssistedDispatchJob;
 use App\Models\Booking;
 use App\Models\DispatchLog;
 use App\Models\DispatchMiss;
@@ -24,6 +25,7 @@ use App\Models\User;
 use App\Services\Fare\FareQuote;
 use App\Services\Payments\RidePaymentService;
 use App\Support\Assistance;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
@@ -68,6 +70,12 @@ class DispatchService
 
     /** Drivers offered one booking before it is cancelled (Task 6.2). */
     public const MAX_OFFER_ATTEMPTS = 5;
+
+    /** Phase 36.3: how long a wheelchair ride waits for a tagged driver, unless an admin changes it. */
+    public const DEFAULT_ASSIST_WAIT_SECONDS = 180;
+
+    /** Phase 36.3: how often a waiting wheelchair ride looks at the line again. */
+    public const ASSIST_RETRY_SECONDS = 30;
 
     /** Bookings that occupy a seat. */
     public const SEATED_STATUSES = ['ACCEPTED', 'BOARDED'];
@@ -296,12 +304,20 @@ class DispatchService
     {
         try {
             [$booking, $quote, $offer] = Cache::lock("lock:terminal_queue:{$terminal->id}", 10)->block(5, fn () => DB::transaction(function () use ($terminal, $base, $passenger, $paymentMethod) {
-                $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $terminal->id)->where('status', 'WAITING'), $base['assistance'] ?? null)
-                    ?? throw new DispatchException(DispatchException::NO_DRIVER, "No tricycle is waiting at {$terminal->name} right now. Try again in a few minutes.");
+                $hold = $this->holdsForTagged($terminal->toda_id, $base['assistance'] ?? null);
+                $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $terminal->id)->where('status', 'WAITING'), $base['assistance'] ?? null, $hold);
+                // Phase 36.3: drivers are in line but none is tagged yet, so the ride waits for one.
+                $waits = ! $slot && $hold && TerminalQueue::where('terminal_id', $terminal->id)->where('status', 'WAITING')->exists();
+                if (! $slot && ! $waits) {
+                    throw new DispatchException(DispatchException::NO_DRIVER, "No tricycle is waiting at {$terminal->name} right now. Try again in a few minutes.");
+                }
 
                 [$booking, $quote] = $this->createPricedBooking($terminal->toda_id, $base + ['status' => 'PENDING'], $passenger, $paymentMethod);
-                $slot->update(['status' => 'OFFERED']);
-                $offer = DispatchLog::create(['booking_id' => $booking->id, 'driver_id' => $slot->driver_id, 'offered_at' => now()]);
+                $offer = null;
+                if ($slot) {
+                    $slot->update(['status' => 'OFFERED']);
+                    $offer = DispatchLog::create(['booking_id' => $booking->id, 'driver_id' => $slot->driver_id, 'offered_at' => now()]);
+                }
 
                 return [$booking, $quote, $offer];
             }));
@@ -309,7 +325,11 @@ class DispatchService
             throw new DispatchException(DispatchException::NO_DRIVER, 'The terminal queue is busy. Try again in a moment.');
         }
 
-        $this->announceOffer($offer->setRelation('booking', $booking), $terminal->id);
+        if ($offer) {
+            $this->announceOffer($offer->setRelation('booking', $booking), $terminal->id);
+        } else {
+            RetryAssistedDispatchJob::later($booking->id, $terminal->id);
+        }
 
         return ['booking' => $booking, 'quote' => $quote, 'dispatch' => $this->dispatchSummary($booking)];
     }
@@ -318,16 +338,64 @@ class DispatchService
      * The driver to offer a ride to: first in line, except that a passenger who needs help
      * (Phase 27) goes to the first driver in line whose TODA tagged them as able to give it.
      * With no such driver, the first in line still gets it and sees what is needed.
+     *
+     * Phase 36.3: while $hold (a wheelchair ride still within its wait), a driver tagged for the
+     * wheelchair will do even without the other tags, and with none in line nobody gets it yet.
      */
-    private function nextSlot(Builder $waiting, ?array $needs): ?TerminalQueue
+    private function nextSlot(Builder $waiting, ?array $needs, bool $hold = false): ?TerminalQueue
     {
         if (! $needs) {
             return $waiting->orderBy('queue_position')->lockForUpdate()->first();
         }
         $slots = $waiting->orderBy('queue_position')->lockForUpdate()->get();
-        $match = Assistance::firstMatchingDriver($slots->pluck('driver_id'), $needs);
+        $ids = $slots->pluck('driver_id');
+        $match = Assistance::firstMatchingDriver($ids, $needs)
+            ?? ($hold ? Assistance::firstMatchingDriver($ids, array_values(array_intersect($needs, Assistance::WAITS_FOR_TAGGED))) : null);
 
-        return $match ? $slots->firstWhere('driver_id', $match) : $slots->first();
+        return $match ? $slots->firstWhere('driver_id', $match) : ($hold ? null : $slots->first());
+    }
+
+    /**
+     * Phase 36.3: whether a ride with these needs, booked at $since (now for a new one), still
+     * waits for a tagged driver: it needs a wheelchair, the wait is on and not over, and the TODA
+     * has a driver tagged for it (with none, waiting would only delay the ride).
+     */
+    private function holdsForTagged(string $todaId, ?array $needs, ?CarbonInterface $since = null): bool
+    {
+        $waitsFor = array_values(array_intersect($needs ?? [], Assistance::WAITS_FOR_TAGGED));
+        $wait = self::assistWaitSeconds();
+        if (! $waitsFor || $wait <= 0 || ($since && $since->lte(now()->subSeconds($wait)))) {
+            return false;
+        }
+
+        return Assistance::todaHasTaggedDriver($todaId, $waitsFor);
+    }
+
+    /** Phase 36.3: seconds a wheelchair ride waits for a tagged driver; 0 sends it to the first in line. */
+    public static function assistWaitSeconds(): int
+    {
+        return max(0, (int) (SystemConfiguration::where('key', 'DISPATCH_WHEELCHAIR_WAIT_SECONDS')->value('value') ?? self::DEFAULT_ASSIST_WAIT_SECONDS));
+    }
+
+    /**
+     * Phase 36.3: a ride waiting for a tagged driver looks at the line again (RetryAssistedDispatchJob
+     * and the offer sweep). Does nothing once it has a driver, an open offer or was cancelled.
+     */
+    public function retryWaiting(Booking $booking, ?string $terminalId = null): void
+    {
+        $booking->refresh();
+        if ($booking->status !== 'PENDING' || $booking->trip_id || $booking->dispatchLogs()->whereNull('outcome')->exists()) {
+            return;
+        }
+        $this->reoffer($booking, $terminalId ?? $this->lastTerminalOf($booking));
+    }
+
+    /** The terminal of the last driver offered this booking, if any. */
+    private function lastTerminalOf(Booking $booking): ?string
+    {
+        $driverId = $booking->dispatchLogs()->latest('offered_at')->value('driver_id');
+
+        return $driverId ? TerminalQueue::where('driver_id', $driverId)->latest('joined_at')->value('terminal_id') : null;
     }
 
     /**
@@ -430,6 +498,13 @@ class DispatchService
             }
         });
 
+        // Phase 36.3: wheelchair rides waiting for a tagged driver whose retry job was lost.
+        Booking::where('status', 'PENDING')->whereNull('trip_id')->whereJsonContains('assistance', 'WHEELCHAIR')
+            ->where('created_at', '>=', now()->subSeconds(self::assistWaitSeconds() + 600))
+            ->where('updated_at', '<=', now()->subSeconds(self::ASSIST_RETRY_SECONDS * 2))
+            ->whereDoesntHave('dispatchLogs', fn ($q) => $q->whereNull('outcome')->orWhere('offered_at', '>', now()->subSeconds(self::ASSIST_RETRY_SECONDS * 2)))
+            ->get()->each(fn (Booking $b) => $this->retryWaiting($b));
+
         return $expired;
     }
 
@@ -450,11 +525,16 @@ class DispatchService
                 app(TodaAreaService::class)->todaAtOrFail($booking->pickup_location), $booking->pickup_location, $tried)->id, null, false),
         ])));
 
+        $needs = $booking->assistance;
+        $waiting = false;
         foreach ($terminals as $id) {
+            $hold = $this->holdsForTagged((string) Terminal::whereKey($id)->value('toda_id'), $needs, $booking->created_at);
+            $waiting = $waiting || $hold;
             try {
-                $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried) {
-                    $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried), $booking->assistance);
-                    if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING') {
+                $offer = Cache::lock("lock:terminal_queue:{$id}", 10)->block(5, fn () => DB::transaction(function () use ($id, $booking, $tried, $hold, $needs) {
+                    $slot = $this->nextSlot(TerminalQueue::where('terminal_id', $id)->where('status', 'WAITING')->whereNotIn('driver_id', $tried), $needs, $hold);
+                    if (! $slot || Booking::whereKey($booking->id)->lockForUpdate()->value('status') !== 'PENDING'
+                        || DispatchLog::where('booking_id', $booking->id)->whereNull('outcome')->exists()) {
                         return null;
                     }
                     $slot->update(['status' => 'OFFERED']);
@@ -471,6 +551,18 @@ class DispatchService
 
                 return;
             }
+        }
+
+        // Phase 36.3: still within the wheelchair wait, so look again shortly instead of giving up.
+        if ($waiting) {
+            RetryAssistedDispatchJob::later($booking->id, $terminals[0] ?? null);
+
+            return;
+        }
+        // Another run may have just sent an offer; only a booking still without one is cancelled.
+        $fresh = $booking->fresh();
+        if ($fresh?->status !== 'PENDING' || $fresh->trip_id || $fresh->dispatchLogs()->whereNull('outcome')->exists()) {
+            return;
         }
 
         $this->cancelUnassigned($booking, 'No tricycle is available right now. Please book again in a few minutes.');
@@ -649,6 +741,9 @@ class DispatchService
             'driver' => $booking->trip ? ['full_name' => $booking->trip->driver?->full_name, 'plate_number' => $booking->trip->vehicle?->plate_number] : null,
             'offer_expires_in' => $offer ? max(0, SmsOfferService::secondsToAnswer($offer) - (int) $offer->offered_at->diffInSeconds(now(), true)) : null,
             'passengers_on_trip' => $booking->trip ? $this->seatedCount($booking->trip) : null,
+            // Phase 36.3: no offer yet because the ride is waiting for a driver tagged for a wheelchair.
+            'waiting_for_help' => $booking->status === 'PENDING' && ! $booking->trip_id && ! $offer
+                && (bool) array_intersect($booking->assistance ?? [], Assistance::WAITS_FOR_TAGGED),
         ];
     }
 

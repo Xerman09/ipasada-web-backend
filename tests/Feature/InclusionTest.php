@@ -12,10 +12,12 @@ use App\Models\DispatchLog;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\PassengerProfile;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\DispatchService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -152,6 +154,53 @@ class InclusionTest extends TestCase
         $res = $this->book($this->passenger(), ['assistance' => ['BAGGAGE']])->assertCreated()
             ->assertJsonPath('booking.has_baggage', true);
         $this->assertSame($first->id, DispatchLog::where('booking_id', $res->json('booking.id'))->value('driver_id'));
+    }
+
+    /** Phase 36.3 decision: a wheelchair ride waits a set time for a tagged driver, then anyone. */
+    public function test_a_wheelchair_ride_waits_for_a_tagged_driver_then_goes_to_the_first_in_line(): void
+    {
+        $dispatch = app(DispatchService::class);
+        $first = $this->driver(['SENIOR']);
+        $tagged = $this->driver(['WHEELCHAIR']);
+        TerminalQueue::where('driver_id', $tagged->id)->update(['status' => 'ON_TRIP']);   // tagged, but busy
+
+        // No tagged driver in line: nobody is offered it yet, and the passenger is told why.
+        $res = $this->book($this->passenger(), ['assistance' => ['WHEELCHAIR', 'SENIOR']])->assertCreated()
+            ->assertJsonPath('dispatch.mode', 'SEARCHING')->assertJsonPath('dispatch.waiting_for_help', true);
+        $booking = Booking::findOrFail($res->json('booking.id'));
+        $this->assertSame(0, DispatchLog::where('booking_id', $booking->id)->count());
+        $this->assertSame('WAITING', TerminalQueue::where('driver_id', $first->id)->value('status'));
+
+        // The tagged driver comes back to the line: they get it at the next look, without the senior tag.
+        $dispatch->expireStaleOffers();
+        $this->assertSame(0, DispatchLog::where('booking_id', $booking->id)->count(), 'nothing changed yet');
+        $this->travel(70)->seconds();
+        TerminalQueue::where('driver_id', $tagged->id)->update(['status' => 'WAITING']);
+        $dispatch->expireStaleOffers();
+        $this->assertSame($tagged->id, DispatchLog::where('booking_id', $booking->id)->sole()->driver_id);
+
+        // They pass on it and no other tagged driver is in line: it waits again until the 3 minutes are up.
+        $dispatch->declineOffer($tagged, DispatchLog::where('booking_id', $booking->id)->sole());
+        $this->assertSame('PENDING', $booking->fresh()->status);
+        $this->assertSame(1, DispatchLog::where('booking_id', $booking->id)->count(), 'the untagged driver is not asked yet');
+        $this->travel(120)->seconds();
+        $dispatch->retryWaiting($booking);
+        $this->assertSame($first->id, DispatchLog::where('booking_id', $booking->id)->whereNull('outcome')->sole()->driver_id, 'then the first in line');
+    }
+
+    public function test_the_wheelchair_wait_can_be_turned_off_and_is_skipped_when_the_toda_has_no_tagged_driver(): void
+    {
+        $first = $this->driver();
+        $res = $this->book($this->passenger(), ['assistance' => ['WHEELCHAIR']])->assertCreated()
+            ->assertJsonPath('dispatch.mode', 'OFFER_SENT');
+        $this->assertSame($first->id, DispatchLog::where('booking_id', $res->json('booking.id'))->value('driver_id'), 'nobody to wait for');
+
+        $tagged = $this->driver(['WHEELCHAIR']);
+        TerminalQueue::where('driver_id', $tagged->id)->update(['status' => 'ON_TRIP']);
+        SystemConfiguration::where('key', 'DISPATCH_WHEELCHAIR_WAIT_SECONDS')->update(['value' => '0']);
+        $second = $this->driver();
+        $res = $this->book($this->passenger(), ['assistance' => ['WHEELCHAIR']])->assertCreated();
+        $this->assertSame($second->id, DispatchLog::where('booking_id', $res->json('booking.id'))->value('driver_id'), 'the wait is off');
     }
 
     public function test_the_toda_tags_its_drivers_and_dispatchers_can_book_help_for_callers(): void

@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Wheelchair rides wait for a driver who can take the wheelchair (Phase 36.3).** Decided: when drivers are in line but none is tagged for wheelchairs, the ride now waits (3 minutes by default, new setting `DISPATCH_WHEELCHAIR_WAIT_SECONDS`, 0 turns it off) and looks at the line again every 30 seconds. A tagged driver who joins gets it, even without the ride's other tags. When the wait is over, the first in line is asked as before. The ride doesn't wait if the TODA has no driver tagged for wheelchairs, since there's nobody to wait for. The booking reports `waiting_for_help` so the passenger app can say why it's taking longer.
+
 - **Fares above the town's ordinance stay refused (Phase 36.2).** Decided: a TODA fare request above the fare ordinance is refused, not lowered to the ceiling on its own, so the TODA always sees and approves the fare that goes live. A new test locks this in, including that every part over the ceiling is named, a fare exactly at the ceiling is fine, peak pricing stops at the town's cap and another town's ordinance doesn't count.
 
 - **Roads where tricycles may not stop, for the apps' maps (Phase 36.1).** The town info the apps load (`/me/town`) now lists the town's no-stop roads that are in force, with their shape and reason. The passenger app draws them on the booking map and the driver app gets a map and list of them.
