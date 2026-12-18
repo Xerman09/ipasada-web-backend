@@ -34,6 +34,30 @@ class ErrandService
         return is_numeric($v) ? max(0, (int) $v) : self::SETTINGS[$key];
     }
 
+    /**
+     * Phase 38.3: the most a passenger can set as a pabili budget with this TODA: the TODA's own
+     * limit when it set one, never above the system's ERRAND_MAX_BUDGET.
+     */
+    public static function maxBudget(?string $todaId): int
+    {
+        $system = self::setting('ERRAND_MAX_BUDGET');
+        $own = $todaId ? DB::table('todas')->where('id', $todaId)->value('pabili_max_budget') : null;
+
+        return is_numeric($own) ? min((int) $own, $system) : $system;
+    }
+
+    /** @throws DispatchException when the budget is over the TODA's limit */
+    public function assertWithinTodaLimit(array $errand, string $todaId): void
+    {
+        if ($errand['kind'] !== 'PABILI') {
+            return;
+        }
+        $max = self::maxBudget($todaId);
+        if ((float) $errand['budget'] > $max) {
+            throw new DispatchException(DispatchException::ERRAND_INVALID, "This TODA takes pabili up to ₱{$max}. Lower your item budget.", 422);
+        }
+    }
+
     public function fee(string $kind, ?string $town = null): float
     {
         return (float) self::setting($kind === 'PABILI' ? 'ERRAND_FEE_PABILI' : 'ERRAND_FEE_PADALA', $town);

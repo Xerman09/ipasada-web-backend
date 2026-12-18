@@ -20,6 +20,7 @@ use App\Models\PassengerProfile;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
+use App\Models\Toda;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\ErrandRefundService;
@@ -371,5 +372,34 @@ class ErrandsTest extends TestCase
         $this->travel(ErrandRefundService::WINDOW_DAYS + 1)->days();
         $this->as($ana)->getJson("/api/v1/passenger/bookings/{$old->id}")->assertJsonPath('booking.errand.can_ask_refund', false);
         $this->postJson("/api/v1/passenger/bookings/{$old->id}/item-refund", ['reason' => 'DAMAGED', 'note' => 'The eggs were all broken.'])->assertStatus(422);
+    }
+
+    /** Phase 38.3 */
+    public function test_a_toda_sets_its_own_pabili_limit_below_the_system_one(): void
+    {
+        $this->withoutVite();
+        $this->driver();
+        $nena = $this->passenger();
+        $president = User::where('role', 'TODA_PRESIDENT')->where('toda_id', $this->terminal->toda_id)->firstOrFail();
+
+        $this->actingAs($president)->get('/toda/fares')->assertOk()->assertSee('Pabili limit');
+        $this->from('/toda/fares')->put('/toda/pabili-limit', ['pabili_max_budget' => 5000])->assertSessionHasErrors('pabili_max_budget');
+        $this->from('/toda/fares')->put('/toda/pabili-limit', ['pabili_max_budget' => 400])->assertSessionHas('status');
+        $this->assertSame(400, Toda::findOrFail($this->terminal->toda_id)->pabili_max_budget);
+
+        $t = $this->terminal->location;
+        $this->as($nena)->postJson('/api/v1/passenger/fare-estimate', [
+            'pickup_latitude' => $t->latitude + 0.002, 'pickup_longitude' => $t->longitude,
+            'dropoff_latitude' => $t->latitude + 0.03, 'dropoff_longitude' => $t->longitude,
+            'booker_latitude' => $t->latitude + 0.002, 'booker_longitude' => $t->longitude, 'gps_accuracy_meters' => 5, 'is_mock_gps' => false,
+        ])->assertOk()->assertJsonPath('errands.max_budget', 400);
+        $this->book($nena, ['kind' => 'PABILI', 'items' => 'Groceries', 'budget' => 600])->assertStatus(422)
+            ->assertJsonPath('reason', 'ERRAND_INVALID')->assertJsonPath('message', 'This TODA takes pabili up to ₱400. Lower your item budget.');
+        $this->assertSame(0, Booking::count());
+        $this->book($nena, ['kind' => 'PABILI', 'items' => 'Groceries', 'budget' => 400])->assertCreated();
+
+        // Empty goes back to the system limit.
+        $this->actingAs($president)->from('/toda/fares')->put('/toda/pabili-limit', ['pabili_max_budget' => ''])->assertSessionHas('status');
+        $this->assertNull(Toda::findOrFail($this->terminal->toda_id)->pabili_max_budget);
     }
 }

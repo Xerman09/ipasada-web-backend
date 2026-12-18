@@ -28,6 +28,7 @@ class Toda extends Model
             'boundary_polygon' => Polygon::class,
             'accreditation_valid_until' => 'date',
             'neighbors_can_help' => 'boolean',
+            'pabili_max_budget' => 'integer',
         ];
     }
 

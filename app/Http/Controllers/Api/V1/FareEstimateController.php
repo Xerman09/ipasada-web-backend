@@ -121,7 +121,8 @@ class FareEstimateController extends Controller
             // Phase 24: pabili and padala ride as an iRide plus this fee.
             'errands' => [
                 'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI', $terminal->town), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA', $terminal->town)],
-                'max_budget' => (float) ErrandService::setting('ERRAND_MAX_BUDGET'),
+                // Phase 38.3: the TODA's own pabili limit when it set a lower one.
+                'max_budget' => (float) ErrandService::maxBudget($terminal->toda_id),
             ],
             'payment' => [
                 'method' => $payment,

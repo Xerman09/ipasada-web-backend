@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Each TODA sets its own pabili limit (Phase 38.3).** On the TODA portal's Fares page, a president can set the most a passenger may ask their drivers to spend on pabili items, up to iPasada's â‚±1,000 limit (ERRAND_MAX_BUDGET). The passenger app's fare sheet shows that TODA's limit, and a bigger budget is refused when booking. Leaving it empty uses iPasada's limit. This matters because drivers pay the store with their own money first.
+
 - **Pabili item refunds (Phase 38.2).** Within 3 days of a pabili delivery, the passenger can ask for the item cost back (wrong items, some missing, damaged, or not delivered), up to what the receipt said. Admins see the requests at the top of Adjustments and refunds, next to the receipt and delivery photos. They decline with a reason, or approve and choose who pays: the driver (taken from their wallet) or iPasada. The passenger is paid back by GCash or cash outside the app, and the reference is kept. Big refunds wait for a second admin like other money changes; if that admin rejects it, the request goes back to the queue. Passenger history and booking details show the refund's status.
 
 - **Rider app knows when to ask for the delivery code (Phase 38.1).** An errand now says whether its drop-off needs the receiver's code, without giving the code itself, so the rider app can show the code box only when it is needed.

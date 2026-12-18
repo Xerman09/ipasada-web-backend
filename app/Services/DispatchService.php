@@ -652,6 +652,7 @@ class DispatchService
             throw new DispatchException(DispatchException::TOWN_NOT_OPEN, Town::closedMessage($town), 422);
         }
         if ($errand) {
+            app(ErrandService::class)->assertWithinTodaLimit($errand, $todaId);   // Phase 38.3
             $errand['errand_fee'] = app(ErrandService::class)->fee($errand['kind'], $town);
         }
         $quote = $this->fares->calculateFare($todaId, $attributes['trip_type'], $attributes['pickup_location'], $attributes['dropoff_location'], now(), $passenger);

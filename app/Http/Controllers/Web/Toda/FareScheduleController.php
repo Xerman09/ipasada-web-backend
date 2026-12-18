@@ -7,6 +7,7 @@ use App\Models\FareChangeRequest;
 use App\Models\FareRule;
 use App\Models\PeakHourSchedule;
 use App\Services\ActivityLoggerService;
+use App\Services\ErrandService;
 use App\Services\FareChangeService;
 use App\Services\FareOrdinanceService;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +39,7 @@ class FareScheduleController extends Controller
             'history' => $requests->where('status', '!=', 'PENDING')->values(),
             // Phase 25: the town's fare ordinance, the ceiling for these fares.
             'ordinances' => app(FareOrdinanceService::class)->currentForTown($request->attributes->get('currentToda')->lgu_municipality),
+            'systemPabiliMax' => ErrandService::setting('ERRAND_MAX_BUDGET'),
         ]);
     }
 
@@ -52,6 +54,25 @@ class FareScheduleController extends Controller
         return back()->with('status', $toda->neighbors_can_help
             ? 'Neighbouring TODAs in your town can now take rides in your area when none of your drivers is waiting.'
             : 'Only your TODA picks up in your area now.');
+    }
+
+    /** Phase 38.3: the TODA's own pabili limit, up to the system's; empty uses the system's. */
+    public function updatePabiliLimit(Request $request): RedirectResponse
+    {
+        $toda = $request->attributes->get('currentToda');
+        $system = ErrandService::setting('ERRAND_MAX_BUDGET');
+        $data = $request->validate(
+            ['pabili_max_budget' => ['nullable', 'integer', 'min:50', 'max:'.$system]],
+            ['pabili_max_budget.max' => "The limit can be up to ₱{$system}, iPasada's limit."],
+            ['pabili_max_budget' => 'pabili limit'],
+        );
+        $old = $toda->only(['pabili_max_budget']);
+        $toda->update(['pabili_max_budget' => $data['pabili_max_budget'] ?? null]);
+        $this->logger->log('toda_pabili_limit_changed', $toda, $old, $toda->only(['pabili_max_budget']));
+
+        return back()->with('status', $toda->pabili_max_budget
+            ? 'Passengers can now ask your drivers to buy up to ₱'.number_format((int) $toda->pabili_max_budget).' of items.'
+            : "Pabili now uses iPasada's limit of ₱".number_format($system).'.');
     }
 
     public function updateFares(Request $request): RedirectResponse

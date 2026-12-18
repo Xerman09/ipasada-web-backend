@@ -299,6 +299,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::delete('fares/peak-hours/{peak}', [Toda\FareScheduleController::class, 'destroyPeak'])->name('fares.peak.destroy');
         Route::post('fares/requests/{fareRequest}/withdraw', [Toda\FareScheduleController::class, 'withdraw'])->whereUuid('fareRequest')->name('fares.withdraw');
         Route::put('area', [Toda\FareScheduleController::class, 'updateArea'])->name('area.update');
+        Route::put('pabili-limit', [Toda\FareScheduleController::class, 'updatePabiliLimit'])->name('pabili-limit.update');
 
         Route::get('qr', [Toda\DestinationQrGeneratorController::class, 'index'])->name('qr.index');
         Route::post('qr', [Toda\DestinationQrGeneratorController::class, 'store'])->name('qr.store');

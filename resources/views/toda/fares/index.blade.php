@@ -154,4 +154,19 @@
         <button type="submit" class="btn-primary">Save</button>
     </form>
 </section>
+
+<section class="card mt-6 p-6">
+    <h2 class="heading-6 text-ink">Pabili limit</h2>
+    <p class="caption-5 mt-1 text-muted">Your drivers pay the store first and get the money back at delivery. Set a lower limit if that is too much for them. iPasada's limit is ₱{{ number_format($systemPabiliMax) }}.</p>
+    <form method="POST" action="{{ route('toda.pabili-limit.update') }}" class="mt-4 flex flex-wrap items-end gap-4">
+        @csrf @method('PUT')
+        <div>
+            <label for="pabili_max_budget" class="label">Most a passenger can ask your drivers to spend (₱)</label>
+            <input id="pabili_max_budget" name="pabili_max_budget" type="number" min="50" max="{{ $systemPabiliMax }}" step="1" class="input w-48" value="{{ old('pabili_max_budget', $currentToda->pabili_max_budget) }}" placeholder="{{ $systemPabiliMax }}">
+            @error('pabili_max_budget')<p class="caption-5 mt-1 text-red-700">{{ $message }}</p>@enderror
+        </div>
+        <button type="submit" class="btn-primary">Save</button>
+        <span class="caption-5 text-muted">Leave empty to use iPasada's limit.</span>
+    </form>
+</section>
 @endsection
