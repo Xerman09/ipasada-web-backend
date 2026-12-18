@@ -168,12 +168,12 @@ class TripExecutionController extends Controller
             ]);
             $here = isset($data['latitude'], $data['longitude']) ? new Point((float) $data['latitude'], (float) $data['longitude'], 4326) : null;
             if (! isset($data['fare'])) {
-                return response()->json(['message' => 'Enter the fare for this ride.', 'reason' => 'FARE_REQUIRED'] + $dropoffFares->limit($booking, $here), 422);
+                return response()->json(['message' => 'Enter the fare for this ride.', 'reason' => 'FARE_REQUIRED'] + $dropoffFares->limit($booking, $here, $at), 422);
             }
             try {
-                $dropoffFares->setFare($booking, (float) $data['fare'], $here);
+                $dropoffFares->setFare($booking, (float) $data['fare'], $here, $at);
             } catch (\DomainException $e) {
-                return response()->json(['message' => $e->getMessage(), 'reason' => 'FARE_TOO_HIGH'] + $dropoffFares->limit($booking, $here), 422);
+                return response()->json(['message' => $e->getMessage(), 'reason' => 'FARE_TOO_HIGH'] + $dropoffFares->limit($booking, $here, $at), 422);
             }
             $booking->refresh();
         }

@@ -7,6 +7,7 @@ use App\Models\FareRule;
 use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\TripLocationTrack;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -35,15 +36,22 @@ class DropoffFareService
         return (bool) $booking->fare_at_dropoff && $booking->fare_set_at === null;
     }
 
+    /** Steps shorter than this between GPS points are parking jitter, not driving. */
+    public const JITTER_METERS = 10;
+
     /**
-     * The most the driver may charge if the rider gets off at $at (now).
+     * The most the driver may charge if the rider gets off at $at, at time $until (default now).
+     * Without $at, the trip's last GPS point up to $until is used for the straight line, so a
+     * thin trail (tracking off or minimised) still gets a fair cap.
      *
      * @return array{max: float, distance_km: float, from_gps: bool}
      */
-    public function limit(Booking $booking, ?Point $at = null): array
+    public function limit(Booking $booking, ?Point $at = null, ?CarbonInterface $until = null): array
     {
-        $gps = $this->trailMeters($booking);
-        $straight = $at ? $this->fares->distanceMeters($booking->pickup_location, $at) : 0.0;
+        $until ??= now();
+        $gps = $this->trailMeters($booking, $until);
+        $at ??= $booking->trip_id ? TripLocationTrack::where('trip_id', $booking->trip_id)->where('recorded_at', '<=', $until)->latest('recorded_at')->value('location') : null;
+        $straight = $at instanceof Point ? $this->fares->distanceMeters($booking->pickup_location, $at) : 0.0;
         $meters = max($gps, $straight);
         $todaId = (string) ($booking->toda_id ?? Trip::whereKey($booking->trip_id)->value('toda_id'));
         $fare = $this->fareFor($todaId, $meters);
@@ -56,9 +64,9 @@ class DropoffFareService
      *
      * @return array{fare: float, max: float, distance_km: float}
      */
-    public function setFare(Booking $booking, float $fare, ?Point $at = null): array
+    public function setFare(Booking $booking, float $fare, ?Point $at = null, ?CarbonInterface $until = null): array
     {
-        $limit = $this->limit($booking, $at);
+        $limit = $this->limit($booking, $at, $until);
         if ($fare > $limit['max']) {
             throw new \DomainException('The most you can charge for '.$limit['distance_km'].' km is ₱'.number_format($limit['max'], 0).' (the fare ordinance).');
         }
@@ -76,17 +84,22 @@ class DropoffFareService
         return ['fare' => $fare] + $limit;
     }
 
-    /** Metres along the trip's GPS trail while this rider was on board. */
-    private function trailMeters(Booking $booking): float
+    /** Metres along the trip's GPS trail while this rider was on board (up to the drop-off time). */
+    private function trailMeters(Booking $booking, CarbonInterface $until): float
     {
         if (! $booking->trip_id || ! $booking->boarded_at) {
             return 0.0;
         }
-        $points = TripLocationTrack::where('trip_id', $booking->trip_id)->where('recorded_at', '>=', Carbon::parse($booking->boarded_at))
+        $points = TripLocationTrack::where('trip_id', $booking->trip_id)->whereBetween('recorded_at', [Carbon::parse($booking->boarded_at), $until])
             ->orderBy('recorded_at')->pluck('location');
         $meters = 0.0;
-        for ($i = 1; $i < $points->count(); $i++) {
-            $meters += $this->haversine($points[$i - 1], $points[$i]);
+        $last = $points->first();
+        foreach ($points->slice(1) as $p) {
+            $step = $this->haversine($last, $p);
+            if ($step >= self::JITTER_METERS) {
+                $meters += $step;
+                $last = $p;
+            }
         }
 
         return $meters;

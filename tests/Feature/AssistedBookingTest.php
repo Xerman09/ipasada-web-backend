@@ -10,6 +10,7 @@ use App\Models\DestinationQrCode;
 use App\Models\DispatchLog;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
+use App\Models\FareOrdinance;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\Town;
@@ -18,6 +19,8 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AssistedBookingService;
 use App\Services\DataRetentionService;
+use App\Services\DropoffFareService;
+use App\Services\FareCalculatorService;
 use App\Services\OtpService;
 use App\Services\SmsService;
 use Database\Seeders\SampleTodaAndFareSeeder;
@@ -293,6 +296,41 @@ class AssistedBookingTest extends TestCase
         $this->getJson("/api/v1/driver/bookings/{$booking->id}/fare-limit")->assertStatus(409);
         // A finished ride cannot be called.
         $this->postJson("/api/v1/bookings/{$booking->id}/call")->assertStatus(409);
+    }
+
+    /** Phase 39.4: the town ordinance sets the cap; a thin GPS trail falls back to the last point. */
+    public function test_the_dropoff_fare_cap_uses_the_ordinance_and_the_last_gps_point(): void
+    {
+        config(['services.sms_inbound.secret' => 's3cret']);
+        $this->terminal->update(['sms_code' => 'BAY1']);
+        $pedro = $this->driver();
+        $town = (string) $this->terminal->toda->lgu_municipality;
+        FareOrdinance::create(['lgu_municipality' => $town, 'ordinance_number' => 'ORD-39', 'trip_type' => 'IRIDE', 'base_fare' => 20, 'base_distance_meters' => 1000,
+            'per_km_rate' => 4, 'night_differential_fee' => 3, 'max_peak_multiplier' => 1.00, 'effective_from' => today()->subDay()]);
+        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'])->assertOk();
+        $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
+        $offer = DispatchLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->actingAs($pedro, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();
+        $booking->refresh()->update(['status' => 'BOARDED', 'boarded_at' => now()->subMinutes(10)]);
+
+        // Tracking was mostly off: one point 3 km away, then one after the rider got off.
+        $t = $booking->pickup_location;
+        $far = new Point($t->latitude + 0.027, $t->longitude, 4326);
+        TripLocationTrack::create(['trip_id' => $booking->trip_id, 'driver_id' => $pedro->id, 'location' => $far, 'recorded_at' => now()->subMinutes(4)]);
+        TripLocationTrack::create(['trip_id' => $booking->trip_id, 'driver_id' => $pedro->id, 'location' => new Point($t->latitude + 0.09, $t->longitude, 4326), 'recorded_at' => now()->subMinute()]);
+
+        $fares = app(FareCalculatorService::class);
+        $meters = $fares->distanceMeters($t, $far);
+        $night = $fares->isNight(now()->timezone(FareCalculatorService::TIMEZONE)) ? 3 : 0;
+        $expected = (float) ceil(20 + ($meters - 1000) / 1000 * 4 + $night + DropoffFareService::MARGIN_PESOS);
+
+        // Sent later from offline: the drop-off was 2 minutes ago, so the last point does not count.
+        $at = now()->subMinutes(2)->toIso8601String();
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['happened_at' => $at])->assertStatus(422)
+            ->assertJsonPath('reason', 'FARE_REQUIRED')->assertJsonPath('from_gps', false)
+            ->assertJsonPath('max', fn ($m) => (float) $m === $expected);
+        $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff", ['happened_at' => $at, 'fare' => $expected])->assertOk();
+        $this->assertSame($expected, (float) $booking->fresh()->calculated_fare);
     }
 
     public function test_text_codes_are_unique_and_contacts_are_cleared_after_the_retention_period(): void
