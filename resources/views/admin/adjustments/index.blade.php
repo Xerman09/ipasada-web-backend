@@ -2,7 +2,11 @@
 
 @php
     $peso = fn ($v) => '₱'.number_format((float) $v, 2);
-    $who = fn ($a) => $a->kind === 'PASSENGER_REFUND' ? ($a->payment?->passenger?->full_name ?? 'Passenger') : ($a->driver?->full_name ?? 'Driver');
+    $who = fn ($a) => match ($a->kind) {
+        'PASSENGER_REFUND' => $a->payment?->passenger?->full_name ?? 'Passenger',
+        'ITEM_REFUND' => ($a->errandRefund?->passenger?->full_name ?? 'Passenger').($a->driver ? ' · from '.$a->driver->full_name.'’s wallet' : ' · iPasada pays'),
+        default => $a->driver?->full_name ?? 'Driver',
+    };
     $sign = fn ($a) => $a->kind === 'WALLET_DEBIT' ? '−' : '+';
 @endphp
 @section('title', 'Wallet adjustments and refunds')
@@ -12,6 +16,52 @@
 @section('content')
     <div class="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div class="space-y-6">
+            @if ($itemRefunds->isNotEmpty())
+                <section class="card overflow-hidden">
+                    <div class="p-6">
+                        <h2 class="heading-6 text-ink">Pabili item refunds</h2>
+                        <p class="caption-5 text-muted">Passengers who say their items were wrong, missing, damaged or not delivered. Check the photos, then decline, or approve and choose who pays. Pay the passenger back by GCash or cash and note the reference.</p>
+                    </div>
+                    @error('item_refund')<p class="caption-5 px-6 pb-3 text-red-700">{{ $message }}</p>@enderror
+                    @foreach ($itemRefunds as $r)
+                        @php($e = $r->errand)
+                        <div class="border-t border-line-soft p-6">
+                            <p class="body-4 text-ink">{{ \App\Models\ErrandRefund::REASONS[$r->reason] ?? $r->reason }} · <span class="font-mono">{{ $peso($r->amount) }}</span> of {{ $peso($e->item_cost) }} · {{ $r->passenger?->full_name }}</p>
+                            <p class="body-6 mt-1 text-ink">“{{ $r->note }}”</p>
+                            <p class="caption-5 mt-1 text-muted">Items: {{ $e->items }} · driver {{ $r->booking?->trip?->driver?->full_name ?? 'unknown' }} · asked {{ $r->created_at->diffForHumans() }} · <a class="underline" href="{{ route('admin.rides.show', $r->booking_id) }}">ride</a></p>
+                            <div class="mt-3 flex flex-wrap gap-3">
+                                @foreach (['pickup' => 'Items and receipt', 'delivery' => 'At delivery'] as $which => $label)
+                                    @if ($url = $e->photoUrl($which))
+                                        <a href="{{ $url }}" target="_blank" rel="noopener" class="block w-40"><img src="{{ $url }}" alt="{{ $label }}" class="h-28 w-40 rounded-lg object-cover"><span class="caption-5 text-muted">{{ $label }}</span></a>
+                                    @else
+                                        <span class="caption-5 flex h-28 w-40 items-center justify-center rounded-lg bg-surface-2 text-muted">{{ $label }}: no photo</span>
+                                    @endif
+                                @endforeach
+                            </div>
+                            <div class="mt-4 grid gap-3 lg:grid-cols-2">
+                                <form method="POST" action="{{ route('admin.item-refunds.approve', $r) }}" class="space-y-2">@csrf
+                                    <div class="flex gap-2">
+                                        <input name="amount" type="number" step="0.01" min="1" max="{{ (float) $e->item_cost }}" value="{{ (float) $r->amount }}" required class="input w-32" aria-label="Refund amount">
+                                        <input name="reference" maxlength="120" class="input flex-1" placeholder="GCash / cash reference" aria-label="Payment reference">
+                                    </div>
+                                    <fieldset class="flex gap-4">
+                                        <legend class="sr-only">Who pays</legend>
+                                        <label class="body-6 flex items-center gap-2"><input type="radio" name="paid_by" value="DRIVER" required class="accent-brand-amber"> Driver at fault (from wallet)</label>
+                                        <label class="body-6 flex items-center gap-2"><input type="radio" name="paid_by" value="IPASADA" class="accent-brand-amber"> iPasada covers</label>
+                                    </fieldset>
+                                    <input name="note" required minlength="10" maxlength="400" class="input w-full" placeholder="What the photos show" aria-label="Approval reason">
+                                    <button class="btn-success"><i class="ph ph-check" aria-hidden="true"></i> Approve refund</button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.item-refunds.decline', $r) }}" class="flex h-fit gap-2">@csrf
+                                    <input name="note" required minlength="5" maxlength="500" class="input flex-1" placeholder="Why it is declined (the passenger sees this)" aria-label="Decline reason">
+                                    <button class="btn-danger">Decline</button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </section>
+            @endif
+
             <section class="card overflow-hidden">
                 <div class="p-6">
                     <h2 class="heading-6 text-ink">Waiting for a second admin</h2>

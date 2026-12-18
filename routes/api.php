@@ -103,6 +103,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/{booking}/rating', [PassengerBookingController::class, 'rate'])->whereUuid('booking')->middleware('throttle:10,1');
         Route::post('/{booking}/cancel', [PassengerBookingController::class, 'cancel'])->whereUuid('booking')->middleware('throttle:10,1');
         Route::get('/{booking}/payment', [PassengerBookingController::class, 'payment'])->whereUuid('booking')->middleware('throttle:20,1');
+        Route::post('/{booking}/item-refund', [PassengerBookingController::class, 'itemRefund'])->whereUuid('booking')->middleware('throttle:5,60');
     });
     // The passenger's own account (Account tab).
     Route::delete('/me', [PassengerAccountController::class, 'destroy'])->middleware(['auth:sanctum', 'role:PASSENGER', 'throttle:5,1']);

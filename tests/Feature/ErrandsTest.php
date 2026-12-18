@@ -12,12 +12,17 @@ use App\Models\CommissionRecord;
 use App\Models\DispatchLog;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
+use App\Models\DriverWallet;
 use App\Models\Errand;
+use App\Models\ErrandRefund;
+use App\Models\MoneyAdjustment;
 use App\Models\PassengerProfile;
+use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\TerminalQueue;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\ErrandRefundService;
 use App\Services\SmsService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -266,5 +271,105 @@ class ErrandsTest extends TestCase
         $this->accept($booking);
         $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => UploadedFile::fake()->image('box.jpg')], ['Accept' => 'application/json'])->assertOk();
         $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => UploadedFile::fake()->image('handover.jpg')], ['Accept' => 'application/json'])->assertOk();
+    }
+
+    /** A pabili delivered for ₱250 of items: [booking, driver, passenger]. */
+    private function deliveredPabili(): array
+    {
+        $this->driver();
+        $nena = $this->passenger();
+        $res = $this->book($nena, ['kind' => 'PABILI', 'items' => 'Rice 2kg, eggs', 'budget' => 300])->assertCreated();
+        $booking = Booking::with('errand')->findOrFail($res->json('booking.id'));
+        $driver = $this->accept($booking);
+        $photo = fn () => UploadedFile::fake()->image('proof.jpg', 640, 480);
+        $this->post("/api/v1/driver/bookings/{$booking->id}/errand-pickup", ['photo' => $photo(), 'item_cost' => 250], ['Accept' => 'application/json'])->assertOk();
+        $this->post("/api/v1/driver/bookings/{$booking->id}/dropoff", ['photo' => $photo()], ['Accept' => 'application/json'])->assertOk();
+
+        return [$booking->fresh(), $driver, $nena];
+    }
+
+    private function walletBalance(User $driver): float
+    {
+        return (float) DriverWallet::where('driver_id', $driver->id)->value('balance');
+    }
+
+    /** Phase 38.2 */
+    public function test_a_passenger_asks_for_an_item_refund_and_an_admin_charges_the_driver(): void
+    {
+        $this->withoutVite();
+        [$booking, $driver, $nena] = $this->deliveredPabili();
+        $url = "/api/v1/passenger/bookings/{$booking->id}/item-refund";
+
+        $this->as($nena)->getJson('/api/v1/passenger/bookings')->assertOk()
+            ->assertJsonPath('data.0.errand.item_cost', 250)->assertJsonPath('data.0.errand.can_ask_refund', true);
+        $this->postJson($url, ['reason' => 'WRONG_ITEMS', 'amount' => 300, 'note' => 'Got brown rice, asked for white.'])->assertStatus(422);
+        $this->postJson($url, ['reason' => 'NOPE', 'note' => 'Got brown rice, asked for white.'])->assertStatus(422)->assertJsonValidationErrors('reason');
+        $this->postJson($url, ['reason' => 'WRONG_ITEMS', 'amount' => 120, 'note' => 'Got brown rice, asked for white.'])->assertCreated()
+            ->assertJsonPath('item_refund.status', 'PENDING')->assertJsonPath('item_refund.amount', 120);
+        $this->postJson($url, ['reason' => 'WRONG_ITEMS', 'note' => 'Asking again for the same thing.'])->assertStatus(422);
+        $this->getJson("/api/v1/passenger/bookings/{$booking->id}")->assertOk()
+            ->assertJsonPath('booking.errand.item_refund.status', 'PENDING')->assertJsonPath('booking.errand.can_ask_refund', false);
+
+        // Another passenger cannot ask on this booking.
+        $this->as($this->passenger())->postJson($url, ['reason' => 'WRONG_ITEMS', 'note' => 'Not my booking at all.'])->assertNotFound();
+
+        $before = $this->walletBalance($driver);
+        $refund = ErrandRefund::sole();
+        $admin = User::factory()->role(UserRole::ADMIN)->create();
+        $this->actingAs($admin)->get('/admin/adjustments')->assertOk()->assertSee('Pabili item refunds')->assertSee('Got brown rice');
+        $this->post("/admin/item-refunds/{$refund->id}/approve", ['amount' => 300, 'paid_by' => 'DRIVER', 'note' => 'Receipt shows brown rice.'])->assertSessionHasErrors('item_refund');
+        $this->post("/admin/item-refunds/{$refund->id}/approve", ['amount' => 120, 'paid_by' => 'DRIVER', 'note' => 'Receipt shows brown rice.', 'reference' => 'GC-123'])->assertSessionHas('status');
+
+        $this->assertSame('REFUNDED', $refund->fresh()->status);
+        $this->assertEqualsWithDelta($before - 120, $this->walletBalance($driver), 0.001);
+        $adj = MoneyAdjustment::sole();
+        $this->assertSame(['ITEM_REFUND', 'APPLIED', $driver->id], [$adj->kind, $adj->status, $adj->driver_id]);
+        $this->post("/admin/item-refunds/{$refund->id}/decline", ['note' => 'Too late now'])->assertSessionHasErrors('item_refund');
+        $this->as($nena)->getJson("/api/v1/passenger/bookings/{$booking->id}")->assertJsonPath('booking.errand.item_refund.status', 'REFUNDED');
+    }
+
+    /** Phase 38.2: a big one waits for a second admin; iPasada paying leaves the wallet alone. */
+    public function test_a_large_item_refund_paid_by_ipasada_needs_a_second_admin(): void
+    {
+        SystemConfiguration::updateOrCreate(['key' => 'MONEY_APPROVAL_THRESHOLD'], ['value' => '200']);
+        [$booking, $driver, $nena] = $this->deliveredPabili();
+        $this->as($nena)->postJson("/api/v1/passenger/bookings/{$booking->id}/item-refund", ['reason' => 'NOT_DELIVERED', 'note' => 'Nobody came to my house.'])->assertCreated()
+            ->assertJsonPath('item_refund.amount', 250);
+        $refund = ErrandRefund::sole();
+        $before = $this->walletBalance($driver);
+        [$first, $second] = [User::factory()->role(UserRole::ADMIN)->create(), User::factory()->role(UserRole::ADMIN)->create()];
+
+        $this->actingAs($first)->post("/admin/item-refunds/{$refund->id}/approve", ['amount' => 250, 'paid_by' => 'IPASADA', 'note' => 'Delivery photo is unclear.'])->assertSessionHas('status');
+        $this->assertSame('APPROVED', $refund->fresh()->status);
+        $adj = MoneyAdjustment::sole();
+        $this->assertNull($adj->driver_id);
+
+        // The second admin rejects: back in the queue for a new decision.
+        $this->actingAs($second)->post("/admin/adjustments/{$adj->id}/reject", ['note' => 'Ask the driver first'])->assertSessionHas('status');
+        $this->assertSame('PENDING', $refund->fresh()->status);
+
+        $this->actingAs($first)->post("/admin/item-refunds/{$refund->id}/approve", ['amount' => 250, 'paid_by' => 'IPASADA', 'note' => 'Driver could not show the house.'])->assertSessionHas('status');
+        $adj = MoneyAdjustment::where('status', 'PENDING')->sole();
+        $this->actingAs($first)->post("/admin/adjustments/{$adj->id}/approve")->assertSessionHasErrors('adjustment');
+        $this->actingAs($second)->post("/admin/adjustments/{$adj->id}/approve")->assertSessionHas('status');
+        $this->assertSame('REFUNDED', $refund->fresh()->status);
+        $this->assertEqualsWithDelta($before, $this->walletBalance($driver), 0.001);
+    }
+
+    /** Phase 38.2 */
+    public function test_a_declined_item_refund_tells_the_passenger_and_old_ones_cannot_be_asked(): void
+    {
+        [$booking, , $nena] = $this->deliveredPabili();
+        $this->as($nena)->postJson("/api/v1/passenger/bookings/{$booking->id}/item-refund", ['reason' => 'DAMAGED', 'note' => 'The eggs were all broken.'])->assertCreated();
+        $refund = ErrandRefund::sole();
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create())->post("/admin/item-refunds/{$refund->id}/decline", ['note' => 'The delivery photo shows whole eggs.'])->assertSessionHas('status');
+        $this->assertSame('DECLINED', $refund->fresh()->status);
+        $this->assertSame(0, MoneyAdjustment::count());
+        $this->as($nena)->getJson("/api/v1/passenger/bookings/{$booking->id}")->assertJsonPath('booking.errand.item_refund.decision_note', 'The delivery photo shows whole eggs.');
+
+        [$old, , $ana] = $this->deliveredPabili();
+        $this->travel(ErrandRefundService::WINDOW_DAYS + 1)->days();
+        $this->as($ana)->getJson("/api/v1/passenger/bookings/{$old->id}")->assertJsonPath('booking.errand.can_ask_refund', false);
+        $this->postJson("/api/v1/passenger/bookings/{$old->id}/item-refund", ['reason' => 'DAMAGED', 'note' => 'The eggs were all broken.'])->assertStatus(422);
     }
 }

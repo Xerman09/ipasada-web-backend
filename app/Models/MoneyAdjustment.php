@@ -31,6 +31,12 @@ class MoneyAdjustment extends Model
         return $this->belongsTo(Payment::class, 'payment_id');
     }
 
+    /** @return BelongsTo<ErrandRefund, $this> Phase 38.2 */
+    public function errandRefund(): BelongsTo
+    {
+        return $this->belongsTo(ErrandRefund::class);
+    }
+
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
@@ -43,6 +49,6 @@ class MoneyAdjustment extends Model
 
     public function label(): string
     {
-        return ['WALLET_CREDIT' => 'Wallet credit', 'WALLET_DEBIT' => 'Wallet debit', 'PASSENGER_REFUND' => 'Passenger refund'][$this->kind] ?? $this->kind;
+        return ['WALLET_CREDIT' => 'Wallet credit', 'WALLET_DEBIT' => 'Wallet debit', 'PASSENGER_REFUND' => 'Passenger refund', 'ITEM_REFUND' => 'Pabili item refund'][$this->kind] ?? $this->kind;
     }
 }

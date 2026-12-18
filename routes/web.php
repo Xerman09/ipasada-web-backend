@@ -158,6 +158,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU'])->group(
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');
         Route::post('adjustments/{adjustment}/reject', [Admin\MoneyAdjustmentController::class, 'reject'])->whereUuid('adjustment')->name('adjustments.reject');
+        Route::post('item-refunds/{refund}/approve', [Admin\MoneyAdjustmentController::class, 'approveItemRefund'])->whereUuid('refund')->name('item-refunds.approve');
+        Route::post('item-refunds/{refund}/decline', [Admin\MoneyAdjustmentController::class, 'declineItemRefund'])->whereUuid('refund')->name('item-refunds.decline');
 
         Route::get('passengers', [Admin\PassengerManagementController::class, 'index'])->name('passengers.index');
         Route::get('passengers/{passenger}', [Admin\PassengerManagementController::class, 'show'])->whereUuid('passenger')->name('passengers.show');

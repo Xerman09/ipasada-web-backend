@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Pabili item refunds (Phase 38.2).** Within 3 days of a pabili delivery, the passenger can ask for the item cost back (wrong items, some missing, damaged, or not delivered), up to what the receipt said. Admins see the requests at the top of Adjustments and refunds, next to the receipt and delivery photos. They decline with a reason, or approve and choose who pays: the driver (taken from their wallet) or iPasada. The passenger is paid back by GCash or cash outside the app, and the reference is kept. Big refunds wait for a second admin like other money changes; if that admin rejects it, the request goes back to the queue. Passenger history and booking details show the refund's status.
+
 - **Rider app knows when to ask for the delivery code (Phase 38.1).** An errand now says whether its drop-off needs the receiver's code, without giving the code itself, so the rider app can show the code box only when it is needed.
 
 - **Padala delivery code (Phase 38.1).** Each padala now gets a 4-digit delivery code. When the driver picks up the parcel, the receiver gets the code by text (English and Filipino), and the driver must enter it at the drop-off before the trip can finish. Five wrong codes lock it for 15 minutes, like the boarding PIN. The sender sees the code in their app in case the text is late; the driver never sees it. Padala booked before this change finish without a code. This proves the parcel reached the right person.

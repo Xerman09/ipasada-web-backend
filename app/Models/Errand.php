@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -37,6 +38,12 @@ class Errand extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    /** @return HasOne<ErrandRefund, $this> Phase 38.2 */
+    public function refund(): HasOne
+    {
+        return $this->hasOne(ErrandRefund::class);
     }
 
     public function photoUrl(string $which): ?string

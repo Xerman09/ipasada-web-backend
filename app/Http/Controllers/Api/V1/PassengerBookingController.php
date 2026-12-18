@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DriverProfile;
 use App\Models\Errand;
+use App\Models\ErrandRefund;
 use App\Models\RatingFeedback;
 use App\Models\TripMessage;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
+use App\Services\ErrandRefundService;
 use App\Services\Payments\RidePaymentService;
 use App\Services\TripSafetyService;
 use App\Support\Assistance;
@@ -35,7 +37,7 @@ class PassengerBookingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $bookings = Booking::where('passenger_id', $request->user()->id)
-            ->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number'])
+            ->with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number', 'errand.refund'])
             ->latest()
             ->paginate(min(50, max(1, (int) $request->query('per_page', 20))));
         $ratings = RatingFeedback::whereIn('booking_id', $bookings->getCollection()->pluck('id'))->pluck('rating', 'booking_id');
@@ -80,6 +82,14 @@ class PassengerBookingController extends Controller
             'created_at' => $b->created_at?->toIso8601String(),
             'dropped_off_at' => $b->dropped_off_at?->toIso8601String(),
             'refund' => $refund,
+            // Phase 38.2: a pabili's item cost and its item refund, asked from the ride history.
+            'errand' => $b->errand ? [
+                'kind' => $b->errand->kind,
+                'items' => $b->errand->items,
+                'item_cost' => $b->errand->item_cost !== null ? (float) $b->errand->item_cost : null,
+                'item_refund' => $b->errand->refund?->toApi(),
+                'can_ask_refund' => ErrandRefundService::canAsk($b),
+            ] : null,
         ];
     }
 
@@ -173,6 +183,43 @@ class PassengerBookingController extends Controller
         ]);
     }
 
+    /**
+     * Phase 38.1: the sender sees the padala's delivery code, to pass on if the text is late.
+     * Phase 38.2: a pabili's item refund, and whether one can still be asked.
+     */
+    private function errandPayload(Booking $booking): ?array
+    {
+        $errand = $booking->errand;
+        if (! $errand) {
+            return null;
+        }
+        $own = $booking->passenger_id === auth()->id();
+
+        return $errand->toApi($booking) + [
+            'delivery_code' => $own ? $errand->delivery_code : null,
+            'item_refund' => $errand->refund?->toApi(),
+            'can_ask_refund' => $own && ErrandRefundService::canAsk($booking),
+        ];
+    }
+
+    /** POST /passenger/bookings/{booking}/item-refund {reason, amount?, note} (Phase 38.2) */
+    public function itemRefund(Request $request, Booking $booking, ErrandRefundService $refunds): JsonResponse
+    {
+        abort_unless($booking->passenger_id === $request->user()->id, 404, 'Booking not found.');
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(array_keys(ErrandRefund::REASONS))],
+            'amount' => ['nullable', 'numeric', 'min:1', 'max:100000'],
+            'note' => ['required', 'string', 'min:10', 'max:500'],
+        ], ['note.min' => 'Tell us what was wrong in at least 10 characters.']);
+        try {
+            $refund = $refunds->request($request->user(), $booking, $data['reason'], isset($data['amount']) ? (float) $data['amount'] : null, trim($data['note']));
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Sent. We will look at the photos and tell you within 2 days.', 'item_refund' => $refund->toApi()], 201);
+    }
+
     /** Phase 19: an open "Is everything OK?" check, and the ride chat. */
     private function safetyPayload(Booking $booking): array
     {
@@ -254,8 +301,7 @@ class PassengerBookingController extends Controller
             'discount_amount_applied' => (float) $booking->discount_amount_applied,
             'reward_discount' => (float) $booking->reward_discount,
             'reward_points' => (int) $booking->reward_points,
-            // Phase 38.1: the sender sees the padala's delivery code, to pass on if the text is late.
-            'errand' => $booking->errand ? $booking->errand->toApi($booking) + ['delivery_code' => $booking->errand->delivery_code] : null,
+            'errand' => $this->errandPayload($booking),
             'origin_risk_score' => $booking->origin_risk_score,
             'created_at' => $booking->created_at,
         ];

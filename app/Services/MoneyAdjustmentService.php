@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DriverWallet;
+use App\Models\ErrandRefund;
 use App\Models\GatewayPayment;
 use App\Models\MoneyAdjustment;
 use App\Models\Payment;
@@ -55,6 +56,15 @@ class MoneyAdjustmentService
         return $this->open($admin, ['kind' => 'PASSENGER_REFUND', 'amount' => (float) $payment->amount, 'payment_id' => $payment->id, 'reason' => $reason, 'reference' => $reference]);
     }
 
+    /**
+     * Phase 38.2: a pabili's item cost paid back to the passenger (outside the app). With a
+     * driver, the same amount is taken from the driver's wallet (the driver was at fault).
+     */
+    public function itemRefund(User $admin, ErrandRefund $refund, float $amount, ?string $driverId, string $reason, ?string $reference): MoneyAdjustment
+    {
+        return $this->open($admin, ['kind' => 'ITEM_REFUND', 'amount' => round($amount, 2), 'driver_id' => $driverId, 'errand_refund_id' => $refund->id, 'reason' => $reason, 'reference' => $reference]);
+    }
+
     /** Phase 33.4: the gateway payment a fare was paid with, if it was paid online. */
     public static function onlinePayment(Payment $payment): ?GatewayPayment
     {
@@ -79,6 +89,11 @@ class MoneyAdjustmentService
                 throw new \DomainException('This was already decided.');
             }
             $row->update(['status' => 'REJECTED', 'approved_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note]);
+            // Phase 38.2: the item refund goes back to the queue, so an admin can decide again.
+            if ($row->kind === 'ITEM_REFUND') {
+                ErrandRefund::whereKey($row->errand_refund_id)->where('status', 'APPROVED')
+                    ->update(['status' => 'PENDING', 'charge_driver' => null, 'decided_by' => null, 'decided_at' => null, 'decision_note' => null]);
+            }
         });
         $this->logger->log('money_adjustment_rejected', $adjustment, null, ['note' => $note]);
     }
@@ -122,18 +137,15 @@ class MoneyAdjustmentService
                     }
                 }
                 $payment->update(['status' => 'REFUNDED']);
+            } elseif ($row->kind === 'ITEM_REFUND') {
+                // Phase 38.2: paid to the passenger outside the app; from the driver's wallet if at fault.
+                if ($row->driver_id) {
+                    $row->wallet_transaction_id = $this->moveWallet($row, -(float) $row->amount, $row->reason);
+                }
+                ErrandRefund::whereKey($row->errand_refund_id)->update(['status' => 'REFUNDED']);
             } else {
-                $wallet = DriverWallet::firstOrCreate(['driver_id' => $row->driver_id], ['balance' => 0, 'is_locked' => false]);
-                $wallet = DriverWallet::whereKey($wallet->id)->lockForUpdate()->first();
                 $signed = $row->kind === 'WALLET_CREDIT' ? (float) $row->amount : -(float) $row->amount;
-                $wallet->balance = round((float) $wallet->balance + $signed, 2);
-                $wallet->is_locked = $wallet->balance < 0;
-                $wallet->save();
-                $tx = WalletTransaction::create([
-                    'wallet_id' => $wallet->id, 'amount' => $signed, 'type' => 'ADJUSTMENT', 'source' => 'ADMIN',
-                    'reference_id' => $row->id, 'description' => 'Adjustment: '.$row->reason,
-                ]);
-                $row->wallet_transaction_id = $tx->id;
+                $row->wallet_transaction_id = $this->moveWallet($row, $signed, 'Adjustment: '.$row->reason);
             }
 
             $row->fill(['status' => 'APPLIED', 'approved_by' => $approver->id, 'decided_at' => now()])->save();
@@ -147,6 +159,21 @@ class MoneyAdjustmentService
         return $adjustment;
     }
 
+    /** Credits (or debits, when negative) the driver's wallet; returns the transaction id. */
+    private function moveWallet(MoneyAdjustment $row, float $signed, string $description): string
+    {
+        $wallet = DriverWallet::firstOrCreate(['driver_id' => $row->driver_id], ['balance' => 0, 'is_locked' => false]);
+        $wallet = DriverWallet::whereKey($wallet->id)->lockForUpdate()->firstOrFail();
+        $wallet->balance = round((float) $wallet->balance + $signed, 2);
+        $wallet->is_locked = $wallet->balance < 0;
+        $wallet->save();
+
+        return WalletTransaction::create([
+            'wallet_id' => $wallet->id, 'amount' => $signed, 'type' => 'ADJUSTMENT', 'source' => 'ADMIN',
+            'reference_id' => $row->id, 'description' => mb_substr($description, 0, 255),
+        ])->id;
+    }
+
     private function notify(MoneyAdjustment $a): void
     {
         $peso = '₱'.number_format((float) $a->amount, 2);
@@ -154,8 +181,21 @@ class MoneyAdjustmentService
             match ($a->kind) {
                 'WALLET_CREDIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet credited'), Text::for($a->driver, '{amount} was added to your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
                 'WALLET_DEBIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet adjusted'), Text::for($a->driver, '{amount} was taken from your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
+                'ITEM_REFUND' => $this->notifyItemRefund($a, $peso),
                 'PASSENGER_REFUND' => $this->push->send($p = $a->payment->passenger, Text::for($p, 'Fare refunded'), Text::for($p, 'Your {amount} fare was refunded.', ['amount' => $peso]).($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
             };
         }, report: true);
+    }
+
+    /** Phase 38.2: the passenger hears it is approved; a charged driver hears why. */
+    private function notifyItemRefund(MoneyAdjustment $a, string $peso): void
+    {
+        $refund = $a->errandRefund;
+        $p = $refund->passenger;
+        $this->push->send($p, Text::for($p, 'Item refund approved'), Text::for($p, '{amount} for your pabili items will be paid back to you.', ['amount' => $peso])
+            .($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $refund->booking_id]);
+        if ($a->driver) {
+            $this->push->send($a->driver, Text::for($a->driver, 'Wallet adjusted'), Text::for($a->driver, '{amount} was taken from your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']);
+        }
     }
 }
