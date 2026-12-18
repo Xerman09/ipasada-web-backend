@@ -3,6 +3,10 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-19
+
+- **Fix: TODA pages no longer fail for app sign-ins (Phase 39.3 follow-up).** The new "switched-off account" check on TODA pages also runs on mobile API calls, which have no web session. That made some president API requests fail with an error. It now signs out only web sessions, and treats an account as switched off only when it really is.
+
 ## 2026-12-18
 
 - **Masked calls (Phase 39.5).** New POST /api/v1/bookings/{id}/call. The server rings the caller from the iPasada number, then connects them to the passenger or driver on the other side, so neither sees the other's number. It works for riders who booked by text too. Calls go through a swappable provider: `CALLS_DRIVER=log` (logs the call, rings nobody, for trying the flow) or `twilio` (`CALLS_FROM_NUMBER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`). An Infobip adapter can be added behind the same interface. Calls are off (no button) until `CALLS_DRIVER` is set. Only possible while the ride is on, max 5 calls per 10 minutes, and every call is logged.

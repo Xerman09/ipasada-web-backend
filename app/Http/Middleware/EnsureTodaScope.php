@@ -23,10 +23,13 @@ class EnsureTodaScope
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        // Phase 39.3: an account switched off (a dispatcher let go) is signed out at once.
-        if ($user && ! $user->is_active) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
+        // Phase 39.3: an account switched off (a dispatcher let go) is signed out at once. Only an
+        // explicit false counts: a user built in memory without the column is active by default.
+        if ($user && $user->is_active === false) {
+            if ($request->hasSession()) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+            }
             abort(403, 'This account was switched off. Ask your TODA president.');
         }
         $todaId = $user?->toda_id;
