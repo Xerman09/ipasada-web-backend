@@ -12,6 +12,17 @@
             {{ number_format($dispatchTotals['timed_out']) }} of {{ number_format($dispatchTotals['offers']) }} offers timed out.
             "No driver" counts rides refused because nobody was waiting, and rides nobody accepted.
         </p>
+        {{-- Phase 36.6: against the period before, to judge a change to dispatch. --}}
+        @php
+            [$now, $was] = [$dispatchCompare['current'], $dispatchCompare['previous']];
+            $change = fn ($a, $b) => $a === null || $b === null || $a === $b ? '' : ($a < $b ? ' (faster)' : ' (slower)');
+        @endphp
+        <p class="caption-5 mt-1 text-muted" data-dispatch-compare>
+            Against the {{ $dispatchDays }} days before:
+            first offer {{ $secs($now['first_offer_s']) }}, was {{ $secs($was['first_offer_s']) }}{{ $change($now['first_offer_s'], $was['first_offer_s']) }} ·
+            accepted in {{ $secs($now['accept_s']) }}, was {{ $secs($was['accept_s']) }}{{ $change($now['accept_s'], $was['accept_s']) }} ·
+            no driver {{ $now['no_driver_rate'] }}%, was {{ $was['no_driver_rate'] }}%.
+        </p>
     </div>
     @if ($dispatchByTown->isEmpty())
         <x-empty-state icon="ph-steering-wheel" title="No rides in this period" />

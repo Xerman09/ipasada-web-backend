@@ -29,6 +29,7 @@ class SystemHealthController extends Controller
 
         return view('admin.health.index', [
             'dispatchTotals' => $dispatch->totals($towns),
+            'dispatchCompare' => $dispatch->comparison($towns),
             'dispatchByTown' => $dispatch->byTown($towns),
             'dispatchByHour' => $dispatch->byHour($towns, $town),
             'dispatchTown' => $town,

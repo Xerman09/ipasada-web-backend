@@ -5,6 +5,8 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-18
 
+- **Dispatch before and after (Phase 36.6).** The dispatch card on System health now compares the last 7 days with the 7 days before: time to first offer, time to accept, and the share of rides with no driver, each marked faster or slower. This shows whether a change to dispatch, like the wheelchair wait, actually helped. The new `DispatchStatsService::comparison()` reuses the Phase 32.3 numbers.
+
 - **"Busy near ... now" for drivers (Phase 36.5).** New `GET /driver/demand-hint`. It returns the pickup spot in the driver's TODA (grouped to about 100 m, like the demand report) where most rides started at this weekday and hour over the last 6 weeks. It only returns a spot that averages at least 1.5 rides in that hour, so drivers aren't sent somewhere quiet. Cached for 10 minutes.
 
 - **Arrival times learned from past rides (Phase 36.4).** A new `TravelTimeService` learns how fast tricycles really get around each town at each hour of the day. It uses finished rides from the last 60 days: the straight-line distance over the time from boarding to drop-off, taking the middle value and leaving out odd rides. An hour with fewer than 8 rides uses the town's all-day speed; a town without enough rides starts at 14 km/h. The passenger's trip now includes `eta` (minutes to the pickup, or to the drop-off once on board), and the fare estimate includes `trip_minutes`.

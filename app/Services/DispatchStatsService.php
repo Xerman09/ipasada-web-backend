@@ -106,7 +106,23 @@ class DispatchStatsService
         ];
     }
 
-    private function rows(string $groupBy, ?Collection $towns, ?string $town, CarbonInterface $since): Collection
+    /**
+     * Phase 36.6: the last N days against the N days before, for the whole of the admin's towns, so
+     * a change to dispatch (the wheelchair wait, a new queue rule) can be judged by its numbers.
+     *
+     * @param  Collection<int, string>|null  $towns
+     * @return array{current: array<string, mixed>, previous: array<string, mixed>}
+     */
+    public function comparison(?Collection $towns, int $days = self::DAYS): array
+    {
+        $mid = now()->subDays($days);
+        $empty = ['key' => 'all', 'requests' => 0, 'no_driver' => 0, 'no_driver_rate' => 0.0, 'offers' => 0, 'timed_out' => 0, 'first_offer_s' => null, 'accept_s' => null];
+        $window = fn (CarbonInterface $since, ?CarbonInterface $until) => $this->rows("'all'", $towns, null, $since, $until)->first() ?? $empty;
+
+        return ['current' => $window($mid, null), 'previous' => $window($mid->copy()->subDays($days), $mid)];
+    }
+
+    private function rows(string $groupBy, ?Collection $towns, ?string $town, CarbonInterface $since, ?CarbonInterface $until = null): Collection
     {
         $scope = function ($query) use ($towns, $town) {
             $query->when($towns !== null, fn ($q) => $q->whereIn('todas.lgu_municipality', $towns))
@@ -125,6 +141,7 @@ class DispatchStatsService
             ->join('todas', 'todas.id', '=', 'bookings.toda_id')
             ->leftJoinSub($offers, 'o', 'o.booking_id', '=', 'bookings.id')
             ->where('bookings.created_at', '>=', $since)
+            ->when($until, fn ($q, $u) => $q->where('bookings.created_at', '<', $u))
             ->tap($scope)
             ->groupBy('grp')
             ->select($group('bookings'))
@@ -138,6 +155,7 @@ class DispatchStatsService
         $misses = DB::table('dispatch_misses')
             ->join('todas', 'todas.id', '=', 'dispatch_misses.toda_id')
             ->where('dispatch_misses.created_at', '>=', $since)
+            ->when($until, fn ($q, $u) => $q->where('dispatch_misses.created_at', '<', $u))
             ->tap($scope)
             ->groupBy('grp')
             ->select($group('dispatch_misses'))

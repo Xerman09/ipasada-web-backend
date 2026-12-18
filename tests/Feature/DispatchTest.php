@@ -186,6 +186,15 @@ class DispatchTest extends TestCase
         $this->assertSame([14], $stats->byHour(null)->pluck('key')->all(), 'grouped by the hour in Manila time');
         $this->assertSame(['requests' => 2, 'no_driver' => 1, 'timed_out' => 1, 'offers' => 2, 'no_driver_rate' => 50.0], $stats->totals(null));
         $this->assertTrue($stats->byTown(collect(['Another Town']))->isEmpty(), 'an admin of another town sees none of it');
+
+        // Phase 36.6: this week against the week before.
+        $compare = $stats->comparison(null);
+        $this->assertSame([0, 25, 2], [$compare['current']['first_offer_s'], $compare['current']['accept_s'], $compare['current']['requests']]);
+        $this->assertSame([null, 0], [$compare['previous']['accept_s'], $compare['previous']['requests']]);
+        $this->travel(8)->days();
+        $compare = $stats->comparison(null);
+        $this->assertSame(0, $compare['current']['requests']);
+        $this->assertSame([25, 50.0], [$compare['previous']['accept_s'], $compare['previous']['no_driver_rate']]);
     }
 
     /** Phase 32.4: an alert email when a town's rides find no driver, with limits from Configuration. */
