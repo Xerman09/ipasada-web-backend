@@ -64,7 +64,7 @@ return [
     // In-app updates (Task 9.7): HMAC secret for X-Hub-Signature-256 on the GitHub release webhook.
     'github' => ['release_webhook_secret' => env('GITHUB_RELEASE_WEBHOOK_SECRET')],
 
-    // GCash / Maya payment webhooks (Task 6.5): HMAC-SHA256 secrets for X-Signature.
+    // GCash / Maya payment webhooks (Task 6.5): HMAC-SHA256 secrets for X-Signature over "X-Timestamp.body".
     'payments' => [
         'gcash' => ['webhook_secret' => env('GCASH_WEBHOOK_SECRET')],
         'maya' => ['webhook_secret' => env('MAYA_WEBHOOK_SECRET')],

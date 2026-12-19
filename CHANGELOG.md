@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **GCash / Maya payment webhooks can no longer be replayed (security fix VULN-013).** Each
+  callback must now carry an `X-Timestamp` header (Unix seconds), and `X-Signature` must be
+  the HMAC-SHA256 of `"<timestamp>.<raw body>"`. Callbacks more than 5 minutes old or ahead
+  are refused, and the exact same signed callback is only acted on once. Before, a captured
+  callback stayed valid forever. This matches the PayMongo webhook. Whatever sends these
+  callbacks (the gateway adapter) must sign the new way.
+
 - **Laravel updated from 12.74.0 to 12.77.0 (security fix VULN-012).** This clears the
   framework's 9 published advisories, among them an open-redirect bypass in
   `enforceSameOrigin()`, URL and HTML injection through a proxy's `X-Forwarded-Prefix`, and

@@ -9,25 +9,31 @@ use App\Services\ActivityLoggerService;
 use App\Services\SettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * GCash / Maya payment webhooks (Task 6.5): POST /api/v1/payments/webhook/{provider}.
  *
- * The body must be signed: header X-Signature = hex HMAC-SHA256 of the raw body with the
- * provider's webhook secret (GCASH_WEBHOOK_SECRET / MAYA_WEBHOOK_SECRET). Nothing is read
- * or changed before the signature checks out. Expected body (a gateway adapter maps each
- * provider's own format to it):
+ * The request must be signed: header X-Timestamp = the Unix time it was sent, and header
+ * X-Signature = hex HMAC-SHA256 of "<X-Timestamp>.<raw body>" with the provider's webhook
+ * secret (GCASH_WEBHOOK_SECRET / MAYA_WEBHOOK_SECRET). A request more than 5 minutes old (or
+ * ahead) is refused, and the same signed request is only acted on once, so a captured
+ * callback cannot be sent again later. Nothing is read or changed before these checks pass.
+ * Expected body (a gateway adapter maps each provider's own format to it):
  *
  *   {"event": "payment.paid" | "payment.failed", "reference_number": "...", "amount": 100.00,
  *    "metadata": {"type": "BOOKING_PAYMENT" | "WALLET_TOPUP", "id": "<payment or top-up id>"}}
  *
- * Replays are safe: an already-settled payment or top-up is acknowledged without change.
+ * A payment or top-up that is already settled is also acknowledged without change.
  */
 class PaymentWebhookController extends Controller
 {
     public const PROVIDERS = ['gcash' => 'GCASH', 'maya' => 'MAYA'];
+
+    /** Webhooks older (or further ahead) than this are refused, as for PayMongo. */
+    public const MAX_AGE_SECONDS = 300;
 
     public function __construct(
         private readonly SettlementService $settlement,
@@ -43,12 +49,26 @@ class PaymentWebhookController extends Controller
             abort(503, 'This payment provider is not configured.');
         }
 
-        $expected = hash_hmac('sha256', $request->getContent(), $secret);
-        if (! hash_equals($expected, strtolower((string) $request->header('X-Signature')))) {
+        $timestamp = (string) $request->header('X-Timestamp');
+        $signature = strtolower((string) $request->header('X-Signature'));
+        $expected = hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $secret);
+        if (! ctype_digit($timestamp) || ! hash_equals($expected, $signature)) {
             Log::warning('Payment webhook with a bad signature', ['provider' => $method, 'ip' => $request->ip()]);
             $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Bad signature', 'ip' => $request->ip()]);
 
             return response()->json(['message' => 'Invalid signature.'], 401);
+        }
+        if (abs(time() - (int) $timestamp) > self::MAX_AGE_SECONDS) {
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Stale timestamp', 'ip' => $request->ip()]);
+
+            return response()->json(['message' => 'Webhook too old.'], 401);
+        }
+        // The same signed request is acted on once. Kept longer than the time window, so a
+        // copy sent inside the window is caught too.
+        if (! Cache::add('payment-webhook:'.$method.':'.$signature, true, self::MAX_AGE_SECONDS * 2)) {
+            $this->logger->log('payment_webhook_rejected', null, null, ['provider' => $method, 'reason' => 'Replayed', 'ip' => $request->ip()]);
+
+            return response()->json(['message' => 'Already received.']);
         }
 
         $data = $request->validate([

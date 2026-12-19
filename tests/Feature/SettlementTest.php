@@ -81,13 +81,27 @@ class SettlementTest extends TestCase
         return DriverWallet::create(['driver_id' => $this->driver->id, 'balance' => $balance, 'is_locked' => $balance < 0]);
     }
 
-    private function webhook(array $body, string $provider = 'gcash', ?string $secret = self::SECRET)
+    private function webhook(array $body, string $provider = 'gcash', ?string $secret = self::SECRET, ?int $sentAt = null)
     {
         $raw = json_encode($body);
-        $sig = $secret ? hash_hmac('sha256', $raw, $secret) : 'nope';
+        // A unique timestamp per call (counting back from the first call), so two calls are two
+        // separate gateway requests.
+        $this->webhookBase ??= time();
+        $ts = (string) ($sentAt ?? $this->webhookBase - $this->webhookSeq++);
+        $sig = $secret ? hash_hmac('sha256', $ts.'.'.$raw, $secret) : 'nope';
 
+        return $this->sendSignedWebhook($provider, $raw, $ts, $sig);
+    }
+
+    private ?int $webhookBase = null;
+
+    private int $webhookSeq = 0;
+
+    private function sendSignedWebhook(string $provider, string $raw, string $ts, string $sig)
+    {
         return $this->call('POST', "/api/v1/payments/webhook/{$provider}", [], [], [], [
-            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_SIGNATURE' => $sig,
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_TIMESTAMP' => $ts, 'HTTP_X_SIGNATURE' => $sig,
         ], $raw);
     }
 
@@ -291,6 +305,30 @@ class SettlementTest extends TestCase
         $this->webhook($body, 'paypal')->assertNotFound();
         $this->assertSame('PENDING', $topUp->fresh()->status);
         $this->assertSame(0, WalletTransaction::count());
+    }
+
+    public function test_webhook_refuses_old_unstamped_or_replayed_requests(): void
+    {
+        $topUp = WalletTopup::create(['driver_id' => $this->driver->id, 'provider' => 'GCASH', 'amount' => 100, 'reference_number' => 'ITK-R']);
+        $body = ['event' => 'payment.paid', 'reference_number' => 'GC-R', 'amount' => 100, 'metadata' => ['type' => 'WALLET_TOPUP', 'id' => $topUp->id]];
+        $raw = json_encode($body);
+
+        // Signed correctly, but captured 6 minutes ago (or stamped 6 minutes ahead).
+        $this->webhook($body, sentAt: time() - 360)->assertStatus(401)->assertJsonPath('message', 'Webhook too old.');
+        $this->webhook($body, sentAt: time() + 360)->assertStatus(401);
+        // The old format: a signature over the body alone, with no timestamp.
+        $this->sendSignedWebhook('gcash', $raw, '', hash_hmac('sha256', $raw, self::SECRET))->assertStatus(401);
+        // A timestamp that is not the one that was signed.
+        $ts = (string) time();
+        $this->sendSignedWebhook('gcash', $raw, (string) (time() - 1), hash_hmac('sha256', $ts.'.'.$raw, self::SECRET))->assertStatus(401);
+        $this->assertSame('PENDING', $topUp->fresh()->status);
+        $this->assertDatabaseHas('system_activity_logs', ['action' => 'payment_webhook_rejected']);
+
+        // A fresh request is acted on once; the exact same request sent again is only acknowledged.
+        $sig = hash_hmac('sha256', $ts.'.'.$raw, self::SECRET);
+        $this->sendSignedWebhook('gcash', $raw, $ts, $sig)->assertOk()->assertJsonPath('status', 'PAID');
+        $this->sendSignedWebhook('gcash', $raw, $ts, $sig)->assertOk()->assertJsonPath('message', 'Already received.');
+        $this->assertSame(1, WalletTransaction::where('type', 'TOP_UP')->count());
     }
 
     public function test_webhook_rejects_a_wrong_amount_and_records_failures(): void
