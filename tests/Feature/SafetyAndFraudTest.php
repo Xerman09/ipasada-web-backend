@@ -13,6 +13,7 @@ use App\Models\Terminal;
 use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\User;
+use App\Models\UserConsent;
 use App\Models\Vehicle;
 use App\Services\FraudScanService;
 use Database\Seeders\SampleTodaAndFareSeeder;
@@ -142,6 +143,43 @@ class SafetyAndFraudTest extends TestCase
         $this->travel(FraudScanService::WINDOW_DAYS + 1)->days();
         $scan->scan();
         $this->assertFalse(FraudFlag::where('type', 'REFERRAL_BURST')->exists());
+    }
+
+    /** VULN-008: sign-ups that each report a new phone ID still share the network they came from. */
+    public function test_many_sign_ups_from_one_ip_raise_a_flag_even_with_different_phone_ids(): void
+    {
+        $signUp = function (string $ip, string $phoneId): User {
+            $user = User::factory()->role(UserRole::PASSENGER)->create(['device_fingerprint' => $phoneId]);
+            UserConsent::create(['user_id' => $user->id, 'consent_type' => 'PRIVACY_POLICY', 'policy_version' => '1.1', 'ip_address' => $ip, 'consented_at' => now()]);
+
+            return $user;
+        };
+        for ($i = 0; $i < FraudScanService::SIGNUP_IP_ACCOUNTS; $i++) {
+            $signUp('203.0.113.7', "android:Pixel:fake-{$i}");
+        }
+        // Fewer from another network: no flag. A later re-acceptance from the busy IP is not a sign-up.
+        for ($i = 0; $i < FraudScanService::SIGNUP_IP_ACCOUNTS - 1; $i++) {
+            $signUp('198.51.100.2', "android:Pixel:real-{$i}");
+        }
+        $old = User::factory()->role(UserRole::PASSENGER)->create(['created_at' => now()->subMonth()]);
+        UserConsent::create(['user_id' => $old->id, 'consent_type' => 'PRIVACY_POLICY', 'policy_version' => '1.2', 'ip_address' => '203.0.113.7', 'consented_at' => now()]);
+
+        $scan = app(FraudScanService::class);
+        $this->assertSame(1, $scan->scan());
+        $flag = FraudFlag::sole();
+        $this->assertSame('SIGNUP_BURST', $flag->type);
+        $this->assertSame(5, $flag->count);
+        $this->assertSame(5, $flag->evidence['phone_ids']);
+        $this->assertNotContains($old->id, array_column($flag->evidence['accounts'], 'id'));
+        $this->assertStringNotContainsString('203.0.113.7', json_encode($flag->evidence).$flag->signal_key);
+
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create())->get('/admin/fraud')->assertOk()
+            ->assertSee('Many sign-ups from one network')->assertSee('reporting 5 different phones');
+
+        // Older than the window: no new flag.
+        $flag->delete();
+        $this->travel(FraudScanService::WINDOW_DAYS + 1)->days();
+        $this->assertSame(0, $scan->scan());
     }
 
     public function test_a_lost_item_report_is_tracked_until_returned(): void

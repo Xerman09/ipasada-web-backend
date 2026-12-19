@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\FraudFlag;
 use App\Models\SystemActivityLog;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\DB;
  *    (fake trips to farm discounts or ratings).
  *  - FAKE_GPS: a driver's app was caught with mock GPS or impossible jumps 3 or more times in 7 days.
  *  - HIGH_RISK_BOOKINGS: a passenger made 3 or more bookings with a risk score of 60+ in 7 days.
+ *  - SIGNUP_BURST: 5 or more accounts signed up from one IP address in 7 days. The device cap
+ *    trusts an ID the app reports, which a script can change on every sign-up; the sign-up IP
+ *    (kept with the consent record) is not chosen by the app, so it catches that (VULN-008).
  * A dismissed or acted-on flag reopens only when the count grows past the count at review.
  */
 class FraudScanService
@@ -33,6 +37,9 @@ class FraudScanService
     /** Phase 38.6: sign-ups with one referral code in WINDOW_DAYS that raise a flag. */
     public const REFERRAL_SIGNUPS = 5;
 
+    /** VULN-008: sign-ups from one IP address in WINDOW_DAYS that raise a flag. */
+    public const SIGNUP_IP_ACCOUNTS = 5;
+
     public const GPS_ACTIONS = ['location_mock_gps_blocked', 'queue_join_mock_gps_blocked', 'location_impossible_jump_blocked'];
 
     public function __construct(private ActivityLoggerService $logger) {}
@@ -41,7 +48,7 @@ class FraudScanService
     public function scan(): int
     {
         $raised = 0;
-        foreach ([...$this->sharedDevices(), ...$this->frequentPairs(), ...$this->fakeGps(), ...$this->riskyBookings(), ...$this->referralBursts()] as $finding) {
+        foreach ([...$this->sharedDevices(), ...$this->frequentPairs(), ...$this->fakeGps(), ...$this->riskyBookings(), ...$this->referralBursts(), ...$this->signupBursts()] as $finding) {
             $raised += $this->record($finding) ? 1 : 0;
         }
 
@@ -177,5 +184,42 @@ class FraudScanService
                 'type' => 'HIGH_RISK_BOOKINGS', 'key' => "risk:{$r->passenger_id}", 'user_id' => $r->passenger_id, 'related_user_id' => null, 'count' => (int) $r->total,
                 'evidence' => ['bookings' => (int) $r->total, 'average_score' => (int) $r->avg_score, 'no_shows' => (int) $r->no_shows, 'cancelled' => (int) $r->cancelled, 'days' => self::WINDOW_DAYS],
             ])->all();
+    }
+
+    /**
+     * Many new accounts from one IP address. Each account's sign-up consent (written in the same
+     * request that created it) holds the IP. Evidence: the accounts and how many different phone
+     * IDs they reported; many phone IDs from one network suggests faked IDs. A shared Wi-Fi or a
+     * mobile network's shared address can also cause it, so this is a flag, not a block.
+     */
+    private function signupBursts(): array
+    {
+        $rows = DB::table('user_consents as c')->join('users', 'users.id', '=', 'c.user_id')
+            ->where('c.consent_type', 'PRIVACY_POLICY')->whereNotNull('c.ip_address')
+            ->where('c.consented_at', '>=', now()->subDays(self::WINDOW_DAYS))
+            ->whereRaw('c.consented_at <= DATE_ADD(users.created_at, INTERVAL 1 MINUTE)')   // the sign-up, not a later re-acceptance
+            ->where('users.is_delete', false)
+            ->select('c.ip_address', 'c.consented_at', 'users.id', 'users.role', 'users.device_fingerprint')
+            ->get()->unique('id')->groupBy('ip_address');
+
+        $out = [];
+        foreach ($rows as $ip => $accounts) {
+            if ($accounts->count() < self::SIGNUP_IP_ACCOUNTS) {
+                continue;
+            }
+            $times = $accounts->pluck('consented_at')->sort()->values();
+            $out[] = [
+                'type' => 'SIGNUP_BURST', 'key' => 'signup-ip:'.substr(hash('sha256', $ip), 0, 40),
+                'user_id' => $accounts->first()->id, 'related_user_id' => null, 'count' => $accounts->count(),
+                'evidence' => [
+                    'accounts' => $accounts->map(fn ($a) => ['id' => $a->id, 'role' => $a->role])->values()->all(),
+                    'phone_ids' => $accounts->pluck('device_fingerprint')->filter()->unique()->count(),
+                    'hours' => (int) Carbon::parse($times->first())->diffInHours(Carbon::parse($times->last())),
+                    'days' => self::WINDOW_DAYS,
+                ],
+            ];
+        }
+
+        return $out;
     }
 }

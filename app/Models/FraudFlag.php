@@ -18,6 +18,7 @@ class FraudFlag extends Model
         'HIGH_RISK_BOOKINGS' => 'Repeated high-risk bookings',
         'PAYMENT_MISMATCH' => 'Online payment does not match',
         'REFERRAL_BURST' => 'Many friends signed up with one code',
+        'SIGNUP_BURST' => 'Many sign-ups from one network',
     ];
 
     protected $guarded = ['id'];

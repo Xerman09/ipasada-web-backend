@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **The fraud scan now flags many sign-ups from one network (security fix VULN-008, partial).**
+  The "2 accounts per phone" limit trusts a phone ID that the app reports, and a script can send
+  a new one with every sign-up. The scan now also groups new accounts by the IP address saved
+  with their sign-up consent, which the app cannot choose: 5 or more in 7 days raise a
+  "Many sign-ups from one network" flag that lists the accounts and how many phone IDs they
+  used. It is a flag, not a block, because mobile networks and a TODA office's Wi-Fi share one
+  address. A real device check (Play Integrity / App Attest) still needs a Google Cloud and Apple
+  setup and is not done yet. Migration adds the `SIGNUP_BURST` flag type.
 - **Sign-up no longer reveals whether a number has an account until the code checks out
   (security fix VULN-007).** Anyone could send any phone number to the sign-up endpoints with a
   made-up code and learn from the "already has an iTrike account" answer whether that person
