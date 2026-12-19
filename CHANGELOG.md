@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Laravel updated from 12.74.0 to 12.77.0 (security fix VULN-012).** This clears the
+  framework's 9 published advisories, among them an open-redirect bypass in
+  `enforceSameOrigin()`, URL and HTML injection through a proxy's `X-Forwarded-Prefix`, and
+  slow or bypassable `distinct` validation. None of these features is used by the app today,
+  so the risk was low, but the patch keeps it that way. Only `laravel/framework` changed in
+  `composer.lock`. Run `composer install` after pulling.
+
 - **The `TRUSTED_PROXIES` setting now works, and can no longer be set to trust everyone
   (security fix VULN-011).** It was read in `bootstrap/app.php` before `.env` is loaded, so a
   value in `.env` was silently ignored: behind Cloudflare or a load balancer every visitor
