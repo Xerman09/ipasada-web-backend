@@ -329,6 +329,6 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::post('incentives/awards/{awardId}/paid', [IncentiveManagerController::class, 'markPaid'])->whereUuid('awardId')->name('incentives.paid');
 
         Route::get('wallet', [Toda\TodaWalletController::class, 'index'])->name('wallet.index');
-        Route::post('wallet/{wallet}/credit', [Toda\TodaWalletController::class, 'credit'])->name('wallet.credit');
+        Route::post('wallet/{wallet}/credit', [Toda\TodaWalletController::class, 'credit'])->middleware('throttle:20,1')->name('wallet.credit');
     });
 });

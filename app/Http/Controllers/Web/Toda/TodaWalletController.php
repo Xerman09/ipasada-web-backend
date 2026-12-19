@@ -44,11 +44,9 @@ class TodaWalletController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ], ['amount.between' => 'Cash-in must be between ₱20 and ₱5,000.']);
 
-        // Same rules as the API cash-in: credit, unlock at ₱0.00 or more, audit (SettlementService).
-        $result = $settlement->topUpWallet($wallet->driver_id, (float) $data['amount'], 'TODA_CASH', null, $request->user()->id);
-        if (filled($data['reference'] ?? null)) {
-            $result['transaction']->update(['description' => 'TODA cash-in · ref '.$data['reference']]);
-        }
+        // Same rules as the API cash-in: 24-hour limits, credit, unlock at ₱0.00 or more, audit
+        // (SettlementService::todaCashIn).
+        $result = $settlement->todaCashIn($wallet->driver_id, (float) $data['amount'], $request->user(), $data['reference'] ?? null);
         $wallet = $result['wallet'];   // audited by SettlementService as wallet_top_up
 
         return back()->with('status', '₱'.number_format($data['amount'], 2).' credited to '.($wallet->driver->full_name ?? 'the driver').'. New balance ₱'.number_format($wallet->balance, 2).'.');

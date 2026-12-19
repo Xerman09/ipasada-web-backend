@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **TODA cash-ins now have 24-hour limits and a rate limit (security fix VULN-006).** A TODA
+  President could credit any member's wallet ₱5,000 at a time, as often as they liked, so a
+  misused or stolen president account could create unlimited wallet credit. Cash-ins (app and
+  portal) now go through `SettlementService::todaCashIn()`, which allows at most ₱10,000 per
+  driver and ₱50,000 per president in any 24 hours. Change the limits with
+  `TODA_CASH_IN_DRIVER_DAILY_LIMIT` and `TODA_CASH_IN_PRESIDENT_DAILY_LIMIT`. It locks the
+  president and the wallet first, so two cash-ins at once cannot both get under a limit. Both
+  cash-in routes also allow at most 20 requests a minute.
+
 - **Local MySQL and Redis are no longer open to the network (security fix VULN-003).** The Docker
   setup published both on every network interface, with MySQL root password `secret` and no Redis
   password, so anyone on the same Wi-Fi could read or change the database and the OTP store. Both

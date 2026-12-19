@@ -8,9 +8,11 @@ use App\Models\Payment;
 use App\Models\SystemConfiguration;
 use App\Models\Town;
 use App\Models\Trip;
+use App\Models\User;
 use App\Models\WalletTransaction;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Financial settlement and the driver credit wallet (Task 6.5).
@@ -169,6 +171,46 @@ class SettlementService
         ]);
 
         return ['wallet' => $wallet, 'transaction' => $tx, 'duplicate' => false];
+    }
+
+    /**
+     * A TODA President's in-person cash-in (VULN-006). Same as topUpWallet(), but capped over the
+     * last 24 hours per driver and per president (config/operations.php toda_cash_in), so a
+     * misused or stolen president account cannot mint unlimited wallet credit. The president's
+     * user row and the driver's wallet are locked first, so two cash-ins at once cannot both
+     * slip under a limit.
+     *
+     * @return array{wallet: DriverWallet, transaction: WalletTransaction, duplicate?: bool}
+     *
+     * @throws ValidationException when a limit would be passed (shown under "amount")
+     */
+    public function todaCashIn(string $driverId, float $amount, User $president, ?string $reference = null): array
+    {
+        return DB::transaction(function () use ($driverId, $amount, $president, $reference) {
+            User::whereKey($president->id)->lockForUpdate()->first();
+            $wallet = $this->lockedWallet($driverId);
+
+            $since = now()->subDay();
+            $cashIns = WalletTransaction::where('source', 'TODA_CASH')->where('type', 'TOP_UP')->where('created_at', '>=', $since);
+            $driverLimit = (float) config('operations.toda_cash_in.driver_daily_limit');
+            $presidentLimit = (float) config('operations.toda_cash_in.president_daily_limit');
+            $driverTotal = (float) (clone $cashIns)->where('wallet_id', $wallet->id)->sum('amount');
+            $presidentTotal = (float) (clone $cashIns)->where('reference_id', $president->id)->sum('amount');
+
+            if ($driverTotal + $amount > $driverLimit) {
+                throw ValidationException::withMessages(['amount' => 'This driver can get at most ₱'.number_format($driverLimit, 2).' in TODA cash-ins in 24 hours. ₱'.number_format(max(0, $driverLimit - $driverTotal), 2).' is left.']);
+            }
+            if ($presidentTotal + $amount > $presidentLimit) {
+                throw ValidationException::withMessages(['amount' => 'You can credit at most ₱'.number_format($presidentLimit, 2).' in cash-ins in 24 hours. ₱'.number_format(max(0, $presidentLimit - $presidentTotal), 2).' is left. Ask an admin if more is needed.']);
+            }
+
+            $result = $this->topUpWallet($driverId, $amount, 'TODA_CASH', null, $president->id);
+            if (filled($reference)) {
+                $result['transaction']->update(['description' => 'TODA cash-in · ref '.$reference]);
+            }
+
+            return $result;
+        });
     }
 
     private function lockedWallet(string $driverId): DriverWallet

@@ -104,10 +104,8 @@ class TodaPresidentController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ], ['amount.between' => 'Cash-in must be between ₱20 and ₱5,000.']);
 
-        $result = $settlement->topUpWallet($driver->id, (float) $data['amount'], 'TODA_CASH', null, $request->user()->id);
-        if (filled($data['reference'] ?? null)) {
-            $result['transaction']->update(['description' => 'TODA cash-in · ref '.$data['reference']]);
-        }
+        // Capped per driver and per president over 24 hours (SettlementService::todaCashIn).
+        $result = $settlement->todaCashIn($driver->id, (float) $data['amount'], $request->user(), $data['reference'] ?? null);
 
         return response()->json([
             'message' => '₱'.number_format((float) $data['amount'], 2)." credited to {$driver->full_name}.",

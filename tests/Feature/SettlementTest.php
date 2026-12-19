@@ -202,6 +202,58 @@ class SettlementTest extends TestCase
         $this->postJson("/api/v1/toda/drivers/{$outsider->id}/wallet-credit", ['amount' => 100])->assertNotFound();
     }
 
+    public function test_toda_cash_in_is_capped_per_driver_over_24_hours(): void
+    {
+        config(['operations.toda_cash_in.driver_daily_limit' => 6000, 'operations.toda_cash_in.president_daily_limit' => 100000]);
+        $wallet = $this->wallet(0);
+        $president = $this->user(UserRole::TODA_PRESIDENT, $this->terminal->toda_id);
+        $credit = fn (float $amount) => $this->actingAs($president, 'sanctum')->postJson("/api/v1/toda/drivers/{$this->driver->id}/wallet-credit", ['amount' => $amount]);
+
+        $credit(5000)->assertOk();
+        $credit(1500)->assertStatus(422)->assertJsonValidationErrors('amount')
+            ->assertJsonPath('errors.amount.0', 'This driver can get at most ₱6,000.00 in TODA cash-ins in 24 hours. ₱1,000.00 is left.');
+        $credit(1000)->assertOk()->assertJsonPath('balance', 6000);
+        $credit(20)->assertStatus(422);
+        $this->assertEquals(6000.00, $wallet->fresh()->balance);
+        $this->assertSame(2, WalletTransaction::where('wallet_id', $wallet->id)->count());
+
+        // Cash-ins older than 24 hours no longer count.
+        $this->travel(25)->hours();
+        $credit(5000)->assertOk()->assertJsonPath('balance', 11000);
+    }
+
+    public function test_toda_cash_in_is_capped_per_president_across_drivers_on_api_and_portal(): void
+    {
+        config(['operations.toda_cash_in.driver_daily_limit' => 100000, 'operations.toda_cash_in.president_daily_limit' => 6000]);
+        $president = $this->user(UserRole::TODA_PRESIDENT, $this->terminal->toda_id);
+        $other = $this->user(UserRole::DRIVER);
+        DriverTodaMembership::create(['driver_id' => $other->id, 'toda_id' => $this->terminal->toda_id, 'body_number' => 'S-2', 'is_active' => true, 'endorsed_at' => now(), 'approved_at' => now()]);
+        $otherWallet = DriverWallet::create(['driver_id' => $other->id, 'balance' => 0, 'is_locked' => false]);
+
+        $this->actingAs($president, 'sanctum')->postJson("/api/v1/toda/drivers/{$this->driver->id}/wallet-credit", ['amount' => 5000])->assertOk();
+
+        // The portal shares the same limit: ₱1,000 is left for this president, whichever driver.
+        $this->actingAs($president)->from('/toda/wallet')->post("/toda/wallet/{$otherWallet->id}/credit", ['amount' => 1500])
+            ->assertRedirect('/toda/wallet')->assertSessionHasErrors('amount');
+        $this->assertEquals(0.00, $otherWallet->fresh()->balance);
+        $this->actingAs($president)->post("/toda/wallet/{$otherWallet->id}/credit", ['amount' => 1000])->assertSessionHasNoErrors();
+        $this->assertEquals(1000.00, $otherWallet->fresh()->balance);
+
+        // Another president's limit is separate.
+        $second = $this->user(UserRole::TODA_PRESIDENT, $this->terminal->toda_id);
+        $this->actingAs($second, 'sanctum')->postJson("/api/v1/toda/drivers/{$other->id}/wallet-credit", ['amount' => 500])->assertOk();
+    }
+
+    public function test_toda_cash_in_routes_are_rate_limited(): void
+    {
+        config(['operations.toda_cash_in.driver_daily_limit' => 100000, 'operations.toda_cash_in.president_daily_limit' => 100000]);
+        $president = $this->user(UserRole::TODA_PRESIDENT, $this->terminal->toda_id);
+        for ($i = 0; $i < 20; $i++) {
+            $this->actingAs($president, 'sanctum')->postJson("/api/v1/toda/drivers/{$this->driver->id}/wallet-credit", ['amount' => 20])->assertOk();
+        }
+        $this->actingAs($president, 'sanctum')->postJson("/api/v1/toda/drivers/{$this->driver->id}/wallet-credit", ['amount' => 20])->assertStatus(429);
+    }
+
     // --- GCash / Maya top-ups and webhooks -----------------------------------------------------
 
     public function test_driver_starts_a_top_up_that_the_signed_webhook_completes(): void

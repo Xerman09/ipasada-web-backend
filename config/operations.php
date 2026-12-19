@@ -28,6 +28,15 @@ return [
         'always' => (bool) env('ALERT_ALWAYS', false),
     ],
 
+    /*
+     * In-person TODA cash-ins (VULN-006): the most a driver can receive, and the most one TODA
+     * President can credit in total, over any 24 hours. One cash-in is ₱20 to ₱5,000.
+     */
+    'toda_cash_in' => [
+        'driver_daily_limit' => (float) env('TODA_CASH_IN_DRIVER_DAILY_LIMIT', 10000),
+        'president_daily_limit' => (float) env('TODA_CASH_IN_PRESIDENT_DAILY_LIMIT', 50000),
+    ],
+
     // SMS credits below this count as low (health page, alerts).
     'sms_low_credits' => (int) env('SMS_LOW_CREDITS', 500),
 

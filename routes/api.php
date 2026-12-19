@@ -251,7 +251,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/pending', [TodaPresidentController::class, 'pending']);
         Route::post('/{driver}/endorse', [TodaPresidentController::class, 'endorse'])->whereUuid('driver');
         Route::post('/{driver}/reject', [TodaPresidentController::class, 'reject'])->whereUuid('driver');
-        Route::post('/{driver}/wallet-credit', [TodaPresidentController::class, 'walletCredit'])->whereUuid('driver');
+        Route::post('/{driver}/wallet-credit', [TodaPresidentController::class, 'walletCredit'])->whereUuid('driver')->middleware('throttle:20,1');
     });
 
     // Rider app Account extras: lost items in the driver's tricycle, and the app language.
