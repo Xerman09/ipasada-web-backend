@@ -3,6 +3,13 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-20
+
+- **Updated `symfony/http-kernel` from 7.4.25 to 7.4.27 (security fix VULN-025).** This clears six
+  published advisories, mostly in Symfony's HttpCache and ESI features. iPasada doesn't use those
+  features, so nothing was exposed, but the old version kept showing up in `composer audit`.
+  It's a patch release, so nothing about how the app behaves changes.
+
 ## 2026-12-19
 
 - **The public uptime check no longer says which service is down (security fix VULN-024).**
