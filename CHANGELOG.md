@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **GitHub Actions are pinned to exact commits (security fix VULN-002).** The workflows used
+  moving tags like `@v4`, so whoever controls an action's repo could change the code that runs
+  here, including `appleboy/ssh-action`, which holds the server's SSH key during a deploy. Every
+  action now points at a fixed commit, with its version in a comment. Both workflows run with a
+  read-only token, and Dependabot opens a pull request each week when an action has a new version.
+
 - **Store reviewer accounts sign in without the texted code (Phase 41).** App Store and Google
   Play reviewers sign in from abroad and cannot get a PH SMS. A super admin or a general admin can
   now flag a demo driver or passenger account as a store reviewer on its portal page ("Store

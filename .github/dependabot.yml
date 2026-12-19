@@ -1,0 +1,8 @@
+# Keeps the commit-pinned GitHub Actions up to date: Dependabot opens a pull request
+# with the new commit and version comment when an action releases a new version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
