@@ -5,6 +5,7 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Updated the HTTP client `guzzlehttp/guzzle` from 7.17.0 to 7.19.1, plus its helper `guzzlehttp/psr7` from 2.13.6 to 2.13.8 (security fix VULN-018).** On a long-running PHP server (Octane, RoadRunner, Swoole), the old version could take a `Proxy:` header sent by a visitor and route the app's outgoing requests through that address. It also misread some response headers and could leak proxy credentials. We run PHP-FPM today, so the main bug wasn't reachable, but the fix keeps it safe if that changes. No app code changed.
 - **Updated the email sender `symfony/mailer` from 7.4.24 to 7.4.27 (security fix VULN-017).**
   In the old version, bare line breaks in a message could make the SMTP connection treat
   part of the content as mail-server commands, and S/MIME-encrypted mail could reveal its
