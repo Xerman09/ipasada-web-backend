@@ -318,8 +318,31 @@ class AuthTest extends TestCase
         $this->makeUser(UserRole::TODA_PRESIDENT, self::PHONES[2]);
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => self::PASSWORD])->assertStatus(422);
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => self::PASSWORD, 'app' => 'toda'])
+            ->assertStatus(202)->assertJsonPath('otp_required', true);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[2], 'password' => self::PASSWORD, 'app' => 'toda', 'device_code' => OtpService::MOCK_CODE])
             ->assertOk()->assertJsonPath('user.role', 'TODA_PRESIDENT');
         $this->postJson('/api/v1/auth/login', ['phone_number' => self::PHONES[0], 'password' => self::PASSWORD, 'app' => 'toda'])->assertStatus(422);
+    }
+
+    public function test_staff_api_sign_in_needs_password_and_texted_code(): void
+    {
+        foreach ([[UserRole::ADMIN, 'admin', self::PHONES[2]], [UserRole::TODA_PRESIDENT, 'toda', self::PHONES[3]]] as [$role, $app, $phone]) {
+            $this->makeUser($role, $phone, self::DEVICE);
+            $login = fn (array $extra) => $this->postJson('/api/v1/auth/login', ['phone_number' => $phone, 'app' => $app, 'device_fingerprint' => self::DEVICE] + $extra);
+
+            // A texted code alone is refused, even a valid one.
+            $this->issueOtp($phone);
+            $login(['otp' => OtpService::MOCK_CODE])->assertStatus(422)->assertJsonValidationErrors('password')->assertJsonMissingPath('token');
+
+            // The password alone only asks for the code, even on the device the account last used.
+            $login(['password' => self::PASSWORD])->assertStatus(202)->assertJsonPath('otp_required', true)->assertJsonMissingPath('token');
+            $login(['password' => self::PASSWORD, 'device_code' => '000000'])->assertStatus(422)->assertJsonMissingPath('token');
+
+            // Both factors sign in.
+            $this->issueOtp($phone);
+            $login(['password' => self::PASSWORD, 'device_code' => OtpService::MOCK_CODE])->assertOk()->assertJsonStructure(['token'])->assertJsonPath('user.role', $role->value);
+            $this->assertDatabaseMissing('user_trusted_devices', ['user_id' => User::where('phone_number', $phone)->value('id')]);
+        }
     }
 
     public function test_me_returns_driver_toda_membership_and_fcm_token_and_logout_work(): void

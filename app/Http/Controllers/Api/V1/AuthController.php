@@ -217,14 +217,22 @@ class AuthController extends Controller
         // A texted code proves the SIM is in this phone, and the phone is trusted from then on.
         // Store reviewer accounts (flagged by an admin for App Store / Google Play review abroad) skip the code.
         $isAppAccount = $user->hasRole(UserRole::DRIVER, UserRole::PASSENGER);
+        // Staff accounts (admins, TODA presidents) need both factors on every API sign-in, like the portal:
+        // the password first, then a texted code. A texted code alone never signs them in.
+        if (! $isAppAccount && $usesOtp) {
+            RateLimiter::hit($throttleKey, 300);
+            throw ValidationException::withMessages(['password' => 'Sign in with your password. We will text you a code next.']);
+        }
         $newDeviceByPassword = ! $usesOtp && $isAppAccount && ! $this->isTrustedDevice($user, $device);
-        if ($newDeviceByPassword && ! $user->is_store_reviewer) {
+        $needsTextedCode = ! $isAppAccount || ($newDeviceByPassword && ! $user->is_store_reviewer);
+        if ($needsTextedCode) {
             if (! filled($data['device_code'] ?? null)) {
                 $sent = $this->otp->sendOtp($user->phone_number, $request->ip());
 
                 return response()->json([
                     'otp_required' => true,
-                    'message' => 'This phone is new to your account. Enter the code we texted to '.self::maskPhone($user->phone_number).'.',
+                    'message' => ($isAppAccount ? 'This phone is new to your account. ' : '')
+                        .'Enter the code we texted to '.self::maskPhone($user->phone_number).'.',
                     'phone_hint' => self::maskPhone($user->phone_number),
                     ...Arr::only($sent, ['expires_in', 'mock_code']),
                 ], 202);

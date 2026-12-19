@@ -11,6 +11,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
   action now points at a fixed commit, with its version in a comment. Both workflows run with a
   read-only token, and Dependabot opens a pull request each week when an action has a new version.
 
+- **Admins and TODA presidents need their password and a texted code to sign in to the API
+  (security fix VULN-001).** The portal already asked for both, but the API (`app=admin` or
+  `app=toda`) gave a 90-day token for a texted code alone or for a password alone. So a stolen
+  SIM, a phished code or a leaked password was enough to approve drivers, open their ID scans or
+  credit wallets. Staff now sign in with the password, get a texted code, and send it back as
+  `device_code`; a code alone is refused. Drivers and passengers sign in as before.
+
 - **Store reviewer accounts sign in without the texted code (Phase 41).** App Store and Google
   Play reviewers sign in from abroad and cannot get a PH SMS. A super admin or a general admin can
   now flag a demo driver or passenger account as a store reviewer on its portal page ("Store

@@ -10,6 +10,7 @@ use App\Models\DriverWallet;
 use App\Models\Toda;
 use App\Models\User;
 use App\Services\DriverApprovalService;
+use App\Services\OtpService;
 use App\Services\PushNotificationService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -228,6 +229,8 @@ class AdminDriverApprovalTest extends TestCase
 
         $this->postJson('/api/v1/auth/login', ['phone_number' => $admin->phone_number, 'password' => 'secret-pass'])->assertStatus(422);
         $this->postJson('/api/v1/auth/login', ['phone_number' => $admin->phone_number, 'password' => 'secret-pass', 'app' => 'admin'])
+            ->assertStatus(202)->assertJsonPath('otp_required', true);
+        $this->postJson('/api/v1/auth/login', ['phone_number' => $admin->phone_number, 'password' => 'secret-pass', 'app' => 'admin', 'device_code' => OtpService::MOCK_CODE])
             ->assertOk()->assertJsonPath('user.role', 'SUPER_ADMIN');
     }
 }
