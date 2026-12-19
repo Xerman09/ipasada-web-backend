@@ -9,6 +9,7 @@ use App\Models\Toda;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\ApiTokens;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,7 +72,7 @@ class BroadcastChannelsTest extends TestCase
     {
         $headers = ['Accept' => 'application/json'];
         if ($user) {
-            $headers['Authorization'] = 'Bearer '.$user->createToken('test')->plainTextToken;
+            $headers['Authorization'] = 'Bearer '.ApiTokens::issue($user, 'test');
         }
         $this->app['auth']->forgetGuards();
 

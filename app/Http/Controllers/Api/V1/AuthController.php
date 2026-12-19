@@ -15,6 +15,7 @@ use App\Models\UserTrustedDevice;
 use App\Services\ActivityLoggerService;
 use App\Services\LegalContentService;
 use App\Services\OtpService;
+use App\Support\ApiTokens;
 use App\Support\PasswordAttemptLimit;
 use App\Support\PersonName;
 use Illuminate\Http\JsonResponse;
@@ -411,7 +412,7 @@ class AuthController extends Controller
 
     private function tokenResponse(User $user, ?string $deviceName, int $status = 200): JsonResponse
     {
-        $token = $user->createToken(Str::limit($deviceName ?: 'itrike-app', 100, ''))->plainTextToken;
+        $token = ApiTokens::issue($user, Str::limit($deviceName ?: 'itrike-app', 100, ''));
 
         return response()->json(['token' => $token, 'user' => self::userPayload($user)], $status);
     }

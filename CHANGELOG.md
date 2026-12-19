@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **API sign-in tokens are now tied to the account's role, and staff tokens last 12 hours
+  (security fix VULN-015).** Before, every token, an admin's included, lasted 90 days and
+  could do anything the account could do, even after the account's role changed. Now each
+  token records the role it was issued for (`role:DRIVER`, `role:ADMIN`, ...) and stops
+  working if the role changes. Admin and TODA tokens end after 12 hours
+  (`SANCTUM_STAFF_EXPIRATION`, in minutes). Drivers and passengers keep the 90-day sign-in,
+  and their existing tokens keep working; staff signed in through the API must sign in again.
+  The web portal's sessions are not affected.
+
 - **The live-update socket server (Reverb) now only accepts our own sites, and rate limits each
   connection (security fix VULN-014).** Before, any website could open a socket to it, and
   one connection could send messages without limit. Now only pages from the host of

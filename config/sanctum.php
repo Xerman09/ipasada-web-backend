@@ -53,6 +53,9 @@ return [
     // App sign-ins last 90 days (in minutes); the app then asks the person to sign in again.
     'expiration' => env('SANCTUM_EXPIRATION', 60 * 24 * 90) ?: null,
 
+    // Staff API sign-ins (admins, TODA presidents) last 12 hours (in minutes): App\Support\ApiTokens.
+    'staff_expiration' => (int) env('SANCTUM_STAFF_EXPIRATION', 60 * 12),
+
     /*
     |--------------------------------------------------------------------------
     | Token Prefix

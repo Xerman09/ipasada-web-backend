@@ -17,10 +17,12 @@ use App\Services\Geocoding\TodaBoundaryGeocoder;
 use App\Services\Kyc\FakeKycProvider;
 use App\Services\Kyc\HttpKycProvider;
 use App\Services\Payments\GatewayPaymentService;
+use App\Support\ApiTokens;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
@@ -77,6 +79,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // API tokens are tied to the role they were issued for; staff tokens are short-lived.
+        Sanctum::authenticateAccessTokensUsing(ApiTokens::accepts(...));
+
         // Values for Alpine expressions as plain JSON (the CSP build cannot run @js()'s JSON.parse).
         Blade::directive('alpine', fn (string $expression) => "<?php echo \App\Support\AlpineData::encode({$expression}); ?>");
 
