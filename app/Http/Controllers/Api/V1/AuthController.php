@@ -325,13 +325,13 @@ class AuthController extends Controller
         return response()->json(['message' => 'Signed out.']);
     }
 
-    /** Shared sign-up guards: unused phone number, device cap, then the OTP (checked last so it is not wasted). */
+    /**
+     * Shared sign-up guards: device cap, the OTP, then whether the number is taken.
+     * The "already has an account" answer comes only after the code is verified, so it goes
+     * only to whoever holds the phone; anyone else just gets "wrong code" (VULN-007).
+     */
     private function assertCanRegister(array $data): void
     {
-        if (User::withoutGlobalScopes()->where('phone_number', $data['phone_number'])->exists()) {
-            throw ValidationException::withMessages(['phone_number' => 'This number already has an iTrike account. Sign in instead.']);
-        }
-
         $accountsOnDevice = User::where('device_fingerprint', $data['device_fingerprint'])->where('is_delete', false)->count();
         if ($accountsOnDevice >= self::MAX_ACCOUNTS_PER_DEVICE) {
             abort(403, 'This phone already has the maximum of '.self::MAX_ACCOUNTS_PER_DEVICE.' iTrike accounts.');
@@ -339,6 +339,10 @@ class AuthController extends Controller
 
         if (! $this->otp->verifyOtp($data['phone_number'], $data['otp'])) {
             throw ValidationException::withMessages(['otp' => 'That code is wrong or has expired. Request a new one.']);
+        }
+
+        if (User::withoutGlobalScopes()->where('phone_number', $data['phone_number'])->exists()) {
+            throw ValidationException::withMessages(['phone_number' => 'This number already has an iTrike account. Sign in instead.']);
         }
     }
 

@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Sign-up no longer reveals whether a number has an account until the code checks out
+  (security fix VULN-007).** Anyone could send any phone number to the sign-up endpoints with a
+  made-up code and learn from the "already has an iTrike account" answer whether that person
+  uses iTrike. The code is now checked first, so only whoever holds the phone sees that answer;
+  everyone else gets the usual "wrong code" message. New test in `AuthTest`.
 - **TODA cash-ins now have 24-hour limits and a rate limit (security fix VULN-006).** A TODA
   President could credit any member's wallet ₱5,000 at a time, as often as they liked, so a
   misused or stolen president account could create unlimited wallet credit. Cash-ins (app and

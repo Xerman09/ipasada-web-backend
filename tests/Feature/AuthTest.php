@@ -256,6 +256,20 @@ class AuthTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('phone_number');
     }
 
+    public function test_sign_up_does_not_reveal_a_registered_number_without_a_valid_code(): void
+    {
+        $this->makeUser(UserRole::PASSENGER, self::PHONES[0]);
+        $this->makeUser(UserRole::DRIVER, self::PHONES[1]);
+
+        // No code sent, or a wrong code: a registered number looks the same as a new one.
+        $this->postJson('/api/v1/auth/register-passenger', $this->passengerPayload(['otp' => '000000']))
+            ->assertStatus(422)->assertJsonValidationErrors('otp')->assertJsonMissingValidationErrors('phone_number');
+        $this->postJson('/api/v1/auth/register-driver', $this->driverPayload(['phone_number' => self::PHONES[1], 'otp' => '000000']))
+            ->assertStatus(422)->assertJsonValidationErrors('otp')->assertJsonMissingValidationErrors('phone_number');
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
     // --- Driver sign-up -------------------------------------------------------------------
 
     public function test_driver_registration_creates_a_draft_profile(): void
