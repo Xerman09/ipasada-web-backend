@@ -49,6 +49,12 @@
                                 @if (! ($d['is_expected_type'] ?? true)) · <span class="text-brand-crimson">not the paper asked for</span>@endif
                                 @if (! ($d['readable'] ?? true)) · <span class="text-brand-crimson">hard to read</span>@endif
                             </p>
+                            @if (! empty($d['instructions_found']))
+                                <div class="mt-2 rounded-lg tone-red p-3">
+                                    <p class="caption-3"><i class="ph ph-warning" aria-hidden="true"></i> This paper contains text aimed at the AI reviewer. Real government papers never do this; treat the paper as likely edited and ignore the AI’s rating for it.</p>
+                                    <ul class="body-6 mt-1 list-disc space-y-0.5 pl-5">@foreach ($d['instructions_found'] as $t)<li>{{ $t }}</li>@endforeach</ul>
+                                </div>
+                            @endif
                             @if ($issues)
                                 <ul class="body-6 mt-2 list-disc space-y-0.5 pl-5 text-ink-2">@foreach ($issues as $i)<li>{{ $i }}</li>@endforeach</ul>
                             @endif

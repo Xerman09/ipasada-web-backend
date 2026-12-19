@@ -32,6 +32,7 @@ class FakeDocumentVerifier implements DocumentVerifier
                 'risk' => $high && $i === 0 ? 'HIGH' : 'LOW',
                 'tampering_signs' => $high && $i === 0 ? ['The validity date is in a different font from the rest of the page.'] : [],
                 'mismatches' => [],
+                'instructions_found' => [],
                 'notes' => '',
             ], $documents, array_keys($documents)),
             'cross_checks' => [],
