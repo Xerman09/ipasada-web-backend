@@ -1,0 +1,6 @@
+@extends('errors.layout')
+@section('title', 'Trip ended')
+@section('code', '410')
+@section('icon', 'ph-flag-checkered')
+@section('heading', 'This trip has ended')
+@section('message', 'Shared trip links stop working 30 minutes after the ride ends, so the pickup and drop-off places stay private.')

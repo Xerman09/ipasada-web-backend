@@ -12,9 +12,16 @@ use Illuminate\View\View;
 /**
  * GET /track/{share_token}: read-only live trip view for a passenger's shared link.
  * Shows no phone numbers and only the driver's first name and body number (RA 10173).
+ * The link stops working (410) GRACE_MINUTES after the booking ends, so the pickup and
+ * drop-off addresses don't stay readable forever (VULN-010).
  */
 class PublicTrackingController extends Controller
 {
+    /** How long followers can still see a finished trip (to see that it arrived). */
+    public const GRACE_MINUTES = 30;
+
+    private const ENDED = ['COMPLETED', 'CANCELLED', 'NO_SHOW'];
+
     public function show(string $shareToken): View
     {
         return view('track.show', ['data' => $this->payload($this->booking($shareToken)), 'token' => $shareToken]);
@@ -29,9 +36,24 @@ class PublicTrackingController extends Controller
     {
         abort_unless(strlen($shareToken) === 64, 404);
 
-        return Booking::with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number', 'trip.toda:id,name,code'])
+        $booking = Booking::with(['trip.driver:id,full_name', 'trip.vehicle:id,plate_number', 'trip.toda:id,name,code'])
             ->where('share_token', $shareToken)
             ->firstOrFail();
+
+        abort_if($this->expired($booking), 410);
+
+        return $booking;
+    }
+
+    private function expired(Booking $booking): bool
+    {
+        if (! in_array($booking->status, self::ENDED, true)) {
+            return false;
+        }
+
+        $endedAt = $booking->dropped_off_at ?? $booking->updated_at;
+
+        return $endedAt === null || $endedAt->lt(now()->subMinutes(self::GRACE_MINUTES));
     }
 
     private function payload(Booking $booking): array

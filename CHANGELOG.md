@@ -5,6 +5,15 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Shared trip links now stop working after the ride (security fix VULN-010).** A
+  `/track/...` link (sent when a passenger shares a trip, on auto-share and in SOS texts)
+  used to show the pickup and drop-off addresses forever, to anyone who had it, with no limit
+  on how fast links could be tried. Now the page and its status feed answer "This trip has
+  ended" (410) 30 minutes after a booking is completed, cancelled or marked no-show, so
+  followers still see that the ride arrived, but the addresses don't stay readable. Both
+  routes are also limited to 60 requests a minute per network (the page polls every 10
+  seconds). New tests in `PublicTrackingTest`.
+
 - **The fraud scan now flags many sign-ups from one network (security fix VULN-008, partial).**
   The "2 accounts per phone" limit trusts a phone ID that the app reports, and a script can send
   a new one with every sign-up. The scan now also groups new accounts by the IP address saved

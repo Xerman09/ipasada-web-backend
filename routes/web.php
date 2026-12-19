@@ -55,8 +55,9 @@ Route::get('/health/ping', function (SystemHealthService $health) {
 })->middleware('throttle:60,1')->name('health.ping');
 
 /* ---------- Public shared-trip tracking ---------- */
-Route::get('/track/{shareToken}', [PublicTrackingController::class, 'show'])->name('track.show');
-Route::get('/track/{shareToken}/status', [PublicTrackingController::class, 'status'])->name('track.status');
+// 60 a minute per IP: the page polls every 10 s, so a whole family on one network fits, a token scan doesn't.
+Route::get('/track/{shareToken}', [PublicTrackingController::class, 'show'])->middleware('throttle:60,1')->name('track.show');
+Route::get('/track/{shareToken}/status', [PublicTrackingController::class, 'status'])->middleware('throttle:60,1')->name('track.status');
 
 /* ---------- Public TODA registration (an admin approves before anything goes live) ---------- */
 Route::prefix('toda-application')->name('toda-application.')->group(function () {
