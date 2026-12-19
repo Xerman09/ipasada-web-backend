@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **The live-update socket server (Reverb) now only accepts our own sites, and rate limits each
+  connection (security fix VULN-014).** Before, any website could open a socket to it, and
+  one connection could send messages without limit. Now only pages from the host of
+  `APP_URL` and from `REVERB_HOST` are accepted (the mobile apps send the socket host as
+  their Origin), unless `REVERB_ALLOWED_ORIGINS` lists other hosts; a bare `*` is ignored in
+  production. Each connection may send 60 messages a minute
+  (`REVERB_APP_RATE_LIMITING_ENABLED`, now on by default). Restart Reverb to apply.
+
 - **GCash / Maya payment webhooks can no longer be replayed (security fix VULN-013).** Each
   callback must now carry an `X-Timestamp` header (Unix seconds), and `X-Signature` must be
   the HMAC-SHA256 of `"<timestamp>.<raw body>"`. Callbacks more than 5 minutes old or ahead
