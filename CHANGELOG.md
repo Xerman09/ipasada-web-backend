@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Redis client updated: predis/predis 3.8.0 → 3.8.2 (security fix).** Closes advisory
+  PKSA-2579-w4mt-p2q2, where a crafted RESP3 set reply could tie up the CPU. The app talks the
+  older RESP2 protocol, so it was likely not reachable, but the fixed version removes the risk.
+  Redis ping, keys, sets, pipelines and the cache all checked against the live server.
+
 - **The AI document check can no longer be talked into a low rating by text hidden in a forged paper (security fix VULN-020).** The AI now has to list any text in a paper that tries to instruct it. Such a paper is always rated High risk, and the admin page shows a red warning quoting that text. The overall rating is now worked out on our side and is never lower than the worst single paper, so a persuaded model can't show "Low risk" next to a High paper. What the applicant typed in the form is now sent to the AI as fenced-off data it is told never to follow. The check still only advises; an admin still approves or rejects every application.
 - **Updated the request library `symfony/http-foundation` from 7.4.25 to 7.4.27 (security fix VULN-019).** This fixes 8 advisories. The two that matter here: a crafted upload could make the app treat a file already on the server (such as `.env`) as an uploaded document, which the driver onboarding, TODA application and KYC uploads would then save; and a forwarded-IP header split across several lines could let a client choose the IP address the app sees for rate limits and fraud checks. The rest cover signed URLs, HTTP caching, sessions and a PostgreSQL session store. Only this one package changed; nothing in the app's code changed.
 - **Updated the HTTP client `guzzlehttp/guzzle` from 7.17.0 to 7.19.1, plus its helper `guzzlehttp/psr7` from 2.13.6 to 2.13.8 (security fix VULN-018).** On a long-running PHP server (Octane, RoadRunner, Swoole), the old version could take a `Proxy:` header sent by a visitor and route the app's outgoing requests through that address. It also misread some response headers and could leak proxy credentials. We run PHP-FPM today, so the main bug wasn't reachable, but the fix keeps it safe if that changes. No app code changed.
