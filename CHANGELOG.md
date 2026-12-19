@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **The book-by-text webhook only takes its secret in a header now (security fix VULN-022).**
+  `POST /api/v1/sms/inbound` used to also accept the secret as `?secret=` in the URL. URLs get
+  written to web server, proxy and provider logs, so anyone who could read those logs could send
+  fake texts. Now only the `X-Webhook-Secret` header counts, and a request with the secret only in
+  the URL or the body is refused (403). When the SMS provider is set up, give it the header, not a
+  URL with the secret in it. If a secret was ever used in a URL, change `SMS_INBOUND_SECRET`.
+
 - **Redis client updated: predis/predis 3.8.0 → 3.8.2 (security fix).** Closes advisory
   PKSA-2579-w4mt-p2q2, where a crafted RESP3 set reply could tie up the CPU. The app talks the
   older RESP2 protocol, so it was likely not reachable, but the fixed version removes the risk.

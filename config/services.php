@@ -45,7 +45,8 @@ return [
     ],
 
     // Phase 21: texts to the iPasada number ("SAKAY BAY1 City Hall") arrive at POST /api/v1/sms/inbound
-    // with this secret. Empty keeps book-by-text switched off until a number or shortcode is set up.
+    // with this secret in the X-Webhook-Secret header (never in the URL). Empty keeps book-by-text
+    // switched off until a number or shortcode is set up.
     'sms_inbound' => [
         'secret' => env('SMS_INBOUND_SECRET'),
     ],

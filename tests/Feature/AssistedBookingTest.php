@@ -191,14 +191,24 @@ class AssistedBookingTest extends TestCase
         $this->post("/toda/book/{$booking->id}/cancel")->assertNotFound();
     }
 
+    public function test_book_by_text_refuses_the_secret_in_the_url(): void
+    {
+        // A secret in the query string ends up in server and proxy logs, so only the header counts.
+        config(['services.sms_inbound.secret' => 's3cret']);
+
+        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY'])->assertForbidden();
+        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY'], ['X-Webhook-Secret' => 'nope'])->assertForbidden();
+        $this->postJson('/api/v1/sms/inbound', ['from' => '09181112222', 'message' => 'SAKAY', 'secret' => 's3cret'])->assertForbidden();
+    }
+
     public function test_book_by_text(): void
     {
-        $text = fn (string $message, string $from = '09181112222') => $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => $from, 'message' => $message]);
+        $text = fn (string $message, string $from = '09181112222') => $this->postJson('/api/v1/sms/inbound', ['from' => $from, 'message' => $message], ['X-Webhook-Secret' => 's3cret']);
 
         // Off until a secret is configured; a wrong secret is refused.
         $text('SAKAY BAY1')->assertNotFound();
         config(['services.sms_inbound.secret' => 's3cret']);
-        $this->postJson('/api/v1/sms/inbound?secret=nope', ['from' => '09181112222', 'message' => 'SAKAY'])->assertForbidden();
+        $this->postJson('/api/v1/sms/inbound', ['from' => '09181112222', 'message' => 'SAKAY'], ['X-Webhook-Secret' => 'nope'])->assertForbidden();
 
         $text('hello')->assertOk()->assertJsonPath('reply', fn ($r) => str_contains($r, 'text SAKAY'));
         $text('SAKAY BAY1 City Hall')->assertJsonPath('reply', fn ($r) => str_contains($r, 'do not know that terminal code'));
@@ -247,7 +257,7 @@ class AssistedBookingTest extends TestCase
         config(['services.sms_inbound.secret' => 's3cret', 'services.calls.driver' => '']);
         $this->terminal->update(['sms_code' => 'BAY1']);
         $pedro = $this->driver();
-        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'])
+        $this->postJson('/api/v1/sms/inbound', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'], ['X-Webhook-Secret' => 's3cret'])
             ->assertJsonPath('reply', fn ($r) => str_contains($r, 'by distance, set when you get off'));
         $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
         $this->assertTrue($booking->fare_at_dropoff);
@@ -307,7 +317,7 @@ class AssistedBookingTest extends TestCase
         $town = (string) $this->terminal->toda->lgu_municipality;
         FareOrdinance::create(['lgu_municipality' => $town, 'ordinance_number' => 'ORD-39', 'trip_type' => 'IRIDE', 'base_fare' => 20, 'base_distance_meters' => 1000,
             'per_km_rate' => 4, 'night_differential_fee' => 3, 'max_peak_multiplier' => 1.00, 'effective_from' => today()->subDay()]);
-        $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'])->assertOk();
+        $this->postJson('/api/v1/sms/inbound', ['from' => '09181112222', 'message' => 'SAKAY BAY1 Brgy San Roque'], ['X-Webhook-Secret' => 's3cret'])->assertOk();
         $booking = Booking::where('booking_channel', 'SMS')->firstOrFail();
         $offer = DispatchLog::where('booking_id', $booking->id)->firstOrFail();
         $this->actingAs($pedro, 'sanctum')->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertOk();

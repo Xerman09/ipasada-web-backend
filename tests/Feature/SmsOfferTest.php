@@ -74,7 +74,7 @@ class SmsOfferTest extends TestCase
 
     private function text(string $message, string $from = '09009300011'): string
     {
-        return (string) $this->postJson('/api/v1/sms/inbound?secret=s3cret', ['from' => $from, 'message' => $message])->assertOk()->json('reply');
+        return (string) $this->postJson('/api/v1/sms/inbound', ['from' => $from, 'message' => $message], ['X-Webhook-Secret' => 's3cret'])->assertOk()->json('reply');
     }
 
     /** @return list<string> */
