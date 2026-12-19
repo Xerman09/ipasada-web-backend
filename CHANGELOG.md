@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-20
 
+- **Updated `symfony/psr-http-message-bridge` from 7.4.24 to 7.4.27 (security fix VULN-026).**
+  This clears two published advisories, one of them rated critical, in its UriSigner and HttpCache
+  handling. iPasada doesn't use PSR-7 requests or Symfony's UriSigner (Laravel signs its own
+  links), so nothing was exposed. It's a patch release, so the app behaves the same.
+
 - **Updated `symfony/http-kernel` from 7.4.25 to 7.4.27 (security fix VULN-025).** This clears six
   published advisories, mostly in Symfony's HttpCache and ESI features. iPasada doesn't use those
   features, so nothing was exposed, but the old version kept showing up in `composer audit`.
