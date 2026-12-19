@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Local MySQL and Redis are no longer open to the network (security fix VULN-003).** The Docker
+  setup published both on every network interface, with MySQL root password `secret` and no Redis
+  password, so anyone on the same Wi-Fi could read or change the database and the OTP store. Both
+  now listen on this computer only and need real passwords, kept in the `.env` next to
+  `docker-compose.yml`. `.env.example` explains that `DB_PASSWORD` and `REDIS_PASSWORD` must match it.
+
 - **GitHub Actions are pinned to exact commits (security fix VULN-002).** The workflows used
   moving tags like `@v4`, so whoever controls an action's repo could change the code that runs
   here, including `appleboy/ssh-action`, which holds the server's SSH key during a deploy. Every
