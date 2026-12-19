@@ -5,6 +5,7 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Updated the request library `symfony/http-foundation` from 7.4.25 to 7.4.27 (security fix VULN-019).** This fixes 8 advisories. The two that matter here: a crafted upload could make the app treat a file already on the server (such as `.env`) as an uploaded document, which the driver onboarding, TODA application and KYC uploads would then save; and a forwarded-IP header split across several lines could let a client choose the IP address the app sees for rate limits and fraud checks. The rest cover signed URLs, HTTP caching, sessions and a PostgreSQL session store. Only this one package changed; nothing in the app's code changed.
 - **Updated the HTTP client `guzzlehttp/guzzle` from 7.17.0 to 7.19.1, plus its helper `guzzlehttp/psr7` from 2.13.6 to 2.13.8 (security fix VULN-018).** On a long-running PHP server (Octane, RoadRunner, Swoole), the old version could take a `Proxy:` header sent by a visitor and route the app's outgoing requests through that address. It also misread some response headers and could leak proxy credentials. We run PHP-FPM today, so the main bug wasn't reachable, but the fix keeps it safe if that changes. No app code changed.
 - **Updated the email sender `symfony/mailer` from 7.4.24 to 7.4.27 (security fix VULN-017).**
   In the old version, bare line breaks in a message could make the SMTP connection treat
