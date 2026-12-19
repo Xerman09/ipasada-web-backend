@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **Updated the email library `symfony/mime` from 7.4.24 to 7.4.27 (security fix VULN-016).**
+  The old version could be slowed down or run out of memory by odd email headers (long runs
+  of spaces, invalid UTF-8, crafted display names), could send to the wrong domain for some
+  unusual addresses, and its DKIM signing left part of the message unsigned. Only this one
+  package changed; nothing in the app's code changed.
+
 - **API sign-in tokens are now tied to the account's role, and staff tokens last 12 hours
   (security fix VULN-015).** Before, every token, an admin's included, lasted 90 days and
   could do anything the account could do, even after the account's role changed. Now each
