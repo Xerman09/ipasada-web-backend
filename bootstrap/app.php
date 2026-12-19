@@ -7,12 +7,14 @@ use App\Http\Middleware\EnsureTodaScope;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\RecordAppVersion;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\WatchScheduler;
 use App\Services\AlertService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
 use Illuminate\Http\Request;
 use Sentry\Laravel\Integration;
 
@@ -38,10 +40,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'lgu.scope' => EnsureLguScope::class,
         ]);
 
-        // Behind a load balancer or Cloudflare, so HTTPS and client IPs are seen correctly.
-        if ($proxies = env('TRUSTED_PROXIES')) {
-            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
-        }
+        // Behind a load balancer or Cloudflare, so HTTPS and client IPs are seen correctly. Reads
+        // TRUSTED_PROXIES from config per request; env() here runs before .env is loaded (VULN-011).
+        $middleware->replace(BaseTrustProxies::class, TrustProxies::class);
         $middleware->append(SecurityHeaders::class);
         // Phase 32.5: after each response, notice a stopped scheduler (it cannot report itself).
         $middleware->append(WatchScheduler::class);

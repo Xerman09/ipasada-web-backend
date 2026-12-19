@@ -40,8 +40,22 @@ return [
     // SMS credits below this count as low (health page, alerts).
     'sms_low_credits' => (int) env('SMS_LOW_CREDITS', 500),
 
-    // Comma-separated proxy IPs in front of the app (a load balancer); "*" trusts all.
+    /*
+     * Servers in front of the app that may pass on the visitor's real IP (App\Http\Middleware\
+     * TrustProxies): comma-separated IPs or ranges, and/or "cloudflare". Empty when nginx faces
+     * the internet itself. "*" is refused in production (VULN-011).
+     */
     'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    // Cloudflare's published ranges (copied 2026-12-19 from https://www.cloudflare.com/ips/; recheck before going live).
+    'cloudflare_ips' => [
+        '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
+        '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+        '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+        '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+        '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32',
+        '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+    ],
 
     /*
      * Content Security Policy for the portal: "enforce" (default), "report" (browsers only report

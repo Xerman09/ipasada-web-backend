@@ -5,6 +5,17 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **The `TRUSTED_PROXIES` setting now works, and can no longer be set to trust everyone
+  (security fix VULN-011).** It was read in `bootstrap/app.php` before `.env` is loaded, so a
+  value in `.env` was silently ignored: behind Cloudflare or a load balancer every visitor
+  would look like the same IP, and per-IP limits (texted codes, sign-in, trip links) would
+  block everyone together. It is now read from config on every request
+  (`app/Http/Middleware/TrustProxies.php`), so it also survives `config:cache`. You can write
+  `cloudflare` for Cloudflare's ranges. `*` is refused in production, because anyone reaching
+  the server directly could then fake their IP and dodge the limits. Only the client IP,
+  HTTPS and port are taken from a proxy, never `X-Forwarded-Host` or `-Prefix`. Leave it
+  empty with the standard nginx setup. Tests: `TrustedProxiesTest`.
+
 - **Shared trip links now stop working after the ride (security fix VULN-010).** A
   `/track/...` link (sent when a passenger shares a trip, on auto-share and in SOS texts)
   used to show the pickup and drop-off addresses forever, to anyone who had it, with no limit
