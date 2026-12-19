@@ -137,10 +137,32 @@ class OperationsTest extends TestCase
 
     public function test_uptime_check_follows_the_scheduler(): void
     {
+        config(['operations.health_token' => 'monitor-token']);
+        $monitor = ['X-Health-Token' => 'monitor-token'];
         Cache::forget(SystemHealthService::HEARTBEAT_KEY);
-        $this->getJson('/health/ping')->assertStatus(503)->assertJson(['ok' => false, 'database' => true, 'scheduler' => false]);
+        $this->getJson('/health/ping', $monitor)->assertStatus(503)->assertJson(['ok' => false, 'database' => true, 'scheduler' => false]);
         SystemHealthService::beat();
-        $this->getJson('/health/ping')->assertOk()->assertJson(['ok' => true]);
+        $this->getJson('/health/ping', $monitor)->assertOk()->assertJson(['ok' => true]);
+    }
+
+    /** VULN-024: without the monitor token the uptime check says only up or down. */
+    public function test_uptime_check_hides_the_breakdown_from_strangers(): void
+    {
+        Cache::forget(SystemHealthService::HEARTBEAT_KEY);
+        $this->getJson('/health/ping')->assertStatus(503)->assertExactJson(['ok' => false]);
+        SystemHealthService::beat();
+        $this->getJson('/health/ping')->assertOk()->assertExactJson(['ok' => true]);
+
+        // No token set on the server: an empty header gets nothing more.
+        config(['operations.health_token' => null]);
+        $this->getJson('/health/ping', ['X-Health-Token' => ''])->assertExactJson(['ok' => true]);
+
+        // A wrong token, or the token in the URL, gets nothing more either.
+        config(['operations.health_token' => 'monitor-token']);
+        $this->getJson('/health/ping', ['X-Health-Token' => 'guess'])->assertExactJson(['ok' => true]);
+        $this->getJson('/health/ping?token=monitor-token')->assertExactJson(['ok' => true]);
+        $this->getJson('/health/ping', ['X-Health-Token' => 'monitor-token'])->assertOk()
+            ->assertJsonStructure(['ok', 'database', 'redis', 'scheduler', 'queue', 'reverb']);
     }
 
     /** Phase 32.5: alerts when the queue workers, Reverb or the scheduler stop. */
@@ -171,7 +193,9 @@ class OperationsTest extends TestCase
         fclose($server);
         $this->assertFalse($health->reverb());
 
-        $this->getJson('/health/ping')->assertStatus(503)->assertJson(['ok' => false, 'scheduler' => true, 'queue' => false, 'reverb' => false]);
+        config(['operations.health_token' => 'monitor-token']);
+        $this->getJson('/health/ping', ['X-Health-Token' => 'monitor-token'])->assertStatus(503)
+            ->assertJson(['ok' => false, 'scheduler' => true, 'queue' => false, 'reverb' => false]);
         $this->artisan('itrike:health-alerts')->assertSuccessful();
         $this->assertContains('[iPasada] Background job workers have stopped', $subjects());
         $this->assertContains('[iPasada] Live updates (Reverb) are down', $subjects());

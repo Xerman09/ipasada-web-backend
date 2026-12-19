@@ -5,6 +5,13 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-19
 
+- **The public uptime check no longer says which service is down (security fix VULN-024).**
+  `/health/ping` used to tell anyone whether the database, Redis, the scheduler, the queue
+  workers and Reverb were up, which tells an attacker what is weak at that moment. Now it answers
+  only `{"ok": true}` (200) or `{"ok": false}` (503). To see the breakdown, set a long random
+  `HEALTH_TOKEN` in `.env` and have the uptime monitor send it in an `X-Health-Token` header.
+  With no token set, nobody gets it. The admin **System health** page still shows everything.
+
 - **The book-by-text webhook only takes its secret in a header now (security fix VULN-022).**
   `POST /api/v1/sms/inbound` used to also accept the secret as `?secret=` in the URL. URLs get
   written to web server, proxy and provider logs, so anyone who could read those logs could send

@@ -140,7 +140,10 @@ php artisan migrate --force
   coordinates (`App\Support\SentryScrub`). The alert emails above keep working either way.
 - Point an uptime monitor (UptimeRobot, Better Stack and the like) at
   `https://portal.example.ph/health/ping`. It answers 200 when the database, Redis, the
-  scheduler, the queue workers and Reverb are fine and 503 otherwise, with each one in the JSON.
+  scheduler, the queue workers and Reverb are fine and 503 otherwise. The JSON says only
+  `{"ok": true}` or `{"ok": false}`. To see which service is down, set a long random
+  `HEALTH_TOKEN` in `.env` and have the monitor send it in an `X-Health-Token` header (never in
+  the URL); the reply then lists each service. The **System health** page always shows them.
   This also catches a stopped scheduler at night, when there is no traffic to notice it.
 
 ## 7. Updating

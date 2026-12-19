@@ -19,6 +19,7 @@ use App\Http\Controllers\Web\TodaApplicationController;
 use App\Http\Controllers\Web\TodaToolsController;
 use App\Services\SystemHealthService;
 use Illuminate\Broadcasting\BroadcastController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
@@ -42,13 +43,21 @@ Route::match(['get', 'post'], '/broadcasting/auth', [BroadcastController::class,
 Route::get('/pay/{result}', fn (string $result) => view('payments.return', ['done' => $result === 'done', 'linked' => $result === 'linked']))
     ->whereIn('result', ['done', 'failed', 'linked'])->name('payments.return');
 
-Route::get('/health/ping', function (SystemHealthService $health) {
+// VULN-024: strangers get only {"ok": ...}. The breakdown needs the X-Health-Token header to match
+// HEALTH_TOKEN (never a query string, which lands in logs); no token set = nobody gets it.
+Route::get('/health/ping', function (Request $request, SystemHealthService $health) {
     $services = $health->services();
     $scheduler = $health->scheduler()['ok'];
     // Phase 32.5: also the queue workers and Reverb (null = not used on this site).
     $queue = $health->queueWorker()['ok'];
     $reverb = $health->reverb();
     $ok = ! in_array(false, $services, true) && $scheduler && $queue !== false && $reverb !== false;
+
+    $token = (string) config('operations.health_token');
+    $monitor = $token !== '' && hash_equals($token, (string) $request->header('X-Health-Token', ''));
+    if (! $monitor) {
+        return response()->json(['ok' => $ok], $ok ? 200 : 503);
+    }
 
     return response()->json(['ok' => $ok, 'database' => $services['Database'], 'redis' => $services['Redis'], 'scheduler' => $scheduler,
         'queue' => $queue, 'reverb' => $reverb], $ok ? 200 : 503);

@@ -37,6 +37,12 @@ return [
         'president_daily_limit' => (float) env('TODA_CASH_IN_PRESIDENT_DAILY_LIMIT', 50000),
     ],
 
+    /*
+     * VULN-024: an uptime monitor that sends this in the X-Health-Token header gets the per-service
+     * breakdown from /health/ping. Everyone else gets only {"ok": true|false}. Empty: nobody does.
+     */
+    'health_token' => env('HEALTH_TOKEN'),
+
     // SMS credits below this count as low (health page, alerts).
     'sms_low_credits' => (int) env('SMS_LOW_CREDITS', 500),
 
