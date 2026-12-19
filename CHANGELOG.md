@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-20
 
+- **Updated `symfony/routing` from 7.4.24 to 7.4.27 (security fix VULN-027).** This clears three
+  published advisories about localized routes, routes made only of optional parts, and
+  RedirectController. iPasada uses none of those, so nothing was exposed. It's a patch release,
+  so routes work the same.
+
 - **Updated `symfony/psr-http-message-bridge` from 7.4.24 to 7.4.27 (security fix VULN-026).**
   This clears two published advisories, one of them rated critical, in its UriSigner and HttpCache
   handling. iPasada doesn't use PSR-7 requests or Symfony's UriSigner (Laravel signs its own
