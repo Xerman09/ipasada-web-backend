@@ -26,6 +26,12 @@ class MoneyAdjustment extends Model
         return $this->belongsTo(User::class, 'driver_id');
     }
 
+    /** Phase 45.9: the passenger whose Pitaka is adjusted. */
+    public function passenger(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'passenger_id');
+    }
+
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class, 'payment_id');
@@ -49,6 +55,6 @@ class MoneyAdjustment extends Model
 
     public function label(): string
     {
-        return ['WALLET_CREDIT' => 'Wallet credit', 'WALLET_DEBIT' => 'Wallet debit', 'PASSENGER_REFUND' => 'Passenger refund', 'ITEM_REFUND' => 'Pabili item refund'][$this->kind] ?? $this->kind;
+        return ['WALLET_CREDIT' => 'Wallet credit', 'WALLET_DEBIT' => 'Wallet debit', 'PASSENGER_REFUND' => 'Passenger refund', 'ITEM_REFUND' => 'Pabili item refund', 'PITAKA_CREDIT' => 'Pitaka credit', 'PITAKA_DEBIT' => 'Pitaka debit'][$this->kind] ?? $this->kind;
     }
 }

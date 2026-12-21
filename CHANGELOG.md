@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Admins can add to or take from a passenger's Pitaka (Phase 45.9, part 1).** Through the same
+  adjustments flow as drivers: a reason is required, large amounts need a second admin, the
+  passenger is notified, and a Pitaka can never go below zero. The portal page comes next.
+
 - **Fare refunds can go straight to Pitaka (Phase 45.6).** On a ride's page, a refund now goes to the
   passenger's Pitaka at once, and the passenger is told. A fare paid with Pitaka always goes back
   there. For GCash or Maya fares, the admin can still send it back to the original account if the

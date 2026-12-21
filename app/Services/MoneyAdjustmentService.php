@@ -48,6 +48,16 @@ class MoneyAdjustmentService
      * Phase 45.6: $to is PITAKA (credited at once) or SOURCE (back to GCash / Maya, or by hand for
      * cash). A fare paid with Pitaka always goes back to Pitaka. Left out: Pitaka when it is on.
      */
+    /** Phase 45.9: add to or take from a passenger's Pitaka, for a correction or goodwill. */
+    public function pitakaAdjustment(User $admin, string $passengerId, string $kind, float $amount, string $reason, ?string $reference): MoneyAdjustment
+    {
+        if (! in_array($kind, ['PITAKA_CREDIT', 'PITAKA_DEBIT'], true) || $amount <= 0) {
+            throw new \InvalidArgumentException('Invalid Pitaka adjustment.');
+        }
+
+        return $this->open($admin, ['kind' => $kind, 'amount' => round($amount, 2), 'passenger_id' => $passengerId, 'reason' => $reason, 'reference' => $reference]);
+    }
+
     public function refund(User $admin, Payment $payment, string $reason, ?string $reference, ?string $to = null): MoneyAdjustment
     {
         if ($payment->status !== 'PAID') {
@@ -147,6 +157,10 @@ class MoneyAdjustmentService
                     }
                 }
                 $payment->update(['status' => 'REFUNDED']);
+            } elseif ($row->kind === 'PITAKA_CREDIT') {
+                $row->pitaka_entry_id = app(PitakaService::class)->credit($row->passenger_id, (float) $row->amount, 'CREDIT', 'From iPasada: '.$row->reason, $row, 'ADJUSTMENT:'.$row->id, $approver->id)['entry']->id;
+            } elseif ($row->kind === 'PITAKA_DEBIT') {
+                $row->pitaka_entry_id = app(PitakaService::class)->debit($row->passenger_id, (float) $row->amount, 'Correction: '.$row->reason, $row, $approver->id)->id;
             } elseif ($row->kind === 'ITEM_REFUND') {
                 // Phase 38.2: paid to the passenger outside the app; from the driver's wallet if at fault.
                 if ($row->driver_id) {
@@ -192,6 +206,8 @@ class MoneyAdjustmentService
                 'WALLET_CREDIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet credited'), Text::for($a->driver, '{amount} was added to your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
                 'WALLET_DEBIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet adjusted'), Text::for($a->driver, '{amount} was taken from your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
                 'ITEM_REFUND' => $this->notifyItemRefund($a, $peso),
+                'PITAKA_CREDIT' => $this->push->send($a->passenger, Text::for($a->passenger, 'Pitaka credited'), Text::for($a->passenger, '{amount} was added to your Pitaka.', ['amount' => $peso]).' '.$a->reason, ['type' => 'PITAKA']),
+                'PITAKA_DEBIT' => $this->push->send($a->passenger, Text::for($a->passenger, 'Pitaka adjusted'), Text::for($a->passenger, '{amount} was taken from your Pitaka.', ['amount' => $peso]).' '.$a->reason, ['type' => 'PITAKA']),
                 'PASSENGER_REFUND' => $this->push->send($p = $a->payment->passenger, Text::for($p, 'Fare refunded'), Text::for($p, $a->refund_to === 'PITAKA' ? 'Your {amount} fare was refunded to your Pitaka.' : 'Your {amount} fare was refunded.', ['amount' => $peso]).($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
             };
         }, report: true);

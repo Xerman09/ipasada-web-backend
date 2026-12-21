@@ -18,6 +18,7 @@ use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\User;
+use App\Services\MoneyAdjustmentService;
 use App\Services\PitakaService;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -443,5 +444,23 @@ class PitakaTest extends TestCase
         $this->post("/admin/adjustments/{$adjustment->id}/approve");
         $this->assertSame(40.0, (float) $this->pitaka()->wallet($p)->balance);
         $this->assertSame(1, PassengerWalletEntry::where('type', 'REFUND')->count());
+    }
+
+    public function test_admins_can_credit_and_debit_a_pitaka_with_a_reason(): void
+    {
+        $p = $this->user();
+        $money = app(MoneyAdjustmentService::class);
+        $admin = User::factory()->role(UserRole::ADMIN)->create();
+
+        $a = $money->pitakaAdjustment($admin, $p->id, 'PITAKA_CREDIT', 25, 'Goodwill for a late driver', null);
+        $this->assertSame('APPLIED', $a->fresh()->status);
+        $this->assertSame(25.0, (float) $this->pitaka()->wallet($p)->balance);
+
+        $money->pitakaAdjustment($admin, $p->id, 'PITAKA_DEBIT', 10, 'Correcting a double credit', null);
+        $this->assertSame(15.0, (float) $this->pitaka()->wallet($p)->fresh()->balance);
+
+        // Never below zero: the debit is refused and closed.
+        $this->expectException(PitakaException::class);
+        $money->pitakaAdjustment($admin, $p->id, 'PITAKA_DEBIT', 100, 'Too much taken out here', null);
     }
 }
