@@ -3,6 +3,13 @@
 Every change to the iPasada backend is logged here, newest first. Add the entry in the same
 commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
+## 2026-12-21
+
+- **Updated `symfony/error-handler` from 7.4.22 to 7.4.27 (security fix VULN-028).** This clears
+  CVE-2026-149630, where a specially worded error message could make the app write the whole
+  exception to the log many times over. Our check found production wasn't exposed because debug
+  mode is off there. It's a patch release, so error pages and logging work the same.
+
 ## 2026-12-20
 
 - **Updated `symfony/routing` from 7.4.24 to 7.4.27 (security fix VULN-027).** This clears three
