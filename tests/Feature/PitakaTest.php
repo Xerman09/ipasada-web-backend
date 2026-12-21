@@ -1,0 +1,233 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Events\TerminalQueueUpdated;
+use App\Events\TripStatusChanged;
+use App\Exceptions\PitakaException;
+use App\Models\Booking;
+use App\Models\PassengerWallet;
+use App\Models\PassengerWalletEntry;
+use App\Models\PassengerWalletHold;
+use App\Models\SystemConfiguration;
+use App\Models\Terminal;
+use App\Models\User;
+use App\Services\PitakaService;
+use Database\Seeders\SampleTodaAndFareSeeder;
+use Database\Seeders\SystemConfigurationSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+use MatanYadaev\EloquentSpatial\Objects\Point;
+use Tests\TestCase;
+
+/** Phase 45: Pitaka, the passenger wallet. */
+class PitakaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Event::fake([TripStatusChanged::class, TerminalQueueUpdated::class]);
+        $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
+        $this->turnOn();
+    }
+
+    protected function turnOn(string $key = PitakaService::SWITCH, string $value = '1'): void
+    {
+        SystemConfiguration::where('key', $key)->update(['value' => $value]);
+    }
+
+    protected function user(UserRole $role = UserRole::PASSENGER): User
+    {
+        return User::create(['full_name' => $role->value.' '.++$this->n, 'phone_number' => '+6390050000'.str_pad((string) $this->n, 2, '0', STR_PAD_LEFT), 'password' => 'unused-password', 'role' => $role]);
+    }
+
+    /** A booking waiting for a driver. */
+    protected function booking(User $passenger, float $fare = 40): Booking
+    {
+        $terminal = Terminal::firstOrFail();
+        $p = $terminal->location;
+
+        return Booking::create(['toda_id' => $terminal->toda_id, 'passenger_id' => $passenger->id, 'trip_type' => 'IRIDE',
+            'pickup_location' => new Point($p->latitude, $p->longitude, 4326), 'dropoff_location' => new Point($p->latitude + 0.01, $p->longitude, 4326),
+            'calculated_fare' => $fare, 'boarding_pin' => '1111', 'share_token' => Str::random(64), 'status' => 'PENDING']);
+    }
+
+    protected function pitaka(): PitakaService
+    {
+        return app(PitakaService::class);
+    }
+
+    protected function topUp(User $passenger, float $amount, ?string $ref = null): void
+    {
+        $this->pitaka()->credit($passenger->id, $amount, 'CREDIT', 'Test credit', null, $ref);
+    }
+
+    public function test_a_credit_with_the_same_reference_counts_once(): void
+    {
+        $p = $this->user();
+        $first = $this->pitaka()->credit($p->id, 100, 'TOP_UP', 'GCash top-up', null, 'TOPUP:abc');
+        $again = $this->pitaka()->credit($p->id, 100, 'TOP_UP', 'GCash top-up', null, 'TOPUP:abc');
+
+        $this->assertFalse($first['duplicate']);
+        $this->assertTrue($again['duplicate']);
+        $this->assertSame($first['entry']->id, $again['entry']->id);
+        $this->assertSame(100.0, (float) $this->pitaka()->wallet($p)->balance);
+        $this->assertSame(1, PassengerWalletEntry::count());
+    }
+
+    public function test_entries_are_never_changed_or_deleted(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 50);
+        $entry = PassengerWalletEntry::firstOrFail();
+
+        try {
+            $entry->update(['amount' => 5000]);
+            $this->fail('An entry was changed.');
+        } catch (\LogicException) {
+        }
+        try {
+            $entry->delete();
+            $this->fail('An entry was deleted.');
+        } catch (\LogicException) {
+        }
+        $this->assertSame(50.0, (float) $entry->fresh()->amount);
+    }
+
+    public function test_the_database_refuses_a_balance_below_zero_or_more_held_than_there_is(): void
+    {
+        $wallet = $this->pitaka()->wallet($this->user());
+
+        foreach ([['balance' => -1], ['balance' => 10, 'held' => 20]] as $bad) {
+            try {
+                DB::transaction(fn () => PassengerWallet::whereKey($wallet->id)->update($bad));
+                $this->fail('The database accepted '.json_encode($bad));
+            } catch (QueryException) {
+            }
+        }
+        $this->assertSame(0.0, (float) $wallet->fresh()->balance);
+    }
+
+    public function test_a_fare_is_held_then_taken_at_most_the_held_amount(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 100);
+        $booking = $this->booking($p, 40);
+
+        DB::transaction(fn () => $this->pitaka()->hold($booking, 40));
+        $wallet = $this->pitaka()->wallet($p);
+        $this->assertSame(40.0, (float) $wallet->held);
+        $this->assertSame(60.0, $wallet->available());
+
+        // The fare went up at drop-off: Pitaka pays what was held, the rest is cash.
+        $this->assertSame(40.0, $this->pitaka()->capture($booking, 55));
+        $this->assertSame(40.0, $this->pitaka()->capture($booking, 55));   // once only
+        $wallet->refresh();
+        $this->assertSame(60.0, (float) $wallet->balance);
+        $this->assertSame(0.0, (float) $wallet->held);
+        $this->assertSame('CAPTURED', PassengerWalletHold::firstOrFail()->status);
+        $this->assertSame(-40.0, (float) PassengerWalletEntry::where('type', 'RIDE_FARE')->value('amount'));
+    }
+
+    public function test_a_lower_fare_takes_only_the_fare_and_frees_the_rest(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 100);
+        $booking = $this->booking($p, 40);
+        DB::transaction(fn () => $this->pitaka()->hold($booking, 40));
+
+        $this->assertSame(30.0, $this->pitaka()->capture($booking, 30));
+        $wallet = $this->pitaka()->wallet($p);
+        $this->assertSame(70.0, (float) $wallet->balance);
+        $this->assertSame(0.0, (float) $wallet->held);
+    }
+
+    public function test_a_released_fare_comes_back_once(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 50);
+        $booking = $this->booking($p, 40);
+        DB::transaction(fn () => $this->pitaka()->hold($booking, 40));
+
+        $this->pitaka()->release($booking);
+        $this->pitaka()->release($booking);
+        $this->assertSame(0.0, $this->pitaka()->capture($booking, 40));   // released fares are not taken
+
+        $wallet = $this->pitaka()->wallet($p);
+        $this->assertSame(50.0, (float) $wallet->balance);
+        $this->assertSame(0.0, (float) $wallet->held);
+        $this->assertSame(0, PassengerWalletEntry::where('type', 'RIDE_FARE')->count());
+    }
+
+    public function test_a_hold_is_refused_when_short_frozen_or_switched_off(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 30);
+
+        $reasons = [];
+        $try = function (float $fare) use ($p, &$reasons) {
+            try {
+                DB::transaction(fn () => $this->pitaka()->hold($this->booking($p, $fare), $fare));
+            } catch (PitakaException $e) {
+                $reasons[] = $e->reason;
+            }
+        };
+
+        $try(40);                                                          // ₱30 is not enough
+        $this->pitaka()->wallet($p)->update(['is_frozen' => true]);
+        $try(20);
+        $this->pitaka()->wallet($p)->update(['is_frozen' => false]);
+        $this->turnOn(value: '0');
+        $try(20);
+
+        $this->assertSame([PitakaException::SHORT, PitakaException::FROZEN, PitakaException::OFF], $reasons);
+        $this->assertSame(0, PassengerWalletHold::count());
+        $this->assertSame(0.0, (float) $this->pitaka()->wallet($p)->held);
+    }
+
+    public function test_two_rides_cannot_spend_the_same_pesos(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 50);
+
+        DB::transaction(fn () => $this->pitaka()->hold($this->booking($p, 40), 40));
+        $this->expectException(PitakaException::class);
+        DB::transaction(fn () => $this->pitaka()->hold($this->booking($p, 40), 40));
+    }
+
+    public function test_an_admin_debit_never_takes_held_money(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 50);
+        DB::transaction(fn () => $this->pitaka()->hold($this->booking($p, 40), 40));
+
+        $this->expectException(PitakaException::class);
+        $this->pitaka()->debit($p->id, 20, 'Correction');
+    }
+
+    public function test_the_passenger_sees_their_balance_and_history(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 100);
+        $booking = $this->booking($p, 40);
+        DB::transaction(fn () => $this->pitaka()->hold($booking, 40));
+        $this->travel(1)->minutes();
+        $this->pitaka()->capture($booking, 40);
+
+        $this->actingAs($p)->getJson('/api/v1/passenger/pitaka')->assertOk()
+            ->assertJson(['enabled' => true, 'balance' => 60, 'held' => 0, 'available' => 60, 'is_frozen' => false])
+            ->assertJsonPath('entries.0.type', 'RIDE_FARE')
+            ->assertJsonPath('entries.0.booking_id', $booking->id)
+            ->assertJsonPath('entries.1.type', 'CREDIT');
+
+        $this->actingAs($this->user(UserRole::DRIVER))->getJson('/api/v1/passenger/pitaka')->assertForbidden();
+    }
+}

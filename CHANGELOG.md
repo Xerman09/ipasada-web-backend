@@ -5,6 +5,12 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Pitaka, the passenger wallet, has its records (Phase 45.2).** Each passenger gets a wallet kept
+  apart from the driver wallet. Every peso in or out is written once and never changed. The database
+  itself refuses a balance below ₱0. A ride's fare can be set aside, then taken at drop-off or given
+  back, and each happens only once. Off until `PITAKA_ENABLED` is turned on. The rules (no cash-out,
+  ever) are in `docs/PITAKA.md`.
+
 - **Phones are now told about rides while the app is closed.** The server sent some notifications,
   but not the ones that matter most. Drivers now get ride offers, and passengers joining their trip.
   Passengers hear that a driver accepted, arrived or finished, or that none was found.

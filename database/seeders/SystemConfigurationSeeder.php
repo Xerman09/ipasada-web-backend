@@ -32,6 +32,8 @@ class SystemConfigurationSeeder extends Seeder
             'ACHIEVEMENTS_LAUNCHED_ON' => ['', 'Badges reached before this time (Philippine time) are given without a reward. Filled in the first time badges are turned on.'],
             // Phase 44
             'SEASONS_ENABLED' => ['1', 'Seasonal looks in the apps: 1 is on, 0 turns all of them off. Single seasons are on the Seasonal looks page.'],
+            // Phase 45
+            'PITAKA_ENABLED' => ['0', 'Pitaka, the passenger wallet: 1 shows it in the app and lets passengers pay rides with it, 0 hides it. Its balance can never be cashed out.'],
             // Phase 38.4: 0 means no limit.
             'REWARD_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for passenger discounts (vouchers and points) in a month, in pesos. When reached, new promos, referral gifts and points stop until the 1st. 0 means no limit.'],
             'BONUS_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for driver bonuses it funds in a month, in pesos. When reached, new iPasada bonuses stop until the 1st. 0 means no limit.'],

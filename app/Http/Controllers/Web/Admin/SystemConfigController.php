@@ -28,6 +28,7 @@ class SystemConfigController extends Controller
         'ACHIEVEMENTS_ENABLED' => ['required', 'in:0,1'],
         'ACHIEVEMENTS_LAUNCHED_ON' => ['nullable', 'date'],
         'SEASONS_ENABLED' => ['required', 'in:0,1'],
+        'PITAKA_ENABLED' => ['required', 'in:0,1'],
         'REWARD_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],
         'BONUS_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],
         'ERRAND_FEE_PABILI' => ['required', 'integer', 'between:0,500'],

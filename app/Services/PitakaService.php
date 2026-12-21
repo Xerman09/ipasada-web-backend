@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\PitakaException;
+use App\Models\Booking;
+use App\Models\PassengerWallet;
+use App\Models\PassengerWalletEntry;
+use App\Models\PassengerWalletHold;
+use App\Models\SystemConfiguration;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Phase 45: Pitaka, the passenger wallet (docs/PITAKA.md). Money comes in by top-up, refund or
+ * credit from iPasada, and goes out only as iPasada fares: never cashed out, sent to a bank or
+ * e-wallet, or sent to another user.
+ *
+ * Every change locks the wallet row first and writes one entry. When a driver's wallet is also
+ * changed, the passenger wallet is always locked before it, so two changes cannot deadlock.
+ */
+class PitakaService
+{
+    /** Pitaka screen and paying with it. Off by default. */
+    public const SWITCH = 'PITAKA_ENABLED';
+
+    public const MONEY_IN = ['TOP_UP', 'REFUND', 'CREDIT'];
+
+    public function __construct(private readonly ActivityLoggerService $logger) {}
+
+    public static function enabled(): bool
+    {
+        return SystemConfiguration::where('key', self::SWITCH)->value('value') === '1';
+    }
+
+    /** The passenger's wallet, made on first use. */
+    public function wallet(User|string $passenger): PassengerWallet
+    {
+        $id = $passenger instanceof User ? $passenger->id : $passenger;
+
+        try {
+            return PassengerWallet::firstOrCreate(['passenger_id' => $id]);
+        } catch (UniqueConstraintViolationException) {
+            return PassengerWallet::where('passenger_id', $id)->firstOrFail();   // made at the same moment
+        }
+    }
+
+    /** The wallet, locked for the rest of the open transaction. */
+    public function lockedWallet(User|string $passenger): PassengerWallet
+    {
+        return PassengerWallet::whereKey($this->wallet($passenger)->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Adds money: a top-up, a refund or a credit from iPasada. A given external reference is
+     * credited once; asking again returns the first entry with duplicate = true.
+     *
+     * @return array{entry: PassengerWalletEntry, duplicate: bool}
+     */
+    public function credit(string $passengerId, float $amount, string $type, string $description, ?Model $reference = null, ?string $externalRef = null, ?string $byUserId = null): array
+    {
+        $amount = round($amount, 2);
+        if (! in_array($type, self::MONEY_IN, true) || $amount <= 0) {
+            throw new \InvalidArgumentException('Pitaka credits must be a top-up, refund or credit of more than ₱0.00.');
+        }
+        if ($externalRef && ($done = PassengerWalletEntry::where('external_reference', $externalRef)->first())) {
+            return ['entry' => $done, 'duplicate' => true];
+        }
+
+        try {
+            $entry = DB::transaction(fn () => $this->write($this->lockedWallet($passengerId), $amount, $type, $description, $reference, $externalRef, $byUserId));
+        } catch (UniqueConstraintViolationException) {
+            return ['entry' => PassengerWalletEntry::where('external_reference', $externalRef)->firstOrFail(), 'duplicate' => true];
+        }
+        $this->logger->log('pitaka_credit', $entry->wallet, null, ['type' => $type, 'amount' => $amount, 'balance' => (float) $entry->balance_after]);
+
+        return ['entry' => $entry, 'duplicate' => false];
+    }
+
+    /** Takes money out by an approved admin adjustment, never below what is free to spend. */
+    public function debit(string $passengerId, float $amount, string $description, ?Model $reference = null, ?string $byUserId = null): PassengerWalletEntry
+    {
+        $amount = round($amount, 2);
+
+        return DB::transaction(function () use ($passengerId, $amount, $description, $reference, $byUserId) {
+            $wallet = $this->lockedWallet($passengerId);
+            if ($amount <= 0 || $amount > $wallet->available() + 0.001) {
+                throw new PitakaException(PitakaException::SHORT, 'Only ₱'.number_format($wallet->available(), 2).' of this Pitaka can be taken out now.');
+            }
+
+            return $this->write($wallet, -$amount, 'DEBIT', $description, $reference, null, $byUserId);
+        });
+    }
+
+    /**
+     * Sets a ride's fare aside. Call inside the transaction that creates the booking, so a
+     * booking never exists without its hold. Throws PitakaException when Pitaka is off, frozen or short.
+     */
+    public function hold(Booking $booking, float $amount): PassengerWalletHold
+    {
+        if (! self::enabled()) {
+            throw new PitakaException(PitakaException::OFF, 'Pitaka is not available yet. Pick another way to pay.');
+        }
+        $amount = round($amount, 2);
+        $wallet = $this->lockedWallet($booking->passenger_id);
+        if ($wallet->is_frozen) {
+            throw new PitakaException(PitakaException::FROZEN, 'Your Pitaka is on hold. Pick another way to pay, or contact support.');
+        }
+        if ($amount > $wallet->available() + 0.001) {
+            throw new PitakaException(PitakaException::SHORT, 'Your Pitaka has ₱'.number_format($wallet->available(), 2).'. Top up, or pick another way to pay.');
+        }
+        $wallet->update(['held' => round((float) $wallet->held + $amount, 2)]);
+
+        return PassengerWalletHold::create(['wallet_id' => $wallet->id, 'booking_id' => $booking->id, 'amount' => $amount]);
+    }
+
+    /** Gives a held fare back (the ride was cancelled, not taken, or paid another way). Safe to call twice. */
+    public function release(Booking|string $booking): void
+    {
+        $bookingId = $booking instanceof Booking ? $booking->id : $booking;
+        DB::transaction(function () use ($bookingId) {
+            $walletId = PassengerWalletHold::where('booking_id', $bookingId)->value('wallet_id');
+            if (! $walletId) {
+                return;
+            }
+            $wallet = PassengerWallet::whereKey($walletId)->lockForUpdate()->firstOrFail();
+            $hold = PassengerWalletHold::where('booking_id', $bookingId)->lockForUpdate()->first();
+            if ($hold->status !== 'HELD') {
+                return;
+            }
+            $wallet->update(['held' => max(0, round((float) $wallet->held - (float) $hold->amount, 2))]);
+            $hold->update(['status' => 'RELEASED']);
+        });
+    }
+
+    /**
+     * Takes the fare at drop-off: at most what was held; anything over is paid in cash. Returns
+     * the pesos taken (0 when nothing was held). Safe to call twice.
+     */
+    public function capture(Booking $booking, float $fare): float
+    {
+        return DB::transaction(function () use ($booking, $fare) {
+            $walletId = PassengerWalletHold::where('booking_id', $booking->id)->value('wallet_id');
+            if (! $walletId) {
+                return 0.0;
+            }
+            $wallet = PassengerWallet::whereKey($walletId)->lockForUpdate()->firstOrFail();
+            $hold = PassengerWalletHold::where('booking_id', $booking->id)->lockForUpdate()->first();
+            if ($hold->status !== 'HELD') {
+                return (float) ($hold->captured_amount ?? 0);
+            }
+            $take = round(max(0.0, min((float) $hold->amount, $fare)), 2);
+            $wallet->held = max(0, round((float) $wallet->held - (float) $hold->amount, 2));
+            $wallet->save();
+            $entry = $take > 0
+                ? $this->write($wallet, -$take, 'RIDE_FARE', 'Ride fare · '.strtoupper(substr($booking->id, 0, 8)), $booking)
+                : null;
+            $hold->update(['status' => 'CAPTURED', 'captured_amount' => $take, 'entry_id' => $entry?->id]);
+
+            return $take;
+        });
+    }
+
+    /** The Pitaka screen: balance, what is held, and the latest entries. */
+    public function summary(User $passenger, int $limit = 30): array
+    {
+        $wallet = $this->wallet($passenger);
+
+        return [
+            'enabled' => self::enabled(),
+            'balance' => (float) $wallet->balance,
+            'held' => (float) $wallet->held,
+            'available' => $wallet->available(),
+            'is_frozen' => $wallet->is_frozen,
+            'entries' => $wallet->entries()->latest('created_at')->limit($limit)->get()
+                ->map(fn (PassengerWalletEntry $e) => [
+                    'id' => $e->id, 'type' => $e->type, 'amount' => (float) $e->amount,
+                    'balance_after' => (float) $e->balance_after, 'description' => $e->description,
+                    'booking_id' => $e->reference_type === (new Booking)->getMorphClass() ? $e->reference_id : null,
+                    'created_at' => $e->created_at?->toIso8601String(),
+                ])->all(),
+        ];
+    }
+
+    /** Writes one entry on a wallet already locked by the caller. */
+    private function write(PassengerWallet $wallet, float $signed, string $type, string $description, ?Model $reference, ?string $externalRef = null, ?string $byUserId = null): PassengerWalletEntry
+    {
+        $wallet->balance = round((float) $wallet->balance + $signed, 2);
+        if ($wallet->balance < 0 || (float) $wallet->held > (float) $wallet->balance + 0.001) {
+            throw new PitakaException(PitakaException::SHORT, 'Not enough in Pitaka.');
+        }
+        $wallet->save();
+
+        return PassengerWalletEntry::create([
+            'wallet_id' => $wallet->id, 'amount' => $signed, 'balance_after' => $wallet->balance, 'type' => $type,
+            'reference_type' => $reference?->getMorphClass(), 'reference_id' => $reference?->getKey(),
+            'external_reference' => $externalRef, 'description' => mb_substr($description, 0, 255), 'created_by' => $byUserId,
+        ]);
+    }
+}

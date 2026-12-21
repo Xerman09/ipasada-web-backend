@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\PassengerBookingController;
 use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PassengerRewardController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
+use App\Http\Controllers\Api\V1\PitakaController;
 use App\Http\Controllers\Api\V1\ScheduledRideController;
 use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsInboundController;
@@ -206,6 +207,10 @@ Route::prefix('v1')->group(function () {
         Route::delete('/{place}', [PassengerPlacesController::class, 'destroy'])->whereUuid('place');
     });
     // Rewards (Phase 23): points, vouchers, promo codes and invite codes.
+    // Phase 45: Pitaka, the passenger wallet (no cash-out).
+    Route::prefix('passenger/pitaka')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
+        Route::get('/', [PitakaController::class, 'show']);
+    });
     Route::prefix('passenger/rewards')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::get('/', [PassengerRewardController::class, 'index']);
         Route::post('/promo', [PassengerRewardController::class, 'promo'])->middleware('throttle:10,60');
