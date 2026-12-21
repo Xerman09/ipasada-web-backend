@@ -16,6 +16,7 @@ npm run build
 php artisan migrate --force
 php artisan db:seed --class=SystemConfigurationSeeder --force
 php artisan db:seed --class=ContentSeeder --force
+php artisan db:seed --class=AchievementSeeder --force
 
 php artisan config:cache
 php artisan route:cache

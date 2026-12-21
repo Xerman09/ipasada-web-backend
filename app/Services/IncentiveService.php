@@ -83,13 +83,15 @@ class IncentiveService
     /**
      * Passengers dropped off per Philippine day, at most GOAL_RIDES_PER_PASSENGER per app passenger.
      *
+     * @param  bool  $errandsOnly  Phase 42: only pabili and padala
      * @return array<string, int> Y-m-d => count
      */
-    public function passengersByDay(string $driverId, \DateTimeInterface $from, \DateTimeInterface $to): array
+    public function passengersByDay(string $driverId, \DateTimeInterface $from, \DateTimeInterface $to, bool $errandsOnly = false): array
     {
         $perPassenger = DB::table('bookings')->join('trips', 'trips.id', '=', 'bookings.trip_id')
             ->where('trips.driver_id', $driverId)->where('bookings.status', 'COMPLETED')->where('bookings.is_delete', false)
             ->whereBetween('bookings.dropped_off_at', [$from, $to])
+            ->when($errandsOnly, fn ($q) => $q->join('errands', 'errands.booking_id', '=', 'bookings.id'))
             ->selectRaw("DATE(bookings.dropped_off_at) AS k, CASE WHEN COALESCE(bookings.booking_channel, 'APP') = 'APP' THEN bookings.passenger_id ELSE bookings.id END AS who, COUNT(*) AS n")
             ->groupBy('k', 'who');
 

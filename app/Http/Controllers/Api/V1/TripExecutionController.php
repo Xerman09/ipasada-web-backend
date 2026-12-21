@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\QueueLog;
 use App\Models\TerminalQueue;
 use App\Models\Trip;
+use App\Services\AchievementService;
 use App\Services\ActivityLoggerService;
 use App\Services\DropoffFareService;
 use App\Services\ErrandService;
@@ -194,6 +195,8 @@ class TripExecutionController extends Controller
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
         // Phase 22: goals, streaks and boosts reached with this passenger.
         $bonuses = rescue(fn () => app(IncentiveService::class)->onDropOff($booking->fresh()), collect());
+        // Phase 42: the passenger's badges. The driver's wait until the trip is completed.
+        rescue(fn () => app(AchievementService::class)->onDropOff($booking->fresh()));
 
         return response()->json([
             'message' => 'Passenger dropped off.',
@@ -275,6 +278,7 @@ class TripExecutionController extends Controller
 
         // Task 6.5: commission comes out of the driver's credit wallet.
         $commission = $settlement->settleTrip($trip->fresh());
+        rescue(fn () => app(AchievementService::class)->check($trip->driver));   // Phase 42
         $wallet = $trip->driver->wallet()->first();
         $completed = $trip->bookings()->where('status', 'COMPLETED');
 

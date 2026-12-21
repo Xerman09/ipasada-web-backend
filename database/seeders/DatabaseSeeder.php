@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             SuperAdminSeeder::class,
             SampleTodaAndFareSeeder::class,
             ContentSeeder::class,
+            AchievementSeeder::class,
         ]);
 
         // Demo drivers, queues, trips and SOS for exploring the portals locally.

@@ -5,6 +5,22 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Badges for passengers and drivers, some with a reward (Phase 42).** Passengers earn badges for
+  rides, weeks in a row, errands and invited friends; drivers for passengers dropped off, errands,
+  ratings and a clean record. Eleven badges are ready to use. Rewards are points or a voucher for
+  passengers and wallet credit for drivers, and each is paid only once.
+  - **Off until an admin turns it on** (`ACHIEVEMENTS_ENABLED` in Configuration). Check the list and
+    the amounts on the new **Badges** page (under Money) first. There, admins can add a badge, change
+    a goal or reward, limit it to one town, switch it off, and see who earned it and what it cost.
+  - Earlier rides count, but a badge already reached before launch day (or before it was added or
+    its goal changed) comes without the reward, so launch day does not trigger a large payout.
+  - Driver rewards count toward the monthly bonus budget, and show as bonuses in Earnings. When the
+    budget is used up, the badge is given and the reward is paid the next month.
+  - Walk-ins do not count for passengers, and only 2 rides a day with the same passenger count for
+    drivers. A driver's badges are never checked during a trip.
+  - New: `GET /me/achievements`, `POST /me/achievements/seen`, and a daily check at 9 AM. The deploy
+    adds the starting badges and never overwrites what an admin changed.
+
 - **A failed deploy now shows as failed.** The deploy kept going after an error, so it could show
   green on GitHub while the live site stayed on the old code. It now stops at the first error,
   checks that the server really has the new commit before touching the database, and keeps the old

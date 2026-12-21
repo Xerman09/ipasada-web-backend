@@ -154,10 +154,14 @@ class DriverInsightsController extends Controller
                 ->where('driver_id', $driverId)->where('is_delete', false)->whereBetween('created_at', $between)
                 ->groupByRaw(sprintf($group, 'created_at'))
                 ->selectRaw(sprintf($group, 'created_at').' AS k, SUM(commission_amount) AS n')->pluck('n', 'k'),
-            'bonus' => DB::table('incentive_awards')
+            // Goals, streaks and boosts, and wallet credit for badges (Phase 42).
+            'bonus' => DB::query()->fromSub(DB::table('incentive_awards')
                 ->where('driver_id', $driverId)->whereBetween('created_at', $between)
-                ->groupByRaw(sprintf($group, 'created_at'))
-                ->selectRaw(sprintf($group, 'created_at').' AS k, SUM(amount) AS n')->pluck('n', 'k'),
+                ->selectRaw(sprintf($group, 'created_at').' AS k, amount AS n')
+                ->unionAll(DB::table('user_achievements')
+                    ->where('user_id', $driverId)->where('reward_type', 'WALLET')->where('reward_status', 'PAID')->whereBetween('reward_paid_at', $between)
+                    ->selectRaw(sprintf($group, 'reward_paid_at').' AS k, reward_amount AS n')), 'b')
+                ->groupBy('k')->selectRaw('k, SUM(n) AS n')->pluck('n', 'k'),
         ];
     }
 

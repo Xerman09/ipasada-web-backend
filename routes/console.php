@@ -8,6 +8,7 @@ use App\Models\DataBreach;
 use App\Models\LegalDocument;
 use App\Models\PassengerProfile;
 use App\Models\User;
+use App\Services\AchievementService;
 use App\Services\AdAnalyticsService;
 use App\Services\AdBillingService;
 use App\Services\AlertService;
@@ -349,6 +350,14 @@ Artisan::command('itrike:rewards:expire-points', function (RewardService $reward
     $this->info("{$done['expired']} points expired; {$done['reminded']} passengers reminded.");
 })->purpose('Expire old reward points and remind passengers before they expire');
 Schedule::command('itrike:rewards:expire-points')->dailyAt('06:30')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+
+// Phase 42: badges about time, badges for earlier rides, and rewards waiting for a new month's
+// budget. In the morning, so no one gets a push at night.
+Artisan::command('itrike:achievements:check', function (AchievementService $achievements) {
+    $done = $achievements->runDaily();
+    $this->info("{$done['checked']} people checked; {$done['earned']} badges earned; {$done['paid']} waiting rewards paid.");
+})->purpose('Give badges that are due and pay rewards that were waiting');
+Schedule::command('itrike:achievements:check')->dailyAt('09:00')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
 
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:15')->timezone('Asia/Manila')->onOneServer();
 

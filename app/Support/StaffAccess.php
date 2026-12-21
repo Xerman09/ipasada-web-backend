@@ -21,7 +21,7 @@ final class StaffAccess
 
     public const DESCRIPTIONS = [
         'SUPPORT' => 'Support inbox, lost and found, passengers, rides, ratings, SOS, live map and announcements.',
-        'FINANCE' => 'Earnings, demand reports, fare changes and fare ordinances, driver bonuses, promo codes, wallet adjustments and refunds, rides and passengers.',
+        'FINANCE' => 'Earnings, demand reports, fare changes and fare ordinances, driver bonuses, promo codes, badges, wallet adjustments and refunds, rides and passengers.',
         'COMPLIANCE' => 'Driver approvals and discipline, renewals, discount checks, fraud flags, blacklist, privacy, TODAs, terminals, fare ordinances, road restrictions and the audit trail.',
         'MARKETING' => 'Advertisers and ad campaigns, including approving another admin’s ads, and promo codes.',
     ];
@@ -32,7 +32,7 @@ final class StaffAccess
             'admin.ratings.*', 'admin.sos.*', 'admin.live-map.*', 'admin.announcements.*',
         ],
         'FINANCE' => [
-            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.ordinances.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.rides.*', 'admin.ad-invoices.*',
+            'admin.earnings.*', 'admin.reports.*', 'admin.fare-changes.*', 'admin.ordinances.*', 'admin.adjustments.*', 'admin.incentives.*', 'admin.promos.*', 'admin.achievements.*', 'admin.rides.*', 'admin.ad-invoices.*',
             'admin.passengers.index', 'admin.passengers.show', 'admin.passengers.settle-penalty',
         ],
         'COMPLIANCE' => [

@@ -9,6 +9,8 @@ use App\Models\Errand;
 use App\Models\ErrandRefund;
 use App\Models\RatingFeedback;
 use App\Models\TripMessage;
+use App\Models\User;
+use App\Services\AchievementService;
 use App\Services\BookingOriginTrackerService;
 use App\Services\DispatchService;
 use App\Services\ErrandRefundService;
@@ -273,6 +275,7 @@ class PassengerBookingController extends Controller
 
             return $rating;
         });
+        rescue(fn () => app(AchievementService::class)->check(User::findOrFail($driverId)));   // Phase 42
 
         return response()->json(['message' => 'Thanks for rating your ride.', 'rating' => $rating->rating], 201);
     }

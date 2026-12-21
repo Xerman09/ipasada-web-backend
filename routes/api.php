@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AchievementController;
 use App\Http\Controllers\Api\V1\AdController;
 use App\Http\Controllers\Api\V1\AdminDriverApprovalController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
@@ -167,6 +168,9 @@ Route::prefix('v1')->group(function () {
     });
     // Help center in both apps: requests to iPasada support, answered in the portal.
     Route::prefix('me')->middleware(['auth:sanctum', 'role:PASSENGER,DRIVER'])->group(function () {
+        // Phase 42: badges, in both apps.
+        Route::get('/achievements', [AchievementController::class, 'index']);
+        Route::post('/achievements/seen', [AchievementController::class, 'seen']);
         Route::get('/support-tickets', [SupportTicketController::class, 'index']);
         Route::post('/support-tickets', [SupportTicketController::class, 'store'])->middleware('throttle:10,60');
         Route::post('/support-tickets/{ticket}/rating', [SupportTicketController::class, 'rate'])->whereUuid('ticket')->middleware('throttle:20,60');

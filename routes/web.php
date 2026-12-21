@@ -166,6 +166,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::get('promos', [Admin\PromoCodeController::class, 'index'])->name('promos.index');
         Route::post('promos', [Admin\PromoCodeController::class, 'store'])->name('promos.store');
         Route::post('promos/{promoId}/toggle', [Admin\PromoCodeController::class, 'toggle'])->whereUuid('promoId')->name('promos.toggle');
+        Route::get('achievements', [Admin\AchievementController::class, 'index'])->name('achievements.index');
+        Route::post('achievements', [Admin\AchievementController::class, 'store'])->name('achievements.store');
+        Route::put('achievements/{achievementId}', [Admin\AchievementController::class, 'update'])->whereUuid('achievementId')->name('achievements.update');
+        Route::post('achievements/{achievementId}/toggle', [Admin\AchievementController::class, 'toggle'])->whereUuid('achievementId')->name('achievements.toggle');
         Route::get('adjustments', [Admin\MoneyAdjustmentController::class, 'index'])->name('adjustments.index');
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');

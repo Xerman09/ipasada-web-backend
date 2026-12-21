@@ -51,7 +51,17 @@ class RewardBudgetService
             $query->join('todas as t', 't.id', '=', 'x.toda_id')->where('t.lgu_municipality', $town);
         }
 
-        return round((float) $query->value('total'), 2);
+        $total = (float) $query->value('total');
+        if ($kind === 'BONUSES') {
+            // Phase 42: wallet credit for driver badges comes out of the same budget.
+            $badges = DB::table('user_achievements as x')->where('x.reward_type', 'WALLET')->where('x.reward_status', 'PAID')->whereBetween('x.reward_paid_at', [$from, $to]);
+            if ($town) {
+                $badges->join('todas as t', 't.id', '=', 'x.toda_id')->where('t.lgu_municipality', $town);
+            }
+            $total += (float) $badges->sum('x.reward_amount');
+        }
+
+        return round($total, 2);
     }
 
     /** Whether new rewards of this kind are stopped in the town (system or town budget used up). */
