@@ -12,6 +12,7 @@ use App\Services\DispatchService;
 use App\Services\ErrandService;
 use App\Services\FareCalculatorService;
 use App\Services\Payments\RidePaymentService;
+use App\Services\PitakaService;
 use App\Services\RoadRestrictionService;
 use App\Services\TodaAreaService;
 use App\Services\TravelTimeService;
@@ -118,6 +119,8 @@ class FareEstimateController extends Controller
             'peak' => ['active' => $multiplier > 1, 'multiplier' => (float) $multiplier],
             // Phase 33.3: GCash and Maya show on the fare sheet only when a gateway is connected.
             'online_payment' => ['available' => app(RidePaymentService::class)->available(), 'methods' => RidePaymentService::ONLINE],
+            // Phase 45.5: Pitaka shows on the fare sheet with what can be spent now.
+            'pitaka' => PitakaService::enabled() ? ['available' => true, 'balance' => app(PitakaService::class)->wallet($passenger)->available(), 'is_frozen' => app(PitakaService::class)->wallet($passenger)->is_frozen] : ['available' => false],
             // Phase 24: pabili and padala ride as an iRide plus this fee.
             'errands' => [
                 'fees' => ['PABILI' => (float) ErrandService::setting('ERRAND_FEE_PABILI', $terminal->town), 'PADALA' => (float) ErrandService::setting('ERRAND_FEE_PADALA', $terminal->town)],

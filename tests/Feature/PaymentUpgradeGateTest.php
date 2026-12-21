@@ -107,10 +107,10 @@ class PaymentUpgradeGateTest extends TestCase
         $new = $this->passenger(completed: 0);
 
         $this->assertSame(['NEW_CASH_PASSENGER'], $this->triggers($new, 20, $this->day, 'CASH'));
-        $this->assertSame([], $this->triggers($new, 20, $this->day, 'WALLET_CREDIT'));
-        // Wallet credit is not digital pre-payment, so the score, location and time rules still apply
-        // (new account 20 + far pickup 50 = 70).
-        $this->assertSame(['HIGH_RISK_SCORE', 'PICKUP_FAR_FROM_BOOKER'], $this->triggers($new, 400, $this->day, 'WALLET_CREDIT'));
+        $this->assertSame(['HIGH_RISK_SCORE', 'PICKUP_FAR_FROM_BOOKER', 'NEW_CASH_PASSENGER'], $this->triggers($new, 400, $this->day, 'CASH'));
+        // Phase 45.5: a Pitaka fare is held when booking, so it is prepaid like GCash and Maya.
+        $this->assertSame([], $this->triggers($new, 20, $this->day, 'PITAKA'));
+        $this->assertSame([], $this->triggers($new, 400, $this->day, 'PITAKA'));
     }
 
     public function test_tier_2_passengers_and_digital_prepayment_are_never_blocked(): void

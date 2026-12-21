@@ -28,7 +28,7 @@
                 @foreach ([
                     'Fare' => '₱'.number_format($ride->calculated_fare, 2),
                     'Discount' => ($discounts[$ride->discount_type] ?? $ride->discount_type).((float) $ride->discount_amount_applied > 0 ? ' (−₱'.number_format($ride->discount_amount_applied, 2).')' : ''),
-                    'Payment' => $payment ? (['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya', 'WALLET_CREDIT' => 'Wallet credit'][$payment->payment_method] ?? $payment->payment_method).' · '.ucfirst(strtolower($payment->status)) : '—',
+                    'Payment' => $payment ? (['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya', 'WALLET_CREDIT' => 'Wallet credit', 'PITAKA' => 'Pitaka'][$payment->payment_method] ?? $payment->payment_method).' · '.ucfirst(strtolower($payment->status)) : '—',
                     'Baggage' => $ride->has_baggage ? 'Yes' : 'No',
                     'Needs help' => \App\Support\Assistance::label($ride->assistance) ?? 'No',
                     ...($isAdmin ? [

@@ -12,6 +12,7 @@ use App\Models\GatewayPayment;
 use App\Models\PassengerWallet;
 use App\Models\PassengerWalletEntry;
 use App\Models\PassengerWalletHold;
+use App\Models\Payment;
 use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
@@ -361,5 +362,24 @@ class PitakaTest extends TestCase
 
         $this->actingAs(User::factory()->role(UserRole::SUPER_ADMIN)->create())
             ->get('/admin/fraud')->assertOk()->assertSee('Pitaka over a limit or used unusually')->assertSee('over the ₱300 limit');
+    }
+
+    public function test_a_fare_raised_at_drop_off_is_paid_in_cash_for_the_rest(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 100);
+        $booking = $this->booking($p, 40);
+        DB::transaction(function () use ($booking) {
+            Payment::create(['booking_id' => $booking->id, 'passenger_id' => $booking->passenger_id, 'amount' => 40, 'payment_method' => 'PITAKA', 'status' => 'PENDING']);
+            $this->pitaka()->hold($booking, 40);
+        });
+        $booking->update(['calculated_fare' => 55]);
+
+        $this->assertSame(40.0, $this->pitaka()->payAtDropOff($booking));
+        $this->assertSame(40.0, $this->pitaka()->payAtDropOff($booking));   // once only
+
+        $this->assertSame(['CASH' => 15.0, 'PITAKA' => 40.0], Payment::where('booking_id', $booking->id)->orderBy('payment_method')
+            ->pluck('amount', 'payment_method')->map(fn ($a) => (float) $a)->all());
+        $this->assertSame(60.0, (float) $this->pitaka()->wallet($p)->balance);
     }
 }

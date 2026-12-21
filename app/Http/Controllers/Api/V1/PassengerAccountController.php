@@ -118,7 +118,7 @@ class PassengerAccountController extends Controller
             'locale' => ['sometimes', Rule::in(self::LOCALES)],
             'notify_promos' => ['sometimes', 'boolean'],
             'auto_share_trips' => ['sometimes', 'boolean'],
-            'default_payment_method' => ['sometimes', Rule::in(['CASH', 'GCASH', 'MAYA'])],
+            'default_payment_method' => ['sometimes', Rule::in(['CASH', 'GCASH', 'MAYA', 'PITAKA'])],
             'assistance_needs' => ['sometimes', 'array'],
             'assistance_needs.*' => [Rule::in(array_keys(Assistance::NEEDS))],
             'text_size' => ['sometimes', Rule::in(self::TEXT_SIZES)],

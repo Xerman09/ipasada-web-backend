@@ -37,10 +37,14 @@ class BookingOriginTrackerService
 
     public const RISK_NIGHT_ENDS = '05:00:00';
 
-    public const PAYMENT_METHODS = ['CASH', 'GCASH', 'MAYA', 'WALLET_CREDIT'];
+    /** Phase 45.5: Pitaka replaced WALLET_CREDIT, which was never paid by anything. */
+    public const PAYMENT_METHODS = ['CASH', 'GCASH', 'MAYA', 'PITAKA'];
 
-    /** Pre-payment that satisfies the Task 5.4 requirement. */
-    public const DIGITAL_PREPAYMENT = ['GCASH', 'MAYA'];
+    /**
+     * Pre-payment that satisfies the Task 5.4 requirement. A Pitaka ride is prepaid too: its fare
+     * is held when the booking is made, and the booking is refused if it cannot be.
+     */
+    public const DIGITAL_PREPAYMENT = ['GCASH', 'MAYA', 'PITAKA'];
 
     public const UPGRADE_RISK_SCORE = 60;
 

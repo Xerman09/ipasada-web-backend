@@ -88,7 +88,10 @@ class RidePaymentService
     {
         $payment = $this->onlinePayment($booking);
         if (! $payment) {
-            return null;
+            // Phase 45.5: a Pitaka ride (PENDING while held, PAID at drop-off, FAILED when given back).
+            $pitaka = Payment::where('booking_id', $booking->id)->where('payment_method', 'PITAKA')->latest()->first();
+
+            return $pitaka ? ['method' => 'PITAKA', 'amount' => (float) $pitaka->amount, 'status' => $pitaka->status, 'checkout_status' => null, 'refunded_amount' => 0.0] : null;
         }
         $row = GatewayPayment::where('payable_type', $payment->getMorphClass())->where('payable_id', $payment->id)->latest()->first();
 

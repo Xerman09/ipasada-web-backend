@@ -54,3 +54,23 @@ balance only pays for iPasada services.
   limit (for example because the limit was lowered while the checkout was open). That raises a
   Pitaka fraud flag instead.
 - The daily payment match (`payments:match`) covers Pitaka top-ups like any other online payment.
+
+## Paying for a ride (45.5) and paying the driver (45.7)
+
+- `payment_method: "PITAKA"` on the fare sheet. It replaced `WALLET_CREDIT`, which was accepted but
+  never paid by anything.
+- **The fare is held when the booking is made**, in the same transaction. If Pitaka is off, frozen
+  or short, the booking is refused (`reason`: `PITAKA_OFF`, `PITAKA_FROZEN`, `PITAKA_SHORT`) and no
+  driver is offered the ride. The passenger tops up or picks another way to pay. Holding it this
+  early, not when a driver accepts, means the passenger can still switch before anyone is on the
+  way.
+- Because the fare is held up front, a Pitaka ride counts as paid ahead, like GCash and Maya, for
+  the Task 5.4 risk check.
+- **Released** (given back) when the passenger cancels, no driver is found, or the passenger is a
+  no-show. The no-show fee is charged separately, as before.
+- **Taken at drop-off.** The driver's drop-off answer says `paid_by_pitaka` and an `amount_due` of
+  ₱0. If the fare went up at drop-off, Pitaka pays what was held and the rest is cash.
+- At trip completion the Pitaka fares are added to the driver's wallet with the GCash and Maya fares
+  (`TRIP_PAYOUT`), after the commission comes out.
+- Pabili is refused: the driver pays the store first, so it stays cash. Padala can use Pitaka.
+- The fare estimate returns `pitaka: {available, balance, is_frozen}` for the fare sheet.

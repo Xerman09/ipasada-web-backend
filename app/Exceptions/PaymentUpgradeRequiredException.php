@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Services\PitakaService;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -33,7 +34,7 @@ class PaymentUpgradeRequiredException extends RuntimeException
     {
         return [
             ['action' => 'COMPLETE_TIER_2_KYC', 'endpoint' => '/api/v1/kyc/verify', 'label' => 'Verify your identity'],
-            ['action' => 'SWITCH_TO_DIGITAL_PREPAYMENT', 'payment_methods' => ['GCASH', 'MAYA'], 'label' => 'Pay ahead with GCash or Maya'],
+            ['action' => 'SWITCH_TO_DIGITAL_PREPAYMENT', 'payment_methods' => PitakaService::enabled() ? ['GCASH', 'MAYA', 'PITAKA'] : ['GCASH', 'MAYA'], 'label' => 'Pay ahead with GCash or Maya'],
         ];
     }
 }

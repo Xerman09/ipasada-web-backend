@@ -9,6 +9,7 @@ use App\Models\GatewayPayment;
 use App\Models\PassengerWallet;
 use App\Models\PassengerWalletEntry;
 use App\Models\PassengerWalletHold;
+use App\Models\Payment;
 use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\User;
@@ -274,6 +275,39 @@ class PitakaService
             $flag->status = 'OPEN';
         }
         $flag->save();
+    }
+
+    /**
+     * Phase 45.5, at drop-off: takes a Pitaka fare and marks the ride's payment paid. When the
+     * fare went up past what was held, the rest is a cash payment the driver collects. Returns the
+     * pesos paid by Pitaka (0 when the ride was not paid with it). Safe to call twice.
+     */
+    public function payAtDropOff(Booking $booking): float
+    {
+        return DB::transaction(function () use ($booking) {
+            $payment = Payment::where('booking_id', $booking->id)->where('payment_method', 'PITAKA')->lockForUpdate()->latest()->first();
+            if (! $payment) {
+                return 0.0;
+            }
+            if ($payment->status !== 'PENDING') {
+                return $payment->status === 'PAID' ? (float) $payment->amount : 0.0;
+            }
+            $fare = (float) $booking->fresh()->calculated_fare;
+            $taken = $this->capture($booking, $fare);
+            $rest = round($fare - $taken, 2);
+
+            if ($taken > 0) {
+                $payment->update(['amount' => $taken, 'status' => 'PAID', 'paid_at' => now()]);
+            } else {
+                $payment->update(['payment_method' => 'CASH']);   // nothing was held: the driver collects it all
+                $rest = 0.0;
+            }
+            if ($rest > 0.004) {
+                Payment::create(['booking_id' => $booking->id, 'passenger_id' => $booking->passenger_id, 'amount' => $rest, 'payment_method' => 'CASH', 'status' => 'PENDING']);
+            }
+
+            return $taken;
+        });
     }
 
     /** The Pitaka screen: balance, what is held, and the latest entries. */

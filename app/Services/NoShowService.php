@@ -67,6 +67,7 @@ class NoShowService
         $result = DB::transaction(function () use ($booking, $trip, $distance, $waited) {
             $booking->update(['status' => 'NO_SHOW']);
             $booking->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
+            app(PitakaService::class)->release($booking);   // Phase 45.5: the held fare goes back
 
             $profile = PassengerProfile::firstOrCreate(['user_id' => $booking->passenger_id]);
             $profile = PassengerProfile::whereKey($profile->id)->lockForUpdate()->first();

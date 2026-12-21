@@ -577,6 +577,7 @@ class DispatchService
         DB::transaction(function () use ($booking) {
             $booking->update(['status' => 'CANCELLED']);
             $booking->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
+            app(PitakaService::class)->release($booking);   // Phase 45.5
         });
         DispatchMiss::record($booking->toda_id, DispatchMiss::NONE_ACCEPTED, $booking->id);
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', $message);
@@ -600,6 +601,7 @@ class DispatchService
             $offers->each->update(['outcome' => 'PASSENGER_CANCELLED', 'responded_at' => now()]);
             $locked->update(['status' => 'CANCELLED']);
             $locked->payments()->where('status', 'PENDING')->update(['status' => 'FAILED']);
+            app(PitakaService::class)->release($locked);   // Phase 45.5
 
             return $offers;
         });
@@ -682,6 +684,10 @@ class DispatchService
                 app(ErrandService::class)->attach($booking, $errand);
             }
             Payment::create(['booking_id' => $booking->id, 'passenger_id' => $passenger->id, 'amount' => $pay, 'payment_method' => $paymentMethod, 'status' => 'PENDING']);
+            // Phase 45.5: the fare is set aside in Pitaka now, or the booking is refused (PitakaException).
+            if ($paymentMethod === 'PITAKA') {
+                app(PitakaService::class)->hold($booking, $pay);
+            }
 
             return $booking;
         });

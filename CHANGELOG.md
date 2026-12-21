@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Rides can be paid with Pitaka (Phase 45.5 and 45.7).** The fare is set aside when the ride is
+  booked. It is given back if the passenger cancels, no driver is found, or the passenger doesn't
+  show. It is taken at drop-off, and the driver's app is told there is nothing to collect. The driver
+  gets the fare in their wallet when the trip is completed, the same way as GCash and Maya fares.
+  - Without enough in Pitaka the booking is refused before any driver is asked, so the passenger can
+    top up or pick another way to pay.
+  - Pabili stays cash, because the driver pays the store first.
+  - Passengers can make Pitaka their usual way to pay.
+  - The old "wallet credit" option, which was accepted but never charged, is gone.
+
 - **Passengers can top up Pitaka by GCash or Maya (Phase 45.4).** They pick ₱50, ₱100, ₱200 or ₱500
   and pay on the GCash or Maya page. The money is added once, only after the payment is confirmed.
   The app must show that Pitaka money can't be cashed out before every top-up, or the server refuses.

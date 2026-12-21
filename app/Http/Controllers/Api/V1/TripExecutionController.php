@@ -15,6 +15,7 @@ use App\Services\DropoffFareService;
 use App\Services\ErrandService;
 use App\Services\IncentiveService;
 use App\Services\NoShowService;
+use App\Services\PitakaService;
 use App\Services\PushNotificationService;
 use App\Services\RidePushService;
 use App\Services\SettlementService;
@@ -192,7 +193,12 @@ class TripExecutionController extends Controller
             $errand = $errands->deliver($booking, $request->file('photo'), $at);
         }
 
-        $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => $at]);
+        // Phase 45.5: a Pitaka fare is taken with the drop-off, so the driver knows not to collect it.
+        $pitaka = DB::transaction(function () use ($booking, $at) {
+            $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => $at]);
+
+            return app(PitakaService::class)->payAtDropOff($booking);
+        });
         $this->logLate('dropped_off', $booking, $at);
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
         rescue(fn () => app(RidePushService::class)->droppedOff($booking->fresh()), report: true);
@@ -206,7 +212,8 @@ class TripExecutionController extends Controller
             'booking_status' => 'COMPLETED',
             'fare' => (float) $booking->calculated_fare,
             // Phase 24: for pabili, collect the fare and the items' cost.
-            'amount_due' => $errand ? $errand->amountDue($booking) : (float) $booking->calculated_fare,
+            'amount_due' => round(max(0, ($errand ? $errand->amountDue($booking) : (float) $booking->calculated_fare) - $pitaka), 2),
+            'paid_by_pitaka' => $pitaka,
             'bonus' => round((float) $bonuses->sum('amount'), 2),
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),
         ]);
