@@ -408,4 +408,22 @@ class AuthTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertNull($driver->fresh()->fcm_token);   // no more pushes to this phone
     }
+
+    public function test_logout_from_an_app_without_push_or_from_an_old_phone(): void
+    {
+        $passenger = $this->makeUser(UserRole::PASSENGER, self::PHONES[0]);
+        $passenger->update(['fcm_token' => 'new-phone']);
+
+        // An app with no token sends null: still signed out.
+        $this->withToken($passenger->createToken('a')->plainTextToken)->postJson('/api/v1/auth/logout', ['fcm_token' => null])->assertOk();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertNull($passenger->fresh()->fcm_token);
+
+        // The old phone signing out leaves the phone the account moved to alone.
+        $this->app['auth']->forgetGuards(); // a new request, as from another phone
+        $passenger->refresh()->update(['fcm_token' => 'new-phone']);
+        $this->withToken($passenger->createToken('b')->plainTextToken)->postJson('/api/v1/auth/logout', ['fcm_token' => 'old-phone'])->assertOk();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertSame('new-phone', $passenger->fresh()->fcm_token);
+    }
 }
