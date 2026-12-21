@@ -13,3 +13,15 @@ parameters:
         - routes
         - database
     tmpDir: storage/phpstan
+    ignoreErrors:
+        # False alarm: these calls pass Redis' own SET options (EX, NX), which predis takes. It shows
+        # on Windows but not on GitHub's Linux PHP, so finding none must not fail the check.
+        -
+            message: '#^Static method Redis\:\:set\(\) invoked with [45] parameters, 2\-3 required\.$#'
+            identifier: arguments.count
+            paths:
+                - app/Jobs/DetectRouteDeviationJob.php
+                - app/Services/DispatchService.php
+                - app/Services/DriverActivityTracker.php
+                - app/Services/DriverLocationService.php
+            reportUnmatched: false

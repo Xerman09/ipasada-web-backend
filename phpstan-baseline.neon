@@ -955,12 +955,6 @@ parameters:
 			path: app/Jobs/DetectRouteDeviationJob.php
 
 		-
-			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: app/Jobs/DetectRouteDeviationJob.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\AdCampaign\:\:\$deleted_at\.$#'
 			identifier: property.notFound
 			count: 2
@@ -2119,18 +2113,6 @@ parameters:
 			path: app/Services/DispatchService.php
 
 		-
-			message: '#^Static method Redis\:\:set\(\) invoked with 4 parameters, 2\-3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: app/Services/DispatchService.php
-
-		-
-			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: app/Services/DispatchService.php
-
-		-
 			message: '#^Missing parameter \$messages \(list\<Anthropic\\Beta\\Messages\\BetaAssistantMessageParam\|Anthropic\\Beta\\Messages\\BetaSystemMessageParam\|Anthropic\\Beta\\Messages\\BetaUserMessageParam\|array\<string, Anthropic\\Beta\\Messages\\BetaSystemMessageOutputConfig\|Anthropic\\Beta\\Messages\\BetaSystemMessageParam\\ClearAt\|array\<int\|string, Anthropic\\Beta\\Messages\\BetaAdvisorToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaBashCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaCompactionBlockParam\|Anthropic\\Beta\\Messages\\BetaContainerUploadBlockParam\|Anthropic\\Beta\\Messages\\BetaFallbackBlockParam\|Anthropic\\Beta\\Messages\\BetaImageBlockParam\|Anthropic\\Beta\\Messages\\BetaMCPToolListingBlockParam\|Anthropic\\Beta\\Messages\\BetaMCPToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaRedactedThinkingBlockParam\|Anthropic\\Beta\\Messages\\BetaRequestDocumentBlock\|Anthropic\\Beta\\Messages\\BetaRequestMCPToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaRequestToolAdditionBlock\|Anthropic\\Beta\\Messages\\BetaRequestToolRemovalBlock\|Anthropic\\Beta\\Messages\\BetaSearchResultBlockParam\|Anthropic\\Beta\\Messages\\BetaServerToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaSystemMessageOutputConfig\\Effort\|Anthropic\\Beta\\Messages\\BetaTextBlockParam\|Anthropic\\Beta\\Messages\\BetaTextEditorCodeExecutionToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaThinkingBlockParam\|Anthropic\\Beta\\Messages\\BetaToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaToolSearchToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaToolUseBlockParam\|Anthropic\\Beta\\Messages\\BetaWebFetchToolResultBlockParam\|Anthropic\\Beta\\Messages\\BetaWebSearchToolResultBlockParam\|array\<string, mixed\>\|string\|null\>\|string\|null\>\>\) in call to method Anthropic\\Services\\Beta\\MessagesService\:\:create\(\)\.$#'
 			identifier: argument.missing
 			count: 1
@@ -2141,12 +2123,6 @@ parameters:
 			identifier: argument.missing
 			count: 1
 			path: app/Services/DocumentCheck/ClaudeDocumentVerifier.php
-
-		-
-			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: app/Services/DriverActivityTracker.php
 
 		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:todaMemberships\(\)\.$#'
@@ -2165,12 +2141,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: app/Services/DriverConductService.php
-
-		-
-			message: '#^Static method Redis\:\:set\(\) invoked with 5 parameters, 2\-3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: app/Services/DriverLocationService.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driverProfile\.$#'
