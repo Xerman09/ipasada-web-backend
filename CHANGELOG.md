@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Updated `laravel/pint` from 1.30.4 to 1.30.7 (security fix VULN-030).** Pint is the code
+  formatter developers run; it isn't used by the live app. The old version could be tricked into
+  writing a file outside the project. Its formatting results on our code are the same. The other
+  half of VULN-030, `predis/predis`, was updated earlier.
+
 - **Updated `league/commonmark` from 2.10.8 to 2.10.15 (security fix VULN-029).** This is the
   library Laravel uses to turn Markdown into HTML. The old version could be made to hang by
   specially written Markdown. iPasada doesn't turn anyone's text into Markdown, so nothing was
