@@ -9,6 +9,7 @@ use App\Exceptions\PitakaException;
 use App\Models\Booking;
 use App\Models\FraudFlag;
 use App\Models\GatewayPayment;
+use App\Models\MoneyAdjustment;
 use App\Models\PassengerWallet;
 use App\Models\PassengerWalletEntry;
 use App\Models\PassengerWalletHold;
@@ -381,5 +382,66 @@ class PitakaTest extends TestCase
         $this->assertSame(['CASH' => 15.0, 'PITAKA' => 40.0], Payment::where('booking_id', $booking->id)->orderBy('payment_method')
             ->pluck('amount', 'payment_method')->map(fn ($a) => (float) $a)->all());
         $this->assertSame(60.0, (float) $this->pitaka()->wallet($p)->balance);
+    }
+
+    /** A completed ride with its paid fare. */
+    protected function paidRide(User $p, string $method, float $fare = 40): Payment
+    {
+        $booking = $this->booking($p, $fare);
+        $booking->update(['status' => 'COMPLETED']);
+
+        return Payment::create(['booking_id' => $booking->id, 'passenger_id' => $p->id, 'amount' => $fare, 'payment_method' => $method, 'status' => 'PAID', 'paid_at' => now()]);
+    }
+
+    public function test_a_fare_paid_with_pitaka_is_refunded_into_pitaka(): void
+    {
+        $p = $this->user();
+        $payment = $this->paidRide($p, 'PITAKA');
+        $admin = User::factory()->role(UserRole::ADMIN)->create();
+
+        $this->actingAs($admin)->get("/admin/rides/{$payment->booking_id}")->assertOk()->assertSee('paid with Pitaka')->assertDontSee('name="refund_to"', false);
+        // Asking for the original account changes nothing: Pitaka fares go back to Pitaka.
+        $this->post("/admin/rides/{$payment->booking_id}/refund", ['reason' => 'Driver took the wrong route', 'refund_to' => 'SOURCE'])->assertSessionHas('status');
+
+        $this->assertSame('REFUNDED', $payment->fresh()->status);
+        $this->assertSame(40.0, (float) $this->pitaka()->wallet($p)->balance);
+        $entry = PassengerWalletEntry::where('type', 'REFUND')->firstOrFail();
+        $this->assertDatabaseHas('money_adjustments', ['payment_id' => $payment->id, 'refund_to' => 'PITAKA', 'pitaka_entry_id' => $entry->id, 'status' => 'APPLIED']);
+        $this->get("/admin/rides/{$payment->booking_id}")->assertSee('refunded to the passenger', false);
+    }
+
+    public function test_a_gcash_fare_can_be_refunded_into_pitaka_without_the_gateway(): void
+    {
+        Http::fake();
+        $p = $this->user();
+        $payment = $this->paidRide($p, 'GCASH');
+        GatewayPayment::create(['gateway' => 'paymongo', 'purpose' => 'RIDE', 'payable_type' => $payment->getMorphClass(), 'payable_id' => $payment->id,
+            'method' => 'GCASH', 'amount' => 40, 'status' => 'PAID', 'checkout_ref' => 'cs_r', 'payment_ref' => 'pay_r', 'paid_at' => now()]);
+
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create())
+            ->get("/admin/rides/{$payment->booking_id}")->assertSee('name="refund_to"', false)->assertSee('Back to GCash');
+        $this->post("/admin/rides/{$payment->booking_id}/refund", ['reason' => 'Charged twice for the same ride', 'refund_to' => 'PITAKA'])->assertSessionHas('status');
+
+        Http::assertNothingSent();
+        $this->assertSame(40.0, (float) $this->pitaka()->wallet($p)->balance);
+        $this->assertSame('REFUNDED', $payment->fresh()->status);
+    }
+
+    public function test_a_large_refund_waits_for_a_second_admin_and_is_credited_once(): void
+    {
+        SystemConfiguration::where('key', 'MONEY_APPROVAL_THRESHOLD')->update(['value' => '30']);
+        $p = $this->user();
+        $payment = $this->paidRide($p, 'PITAKA');
+        $first = User::factory()->role(UserRole::ADMIN)->create();
+        $second = User::factory()->role(UserRole::ADMIN)->create();
+
+        $this->actingAs($first)->post("/admin/rides/{$payment->booking_id}/refund", ['reason' => 'Driver never arrived at pickup'])->assertSessionHas('status');
+        $this->assertSame(0.0, (float) $this->pitaka()->wallet($p)->balance);   // waiting
+
+        $adjustment = MoneyAdjustment::firstOrFail();
+        $this->actingAs($second)->post("/admin/adjustments/{$adjustment->id}/approve")->assertSessionHas('status');
+        $this->post("/admin/adjustments/{$adjustment->id}/approve");
+        $this->assertSame(40.0, (float) $this->pitaka()->wallet($p)->balance);
+        $this->assertSame(1, PassengerWalletEntry::where('type', 'REFUND')->count());
     }
 }

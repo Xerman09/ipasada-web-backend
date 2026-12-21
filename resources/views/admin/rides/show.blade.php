@@ -109,14 +109,17 @@
         <section class="card mt-6 p-6">
             <h2 class="heading-6 text-ink">Refund</h2>
             @if ($refund?->status === 'APPLIED' || $payment->status === 'REFUNDED')
-                <p class="body-6 mt-2 text-ink-3">The ₱{{ number_format($payment->amount, 2) }} fare was refunded{{ $refund?->decided_at ? ' on '.$refund->decided_at->format('M j, Y') : '' }}.{{ $refund?->reason ? ' Reason: '.$refund->reason : '' }}</p>
+                <p class="body-6 mt-2 text-ink-3">The ₱{{ number_format($payment->amount, 2) }} fare was refunded{{ $refund?->refund_to === 'PITAKA' ? ' to the passenger\'s Pitaka' : '' }}{{ $refund?->decided_at ? ' on '.$refund->decided_at->format('M j, Y') : '' }}.{{ $refund?->reason ? ' Reason: '.$refund->reason : '' }}</p>
                 @foreach ($online?->refunds ?? [] as $back)
                     <p class="caption-5 mt-1 text-muted">₱{{ number_format($back->amount, 2) }} sent back to {{ $methodName }} through {{ ucfirst($online->gateway) }} on {{ $back->created_at->format('M j, Y g:i A') }} (ref. {{ $back->refund_ref }}). Reason: {{ $back->reason }}</p>
                 @endforeach
             @elseif ($refund)
                 <p class="body-6 mt-2 text-ink-3">A ₱{{ number_format($refund->amount, 2) }} refund is waiting for a second admin. <a class="underline" href="{{ route('admin.adjustments.index') }}">Open adjustments</a></p>
             @else
-                @if ($online)
+                @php $toPitaka = $payment->payment_method === 'PITAKA'; $canPitaka = ! $toPitaka && \App\Services\PitakaService::enabled(); @endphp
+                @if ($toPitaka)
+                    <p class="caption-5 text-muted">This fare was paid with Pitaka, so the ₱{{ number_format($payment->amount, 2) }} goes back to the passenger's Pitaka at once. The passenger is told.</p>
+                @elseif ($online)
                     <p class="caption-5 text-muted">Sends the ₱{{ number_format($payment->amount, 2) }} fare back to the passenger's {{ $methodName }} through {{ ucfirst($online->gateway) }}, keeps the reason, and tells the passenger.</p>
                 @else
                     <p class="caption-5 text-muted">Marks the ₱{{ number_format($payment->amount, 2) }} fare as refunded and tells the passenger. Send the money back yourself (GCash, Maya or cash) and put its reference here.</p>
@@ -126,6 +129,15 @@
                     <div><label for="refund_reason" class="label">Reason</label><input id="refund_reason" name="reason" required minlength="10" maxlength="500" class="input" value="{{ old('reason') }}" placeholder="Driver never arrived but the fare was charged."></div>
                     <div><label for="refund_reference" class="label">Reference (optional)</label><input id="refund_reference" name="reference" maxlength="120" class="input" value="{{ old('reference') }}"></div>
                     <button class="btn-danger"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Refund</button>
+                    @if ($canPitaka)
+                        <fieldset class="md:col-span-3">
+                            <legend class="label">Refund to</legend>
+                            <div class="mt-1 flex flex-wrap gap-4">
+                                <label class="body-6 flex items-center gap-2"><input type="radio" name="refund_to" value="PITAKA" class="accent-brand-amber" @checked(old('refund_to', 'PITAKA') === 'PITAKA')> The passenger's Pitaka, at once</label>
+                                <label class="body-6 flex items-center gap-2"><input type="radio" name="refund_to" value="SOURCE" class="accent-brand-amber" @checked(old('refund_to') === 'SOURCE')> {{ $online ? 'Back to '.$methodName : 'By hand (cash, GCash or Maya)' }}, if the passenger prefers</label>
+                            </div>
+                        </fieldset>
+                    @endif
                 </form>
             @endif
         </section>

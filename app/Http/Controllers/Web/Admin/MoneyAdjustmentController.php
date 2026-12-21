@@ -70,6 +70,7 @@ class MoneyAdjustmentController extends Controller
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:10', 'max:500'],
             'reference' => ['nullable', 'string', 'max:120'],
+            'refund_to' => ['nullable', 'in:SOURCE,PITAKA'],   // Phase 45.6
         ], ['reason.min' => 'Say why in at least 10 characters, so the next admin understands it.']);
 
         $payment = Payment::where('booking_id', $ride->id)->where('status', 'PAID')->latest()->first();
@@ -78,7 +79,7 @@ class MoneyAdjustmentController extends Controller
         }
 
         try {
-            $a = $this->money->refund($request->user(), $payment, $data['reason'], $data['reference'] ?? null);
+            $a = $this->money->refund($request->user(), $payment, $data['reason'], $data['reference'] ?? null, $data['refund_to'] ?? null);
         } catch (\DomainException $e) {
             return back()->withErrors(['refund' => $e->getMessage()]);
         }

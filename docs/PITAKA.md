@@ -74,3 +74,15 @@ balance only pays for iPasada services.
   (`TRIP_PAYOUT`), after the commission comes out.
 - Pabili is refused: the driver pays the store first, so it stays cash. Padala can use Pitaka.
 - The fare estimate returns `pitaka: {available, balance, is_frozen}` for the fare sheet.
+
+## Refunds (45.6)
+
+- A fare refunded from the ride's page in the portal goes **into Pitaka at once** when Pitaka is on.
+- A fare paid with Pitaka always goes back to Pitaka.
+- For a fare paid by GCash or Maya, the admin can pick "Back to GCash / Maya" if the passenger
+  prefers; it is then refunded through the gateway as before (`docs/PAYMENTS.md`). For a cash fare,
+  that option means paying it back by hand.
+- Large refunds still wait for a second admin (`MONEY_APPROVAL_THRESHOLD`), and each refund is
+  credited once.
+- Automatic refunds for GCash and Maya rides not taken (no-show, cancelled, paid twice) still go back
+  to GCash or Maya, because the passenger never chose Pitaka for them.

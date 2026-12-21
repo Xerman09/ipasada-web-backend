@@ -65,6 +65,7 @@
     "Item refund declined": "Hindi naaprubahan ang refund ng mga item",
     "We looked at your pabili and could not refund the items: {note}": "Sinuri namin ang iyong pabili at hindi ma-refund ang mga item: {note}",
     "Your {amount} fare was refunded.": "Na-refund ang iyong pamasaheng {amount}.",
+    "Your {amount} fare was refunded to your Pitaka.": "Na-refund sa iyong Pitaka ang pamasaheng {amount}.",
     "Reference {ref}.": "Reference {ref}.",
     "You got {amount} off": "May {amount} kang bawas",
     "Thanks for riding! {amount} off your next ride is in Rewards.": "Salamat sa pagsakay! Nasa Rewards ang {amount} na bawas sa susunod mong sakay.",

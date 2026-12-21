@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Fare refunds can go straight to Pitaka (Phase 45.6).** On a ride's page, a refund now goes to the
+  passenger's Pitaka at once, and the passenger is told. A fare paid with Pitaka always goes back
+  there. For GCash or Maya fares, the admin can still send it back to the original account if the
+  passenger prefers. Large refunds still need a second admin, and each is added once.
+
 - **Rides can be paid with Pitaka (Phase 45.5 and 45.7).** The fare is set aside when the ride is
   booked. It is given back if the passenger cancels, no driver is found, or the passenger doesn't
   show. It is taken at drop-off, and the driver's app is told there is nothing to collect. The driver

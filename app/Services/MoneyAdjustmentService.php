@@ -44,7 +44,11 @@ class MoneyAdjustmentService
         return $this->open($admin, ['kind' => $kind, 'amount' => round($amount, 2), 'driver_id' => $driverId, 'reason' => $reason, 'reference' => $reference]);
     }
 
-    public function refund(User $admin, Payment $payment, string $reason, ?string $reference): MoneyAdjustment
+    /**
+     * Phase 45.6: $to is PITAKA (credited at once) or SOURCE (back to GCash / Maya, or by hand for
+     * cash). A fare paid with Pitaka always goes back to Pitaka. Left out: Pitaka when it is on.
+     */
+    public function refund(User $admin, Payment $payment, string $reason, ?string $reference, ?string $to = null): MoneyAdjustment
     {
         if ($payment->status !== 'PAID') {
             throw new \DomainException('Only a paid fare can be refunded.');
@@ -53,7 +57,9 @@ class MoneyAdjustmentService
             throw new \DomainException('This fare already has a refund.');
         }
 
-        return $this->open($admin, ['kind' => 'PASSENGER_REFUND', 'amount' => (float) $payment->amount, 'payment_id' => $payment->id, 'reason' => $reason, 'reference' => $reference]);
+        $to = $payment->payment_method === 'PITAKA' ? 'PITAKA' : ($to ?? (PitakaService::enabled() ? 'PITAKA' : 'SOURCE'));
+
+        return $this->open($admin, ['kind' => 'PASSENGER_REFUND', 'amount' => (float) $payment->amount, 'payment_id' => $payment->id, 'refund_to' => $to, 'reason' => $reason, 'reference' => $reference]);
     }
 
     /**
@@ -128,8 +134,12 @@ class MoneyAdjustmentService
                 if ($payment->status !== 'PAID') {
                     throw new \DomainException('This fare is no longer marked paid, so it cannot be refunded.');
                 }
-                // Phase 33.4: a fare paid through the gateway goes back the same way; a cash one is settled by hand.
-                if ($online = self::onlinePayment($payment)) {
+                // Phase 45.6: into Pitaka at once. Phase 33.4: otherwise a fare paid through the gateway
+                // goes back the same way, and a cash one is settled by hand.
+                if ($row->refund_to === 'PITAKA') {
+                    $row->pitaka_entry_id = app(PitakaService::class)->credit($payment->passenger_id, (float) $row->amount, 'REFUND',
+                        'Refund · ride '.strtoupper(substr((string) $payment->booking_id, 0, 8)), $row, 'REFUND:'.$row->id, $approver->id)['entry']->id;
+                } elseif ($online = self::onlinePayment($payment)) {
                     try {
                         app(GatewayPaymentService::class)->refund($online, min((float) $row->amount, $online->refundable()), $row->reason, $row->id, $approver->id);
                     } catch (GatewayError $e) {
@@ -182,7 +192,7 @@ class MoneyAdjustmentService
                 'WALLET_CREDIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet credited'), Text::for($a->driver, '{amount} was added to your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
                 'WALLET_DEBIT' => $this->push->send($a->driver, Text::for($a->driver, 'Wallet adjusted'), Text::for($a->driver, '{amount} was taken from your wallet.', ['amount' => $peso]).' '.$a->reason, ['type' => 'WALLET_ADJUSTMENT']),
                 'ITEM_REFUND' => $this->notifyItemRefund($a, $peso),
-                'PASSENGER_REFUND' => $this->push->send($p = $a->payment->passenger, Text::for($p, 'Fare refunded'), Text::for($p, 'Your {amount} fare was refunded.', ['amount' => $peso]).($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
+                'PASSENGER_REFUND' => $this->push->send($p = $a->payment->passenger, Text::for($p, 'Fare refunded'), Text::for($p, $a->refund_to === 'PITAKA' ? 'Your {amount} fare was refunded to your Pitaka.' : 'Your {amount} fare was refunded.', ['amount' => $peso]).($a->reference ? ' '.Text::for($p, 'Reference {ref}.', ['ref' => $a->reference]) : ''), ['type' => 'REFUND', 'booking_id' => $a->payment->booking_id]),
             };
         }, report: true);
     }
