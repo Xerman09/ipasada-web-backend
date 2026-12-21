@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **The automatic tests on GitHub can run again.** They stopped during setup because the example
+  settings turn on live updates without keys, so no test ever ran there. The test setup now has
+  made-up keys and uses the same Redis library as the app. A type check in the sign-in token code
+  was also tidied up; sign-in works as before.
+
 - **Driver sign-up no longer reveals whether a license is registered or blacklisted (completes
   security fix VULN-007).** The license was checked before the texted code, so anyone could look up
   license numbers without a real code. The code is now checked first. A driver whose license is

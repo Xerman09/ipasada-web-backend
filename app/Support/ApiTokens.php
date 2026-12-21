@@ -42,7 +42,9 @@ class ApiTokens
 
     private static function ability(User $user): string
     {
-        return 'role:'.$user->role?->value;
+        $role = $user->role;
+
+        return 'role:'.($role instanceof UserRole ? $role->value : '');
     }
 
     private static function isAppAccount(User $user): bool
