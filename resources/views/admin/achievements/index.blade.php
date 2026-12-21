@@ -80,14 +80,14 @@
 
 @section('inspector')
     <form method="POST" action="{{ $editing ? route('admin.achievements.update', $editing->id) : route('admin.achievements.store') }}" class="card space-y-4 p-6"
-          x-data="{ audience: @alpine($editing->audience ?? old('audience', 'PASSENGER')), criterion: @alpine(old('criterion', $editing->criterion ?? 'RIDES')), reward: @alpine(old('reward_type', $editing->reward_type ?? 'NONE')) }">
+          x-data="{ audience: @alpine($editing->audience ?? old('audience', 'PASSENGER')), pick: { criterion: @alpine(old('criterion', $editing->criterion ?? 'RIDES')), reward: @alpine(old('reward_type', $editing->reward_type ?? 'NONE')) } }">
         @csrf
         @if ($editing) @method('PUT') @endif
         <h2 class="heading-6 text-ink">{{ $editing ? 'Edit “'.$editing->name.'”' : 'New badge' }}</h2>
         @unless ($editing)
             <div>
                 <label for="audience" class="label">Who can earn it</label>
-                <select id="audience" name="audience" class="input" x-model="audience" x-on:change="criterion = 'RIDES'; reward = 'NONE'">
+                <select id="audience" name="audience" class="input" x-model="audience" x-on:change="pick = { criterion: 'RIDES', reward: 'NONE' }">
                     <option value="PASSENGER">Passengers</option>
                     <option value="DRIVER">Drivers</option>
                 </select>
@@ -102,7 +102,7 @@
         </div>
         <div>
             <label for="criterion" class="label">What they must do</label>
-            <select id="criterion" name="criterion" class="input" x-model="criterion">
+            <select id="criterion" name="criterion" class="input" x-model="pick.criterion">
                 @foreach (\App\Models\Achievement::CRITERIA as $key => [$label, $who])
                     <option value="{{ $key }}" :disabled="! @alpine($who).includes(audience)" :hidden="! @alpine($who).includes(audience)">{{ $label }}</option>
                 @endforeach
@@ -110,17 +110,17 @@
             @error('criterion')<p class="field-error">{{ $message }}</p>@enderror
         </div>
         <x-field name="target" label="Goal (how many)" type="number" min="1" required :value="$editing?->target" placeholder="10" />
-        <div x-show="criterion === 'RATING'" x-cloak><x-field name="min_rating" label="Least average rating" type="number" step="0.01" min="1" max="5" :value="$editing?->min_rating" placeholder="4.8" /></div>
+        <div x-show="pick.criterion === 'RATING'" x-cloak><x-field name="min_rating" label="Least average rating" type="number" step="0.01" min="1" max="5" :value="$editing?->min_rating" placeholder="4.8" /></div>
         <div>
             <label for="reward_type" class="label">Reward</label>
-            <select id="reward_type" name="reward_type" class="input" x-model="reward">
+            <select id="reward_type" name="reward_type" class="input" x-model="pick.reward">
                 @foreach (\App\Models\Achievement::REWARDS as $key => [$label, $who])
                     <option value="{{ $key }}" :disabled="! @alpine($who).includes(audience)" :hidden="! @alpine($who).includes(audience)">{{ $label }}</option>
                 @endforeach
             </select>
             @error('reward_type')<p class="field-error">{{ $message }}</p>@enderror
         </div>
-        <div x-show="reward !== 'NONE'" x-cloak><x-field name="reward_amount" label="How much" type="number" min="0" max="1000" :value="$editing?->reward_amount ?: null" help="Points up to 1,000, a voucher up to ₱200, wallet credit up to ₱1,000." /></div>
+        <div x-show="pick.reward !== 'NONE'" x-cloak><x-field name="reward_amount" label="How much" type="number" min="0" max="1000" :value="$editing?->reward_amount ?: null" help="Points up to 1,000, a voucher up to ₱200, wallet credit up to ₱1,000." /></div>
         <div>
             <label for="town" class="label">Only one town (optional)</label>
             <select id="town" name="town" class="input">

@@ -5,6 +5,10 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **The new badge form no longer breaks when you change who can earn it.** On Badges, switching
+  between passengers and drivers should reset the goal and the reward, but the browser refused to run
+  it and the old choices stayed. It resets them now.
+
 - **Seasonal looks for the apps (Phase 44).** A new page, System → Seasonal looks, sets each season's
   dates, towns, colors and greeting, with a preview and an off switch. Eight seasons are ready, from
   New Year to Christmas, and a town fiesta can be added for its own town. When two overlap, the fiesta
