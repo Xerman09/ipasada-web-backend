@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Shorter status on the payout pages.** A payout the driver still has to confirm now says "Waiting for the
+  driver", so it no longer breaks over two lines.
+
 - **The Pitaka guide is up to date.** `docs/PITAKA.md` now says what the driver is told to collect, and what
   happens to money left when an account is deleted.
 

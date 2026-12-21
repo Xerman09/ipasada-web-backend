@@ -14,7 +14,7 @@ class DriverPayoutLine extends Model
     public const LABELS = [
         'READY' => 'To be paid',
         'HELD' => 'On hold',
-        'PAID' => 'Paid, waiting for the driver to confirm',
+        'PAID' => 'Waiting for the driver',
         'CONFIRMED' => 'Paid and confirmed',
         'DISPUTED' => 'Driver says not received',
         'CARRIED' => 'Moved to the next list',
