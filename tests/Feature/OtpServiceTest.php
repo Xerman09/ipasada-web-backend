@@ -23,6 +23,8 @@ class OtpServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Codes live in Redis when it is the cache store, as in production; phpunit.xml uses "array".
+        config(['cache.default' => 'redis']);
         $this->otp = app(OtpService::class);
         $this->forget();
     }

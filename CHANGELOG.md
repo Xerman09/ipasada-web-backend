@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **The one-time code tests now use Redis, as the live app does.** `OtpServiceTest` ran with the
+  in-memory test cache, so it depended on where the code was stored and could fail even though
+  sign-in codes worked. It now always checks the Redis setup that production uses. Only the test
+  changed.
+
 - **Updated `laravel/pint` from 1.30.4 to 1.30.7 (security fix VULN-030).** Pint is the code
   formatter developers run; it isn't used by the live app. The old version could be tricked into
   writing a file outside the project. Its formatting results on our code are the same. The other
