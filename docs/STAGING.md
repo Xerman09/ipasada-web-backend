@@ -66,7 +66,8 @@ open production. `deploy/env.staging.example` lists them:
 - **Semaphore (SMS):** a separate key or sub-account with a small credit limit. Set
   `SMS_ALLOWED_NUMBERS` to the testers' numbers: staging then texts no one else, and sign-in
   codes to other numbers are refused. Preflight fails on staging while it is empty.
-- **FCM (push):** a separate Firebase project for the staging apps.
+- **FCM (push):** a separate Firebase project for the staging apps (steps in `DEPLOY.md`, "Push
+  notifications"). With production's key, a test could reach real phones.
 - **Database, Redis and S3:** their own passwords, bucket and access key.
 - **Payments:** the gateway's test-mode secrets only.
 - **`.env` readable only by you and the site:** `chmod 640 .env && sudo chgrp www-data .env`.

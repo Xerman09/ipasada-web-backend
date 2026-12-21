@@ -25,6 +25,7 @@ Homestead.yaml
 Thumbs.db
 
 # iTrike hygiene rules
+*firebase-adminsdk*.json
 .env.*
 !.env.example
 /storage/app/vault/*

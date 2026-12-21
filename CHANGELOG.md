@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Phones are now told about rides while the app is closed.** The server sent some notifications,
+  but not the ones that matter most. Drivers now get ride offers, and passengers joining their trip.
+  Passengers hear that a driver accepted, arrived or finished, or that none was found.
+  - An offer that has run out or was answered is never sent late.
+  - Signing out, or signing in to another account on the same phone, stops the old account's
+    notifications there. Phones that removed the app are dropped from the list.
+  - A passenger's SOS is still never sent to the driver, on purpose.
+  - It needs a Firebase key on the server: see "Push notifications" in `docs/DEPLOY.md`. The preflight
+    check now fails in production if the key file is missing or unreadable.
+
 - **The new badge form no longer breaks when you change who can earn it.** On Badges, switching
   between passengers and drivers should reset the goal and the reward, but the browser refused to run
   it and the old choices stayed. It resets them now.

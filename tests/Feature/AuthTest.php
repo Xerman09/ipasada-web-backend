@@ -406,5 +406,6 @@ class AuthTest extends TestCase
 
         $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
         $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertNull($driver->fresh()->fcm_token);   // no more pushes to this phone
     }
 }

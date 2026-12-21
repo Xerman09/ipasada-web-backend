@@ -264,7 +264,12 @@ class AuthController extends Controller
     public function updateFcmToken(Request $request): JsonResponse
     {
         $data = $request->validate(['fcm_token' => ['required', 'string', 'max:4096']]);
-        $request->user()->update(['fcm_token' => $data['fcm_token']]);
+        $user = $request->user();
+        if ($user->fcm_token !== $data['fcm_token']) {
+            // One phone, one account: whoever used this phone before must not get their messages here.
+            User::withoutGlobalScopes()->where('fcm_token', $data['fcm_token'])->whereKeyNot($user->id)->update(['fcm_token' => null]);
+            $user->update(['fcm_token' => $data['fcm_token']]);
+        }
 
         return response()->json(['message' => 'Push notifications are set up for this device.']);
     }
@@ -322,7 +327,14 @@ class AuthController extends Controller
     /** POST /auth/logout */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $data = $request->validate(['fcm_token' => ['nullable', 'string', 'max:4096']]);
+        $user = $request->user();
+        // No more pushes to this phone. When the app names its token and the account has moved to
+        // another phone since, that other phone keeps getting them.
+        if ($user->fcm_token && ($data['fcm_token'] ?? $user->fcm_token) === $user->fcm_token) {
+            $user->update(['fcm_token' => null]);
+        }
+        $user->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Signed out.']);
     }

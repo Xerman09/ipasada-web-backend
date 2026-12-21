@@ -54,7 +54,9 @@ class GoLiveChecklist
             ...($staging ? [['Services', 'Texts only to testers', $smsLimited ? 'ok' : 'fail', $smsLimited
                 ? 'Staging only texts the numbers in SMS_ALLOWED_NUMBERS.'
                 : 'Set SMS_ALLOWED_NUMBERS to the testers\' numbers, so staging can never text a real passenger.']] : []),
-            ['Services', 'Push notifications (FCM)', config('services.fcm.project_id') && config('services.fcm.credentials') ? 'ok' : ($prod ? 'fail' : 'warn'), config('services.fcm.project_id') && config('services.fcm.credentials') ? 'FCM project and credentials are set.' : 'FCM_PROJECT_ID or FCM_CREDENTIALS is empty: phones get no notifications.'],
+            ['Services', 'Push notifications (FCM)', PushNotificationService::isConfigured() ? 'ok' : ($prod ? 'fail' : 'warn'), PushNotificationService::isConfigured()
+                ? 'FCM project and credentials are set.'
+                : 'FCM_PROJECT_ID is empty, or FCM_CREDENTIALS is not a service-account file the site can read: phones get no notifications.'],
             ['Services', 'Email', in_array(config('mail.default'), ['log', 'array'], true) ? 'warn' : 'ok', in_array(config('mail.default'), ['log', 'array'], true) ? 'MAIL_MAILER is '.config('mail.default').': emails are not sent.' : 'Mail goes through '.config('mail.default').'.'],
             ['Services', 'Error alerts', config('operations.alerts.email') ? 'ok' : 'warn', config('operations.alerts.email') ? 'Errors are emailed to '.config('operations.alerts.email').'.' : 'Set ALERT_EMAIL to get an email when something breaks.'],
             ['Services', 'Payment webhooks', config('services.payments.gcash.webhook_secret') || config('services.payments.maya.webhook_secret') ? 'ok' : 'warn', 'GCash and Maya confirmations need GCASH_WEBHOOK_SECRET / MAYA_WEBHOOK_SECRET (only when a gateway is set up).'],

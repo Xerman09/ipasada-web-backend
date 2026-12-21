@@ -20,8 +20,28 @@ class PushNotificationService
 {
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
-    /** @return bool true when FCM accepted the message */
-    public function send(User $user, string $title, string $body, array $data = [], bool $saveToInbox = true): bool
+    /** Android notification channels. The apps create the same ones (packages/shared/src/push). */
+    public const CHANNEL_OFFERS = 'offers';
+
+    public const CHANNEL_RIDES = 'rides';
+
+    public const CHANNEL_UPDATES = 'updates';
+
+    /** Existing messages that are about a ride happening now; everything else is a plain update. */
+    private const RIDE_TYPES = ['TRIP_MESSAGE', 'RIDE_CHECK', 'SCHEDULED_RIDE', 'ERRAND', 'SELFIE_CHECK'];
+
+    /** FCM project and a readable service-account file are both there. */
+    public static function isConfigured(): bool
+    {
+        return config('services.fcm.project_id') && self::credentials();
+    }
+
+    /**
+     * @param  array{channel?: string, ttl?: int, tag?: string}  $options  Android channel, seconds the
+     *                                                                     message stays worth delivering, and a tag: a newer message with the same tag replaces it
+     * @return bool true when FCM accepted the message
+     */
+    public function send(User $user, string $title, string $body, array $data = [], bool $saveToInbox = true, array $options = []): bool
     {
         // Chat messages are not copied to the inbox; they live in the ride's chat.
         if ($saveToInbox) {
@@ -33,7 +53,7 @@ class PushNotificationService
         }
 
         $projectId = config('services.fcm.project_id');
-        $credentials = $this->credentials();
+        $credentials = self::credentials();
 
         if (! $projectId || ! $credentials) {
             Log::info('Push (not sent, FCM not configured)', ['user_id' => $user->id, 'title' => $title, 'body' => $body, 'data' => $data]);
@@ -42,14 +62,14 @@ class PushNotificationService
         }
 
         try {
-            $response = Http::withToken($this->accessToken($credentials))->timeout(10)
+            $response = Http::withToken($this->accessToken($credentials))->connectTimeout(3)->timeout(8)
                 ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
                     'message' => [
                         'token' => $user->fcm_token,
                         'notification' => ['title' => $title, 'body' => $body],
-                        // FCM data values must be strings.
-                        'data' => array_map('strval', $data),
-                        'android' => ['priority' => 'high'],
+                        // FCM data values must be strings, and an empty list is refused.
+                        ...($data ? ['data' => array_map('strval', $data)] : []),
+                        'android' => $this->android($data['type'] ?? null, $options),
                     ],
                 ]);
         } catch (Throwable $e) {
@@ -58,9 +78,11 @@ class PushNotificationService
             return false;
         }
 
-        if ($response->status() === 404 || $response->json('error.details.0.errorCode') === 'UNREGISTERED') {
-            // The app was uninstalled or the token rotated; stop sending to it.
-            $user->forceFill(['fcm_token' => null])->saveQuietly();
+        $codes = array_column((array) $response->json('error.details'), 'errorCode');
+        if ($response->status() === 404 || array_intersect($codes, ['UNREGISTERED', 'SENDER_ID_MISMATCH'])) {
+            // The app was uninstalled, the token rotated or it is another Firebase project's; stop
+            // sending to it, unless the phone has sent a new one in the meantime.
+            User::whereKey($user->id)->where('fcm_token', $user->fcm_token)->update(['fcm_token' => null]);
         }
 
         if ($response->failed()) {
@@ -68,6 +90,18 @@ class PushNotificationService
         }
 
         return $response->successful();
+    }
+
+    /** @return array<string, mixed> how Android shows it, and how hard FCM tries to deliver it */
+    private function android(?string $type, array $options): array
+    {
+        $channel = $options['channel'] ?? (in_array($type, self::RIDE_TYPES, true) ? self::CHANNEL_RIDES : self::CHANNEL_UPDATES);
+
+        return [
+            // Wakes a sleeping phone for a ride; an announcement can wait until it is awake.
+            'priority' => $type === 'ANNOUNCEMENT' ? 'normal' : 'high',
+            'notification' => ['channel_id' => $channel] + (isset($options['tag']) ? ['tag' => $options['tag']] : []),
+        ] + (isset($options['ttl']) ? ['ttl' => $options['ttl'].'s'] : []);
     }
 
     private function saveToInbox(User $user, string $title, string $body, array $data): void
@@ -79,7 +113,7 @@ class PushNotificationService
         ]), report: true);
     }
 
-    private function credentials(): ?array
+    private static function credentials(): ?array
     {
         $path = config('services.fcm.credentials');
         if (! $path || ! is_file($path)) {
@@ -94,7 +128,7 @@ class PushNotificationService
     /** OAuth access token from a signed service-account JWT, cached for 50 minutes. */
     private function accessToken(array $credentials): string
     {
-        return Cache::remember('fcm:access_token', 3000, function () use ($credentials) {
+        return Cache::remember('fcm:access_token:'.md5($credentials['client_email']), 3000, function () use ($credentials) {
             $now = time();
             $encode = fn (array $part) => rtrim(strtr(base64_encode(json_encode($part)), '+/', '-_'), '=');
             $unsigned = $encode(['alg' => 'RS256', 'typ' => 'JWT']).'.'.$encode([

@@ -84,6 +84,27 @@ sudo cp deploy/cron/ipasada /etc/cron.d/ipasada && sudo chmod 644 /etc/cron.d/ip
 Check after a few minutes: the portal's **System → System health** page should show scheduled
 tasks as running, and `php artisan itrike:preflight` lists anything still missing.
 
+### Push notifications
+
+Notifications to phones go through Firebase (free). `iTrikeMobile/docs/PUSH_SETUP.md` says how to make
+the project and download the **service account key**. Copy that file to the server, outside the code
+folder, readable only by the site:
+
+```bash
+sudo mkdir -p /etc/ipasada
+sudo install -o root -g www-data -m 640 firebase-key.json /etc/ipasada/firebase-key.json
+rm firebase-key.json   # and delete the copy on your PC
+```
+
+In `.env`, set `FCM_PROJECT_ID` (the `project_id` inside the file) and
+`FCM_CREDENTIALS=/etc/ipasada/firebase-key.json`, then:
+
+```bash
+php artisan config:cache
+php artisan queue:restart     # the workers send the ride notifications
+php artisan itrike:preflight  # Push notifications (FCM) must be OK
+```
+
 ## 5. Backups
 
 - `php artisan itrike:backup` saves the database (gzipped SQL) and the document vault (zip, when

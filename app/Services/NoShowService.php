@@ -107,6 +107,7 @@ class NoShowService
         }
 
         TripStatusChanged::safeDispatch($trip->fresh(), 'PASSENGER_NO_SHOW', $booking->fresh());
+        rescue(fn () => app(RidePushService::class)->noShow($booking), report: true);
 
         return [
             'penalty' => self::PENALTY,

@@ -263,6 +263,8 @@ class DispatchService
                 TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'scheduled_ride');
             }
             BookingDispatchUpdated::safeDispatch($booking->fresh(), 'ACCEPTED', "{$driver->full_name} is on the way for your booked ride.");
+            // The passenger's push comes from ScheduledRideService.
+            rescue(fn () => app(RidePushService::class)->bookedRideStarted($booking, $driver), report: true);
 
             return $booking;
         }
@@ -407,6 +409,8 @@ class DispatchService
         DispatchOfferSent::safeDispatch($offer);
         TerminalQueueUpdated::safeDispatch($terminalId, 'offer_sent');
         rescue(fn () => app(SmsOfferService::class)->sendIfAppSilent($offer), false);
+        // After the SMS check, which can give the driver longer to answer.
+        rescue(fn () => app(RidePushService::class)->offer($offer), report: true);
         CheckDriverOfferTimeoutJob::dispatch($offer->id)->delay(now()->addSeconds(SmsOfferService::secondsToAnswer($offer)));
     }
 
@@ -576,6 +580,7 @@ class DispatchService
         });
         DispatchMiss::record($booking->toda_id, DispatchMiss::NONE_ACCEPTED, $booking->id);
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'CANCELLED', $message);
+        rescue(fn () => app(RidePushService::class)->noDriver($booking), report: true);
     }
 
     /**
@@ -636,6 +641,7 @@ class DispatchService
         });
 
         PassengerJoinedTrip::safeDispatch($booking, $trip->driver_id, $seated);
+        rescue(fn () => app(RidePushService::class)->joined($booking, $trip->driver_id), report: true);
         app(RidePaymentService::class)->onAccepted($booking);
 
         return ['booking' => $booking, 'quote' => $quote, 'dispatch' => $this->dispatchSummary($booking)];
@@ -724,6 +730,7 @@ class DispatchService
         $this->queue->removeFromQueue($slot, 'TRIP_DEPARTED', "Accepted booking {$booking->id}.", 'ON_TRIP', ['OFFERED']);
         TerminalQueueUpdated::safeDispatch($slot->terminal_id, 'offer_accepted');
         BookingDispatchUpdated::safeDispatch($booking->fresh(), 'ACCEPTED', "{$driver->full_name} accepted your ride and is on the way.");
+        rescue(fn () => app(RidePushService::class)->accepted($booking->fresh()), report: true);
         // Phase 33.3: a GCash / Maya ride is paid now that a driver has it.
         app(RidePaymentService::class)->onAccepted($booking->fresh());
 

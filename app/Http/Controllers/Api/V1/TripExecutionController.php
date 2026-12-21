@@ -16,6 +16,7 @@ use App\Services\ErrandService;
 use App\Services\IncentiveService;
 use App\Services\NoShowService;
 use App\Services\PushNotificationService;
+use App\Services\RidePushService;
 use App\Services\SettlementService;
 use App\Services\TripSafetyService;
 use App\Support\StepTime;
@@ -66,6 +67,7 @@ class TripExecutionController extends Controller
         });
 
         TripStatusChanged::safeDispatch($trip->fresh(), 'DRIVER_ARRIVED', $booking->fresh());
+        rescue(fn () => app(RidePushService::class)->arrived($booking), report: true);
 
         return response()->json([
             'message' => 'Arrival recorded. The passenger has 5 minutes to board.',
@@ -193,6 +195,7 @@ class TripExecutionController extends Controller
         $booking->update(['status' => 'COMPLETED', 'dropped_off_at' => $at]);
         $this->logLate('dropped_off', $booking, $at);
         TripStatusChanged::safeDispatch($trip, 'PASSENGER_DROPPED_OFF', $booking->fresh());
+        rescue(fn () => app(RidePushService::class)->droppedOff($booking->fresh()), report: true);
         // Phase 22: goals, streaks and boosts reached with this passenger.
         $bonuses = rescue(fn () => app(IncentiveService::class)->onDropOff($booking->fresh()), collect());
         // Phase 42: the passenger's badges. The driver's wait until the trip is completed.
