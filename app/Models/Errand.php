@@ -53,10 +53,10 @@ class Errand extends Model
         return $path ? rescue(fn () => Storage::disk('private_vault')->temporaryUrl($path, now()->addMinutes(30)), null, report: false) : null;
     }
 
-    /** What the passenger hands the driver at delivery: the fare plus, for pabili, the items. */
+    /** The cash the passenger hands the driver at delivery: the fare not paid in the app plus, for pabili, the items. */
     public function amountDue(Booking $booking): float
     {
-        return round((float) $booking->calculated_fare + (float) ($this->item_cost ?? 0), 2);
+        return round(max(0, (float) $booking->calculated_fare - $booking->paidInApp()) + (float) ($this->item_cost ?? 0), 2);
     }
 
     /** @param  bool  $anonymised  a driver's view 24 hours after the trip: no recipient, no photos */

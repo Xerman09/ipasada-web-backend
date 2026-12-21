@@ -136,6 +136,9 @@ class PitakaRideTest extends TestCase
             ->assertJsonPath('payment.method', 'PITAKA')->assertJsonPath('payment.status', 'PENDING');
 
         $this->acceptAndArrive($booking);
+        // The driver sees it is paid before the drop-off, so nothing is collected without signal either.
+        $this->getJson('/api/v1/driver/trips/current')->assertOk()
+            ->assertJsonPath('trip.bookings.0.paid_in_app', $fare)->assertJsonPath('trip.bookings.0.cash_due', 0);
         $this->postJson("/api/v1/driver/bookings/{$booking->id}/pickup", ['boarding_pin' => $booking->boarding_pin])->assertOk();
         $this->postJson("/api/v1/driver/bookings/{$booking->id}/dropoff")->assertOk()
             ->assertJsonPath('paid_by_pitaka', $fare)

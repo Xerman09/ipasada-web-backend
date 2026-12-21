@@ -76,6 +76,15 @@ class Booking extends Model
         return $this->hasMany(Payment::class, 'booking_id');
     }
 
+    /** Phase 45.7: pesos the driver must not collect: paid by GCash or Maya, or held in or paid by Pitaka. */
+    public function paidInApp(): float
+    {
+        $payments = $this->relationLoaded('payments') ? $this->payments : $this->payments()->get();
+
+        return round((float) $payments->filter(fn (Payment $p) => in_array($p->payment_method, ['GCASH', 'MAYA', 'PITAKA'], true)
+            && ($p->status === 'PAID' || ($p->status === 'PENDING' && $p->payment_method === 'PITAKA')))->sum('amount'), 2);
+    }
+
     public function dispatchLogs(): HasMany
     {
         return $this->hasMany(DispatchLog::class, 'booking_id');

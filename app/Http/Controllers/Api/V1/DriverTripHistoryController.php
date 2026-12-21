@@ -23,7 +23,7 @@ class DriverTripHistoryController extends Controller
     {
         $trip = Trip::where('driver_id', $request->user()->id)
             ->whereIn('status', DriverLocationService::ACTIVE_TRIP_STATUSES)
-            ->with(['bookings' => fn ($q) => $q->where('status', '!=', 'CANCELLED')->orderBy('created_at'), 'bookings.passenger:id,full_name', 'bookings.errand', 'terminal:id,name'])
+            ->with(['bookings' => fn ($q) => $q->where('status', '!=', 'CANCELLED')->orderBy('created_at'), 'bookings.passenger:id,full_name', 'bookings.errand', 'bookings.payments', 'terminal:id,name'])
             ->latest()->first();
 
         if (! $trip) {
@@ -49,7 +49,7 @@ class DriverTripHistoryController extends Controller
     public function index(Request $request): JsonResponse
     {
         $trips = Trip::where('driver_id', $request->user()->id)
-            ->with(['bookings.passenger:id,full_name', 'commissionRecord'])
+            ->with(['bookings.passenger:id,full_name', 'bookings.errand', 'bookings.payments', 'commissionRecord'])
             ->latest()->paginate(min(50, max(1, (int) $request->query('per_page', 20))));
 
         return response()->json([

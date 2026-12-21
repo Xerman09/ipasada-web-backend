@@ -36,6 +36,9 @@ final class DriverBookingView
             // Phase 21: APP, or WALK_IN / HOTLINE / SMS for a rider without the app.
             'channel' => $booking->booking_channel ?? 'APP',
             'fare' => (float) $booking->calculated_fare,
+            // Phase 45.7: what is already paid in the app, so the driver never collects it again in cash.
+            'paid_in_app' => $booking->paidInApp(),
+            'cash_due' => $booking->errand?->amountDue($booking) ?? round(max(0, (float) $booking->calculated_fare - $booking->paidInApp()), 2),
             'has_baggage' => (bool) $booking->has_baggage,
             // Phase 27: help the passenger asked for, as short labels for the driver.
             'assistance' => Assistance::forDriver($booking->assistance),

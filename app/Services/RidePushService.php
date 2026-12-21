@@ -84,7 +84,7 @@ class RidePushService
     public function droppedOff(Booking $booking): void
     {
         $errand = $booking->errand;
-        $due = self::peso($errand ? $errand->amountDue($booking) : $booking->calculated_fare);
+        $due = self::peso((float) $booking->calculated_fare + (float) ($errand?->item_cost ?? 0));
         $this->passenger($booking, fn (User $p) => [
             Text::for($p, match ($errand?->kind) {
                 'PABILI' => Text::msg('Your pabili was delivered'),

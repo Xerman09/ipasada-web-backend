@@ -212,7 +212,8 @@ class TripExecutionController extends Controller
             'booking_status' => 'COMPLETED',
             'fare' => (float) $booking->calculated_fare,
             // Phase 24: for pabili, collect the fare and the items' cost.
-            'amount_due' => round(max(0, ($errand ? $errand->amountDue($booking) : (float) $booking->calculated_fare) - $pitaka), 2),
+            // What GCash, Maya or Pitaka already paid is never collected again.
+            'amount_due' => $errand ? $errand->amountDue($booking) : round(max(0, (float) $booking->calculated_fare - $booking->paidInApp()), 2),
             'paid_by_pitaka' => $pitaka,
             'bonus' => round((float) $bonuses->sum('amount'), 2),
             'passengers_remaining' => $trip->bookings()->whereIn('status', ['ACCEPTED', 'BOARDED'])->count(),

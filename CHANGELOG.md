@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Drivers now see when a fare is already paid in the app.** The trip card and the drop-off answer
+  used to give the full fare to collect even after a passenger paid by GCash or Maya, so a passenger
+  could pay twice. Both now say what is already paid (GCash, Maya or Pitaka) and how much cash is left
+  to collect, also before the drop-off, so it is right without signal.
+
 - **Drivers are paid their online fares in cash every week (Phase 45.8).** Every Monday a list shows
   what each driver is owed for last week's Pitaka, GCash and Maya fares, less unpaid commission. An
   admin approves it and sends each TODA its cash; the president marks each driver paid; the driver

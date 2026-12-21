@@ -18,6 +18,7 @@ use App\Models\WalletTopup;
 use App\Services\Payments\GatewayPaymentService;
 use App\Services\Payments\RidePaymentService;
 use App\Services\SettlementService;
+use App\Support\DriverBookingView;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,8 +117,10 @@ class GatewayPaymentTest extends TestCase
         $this->payMongoWebhook($this->paidEvent('cs_test_1', 85), t: time() - 3600)->assertStatus(401);
         $this->payMongoWebhook($this->paidEvent('cs_test_1', 80))->assertStatus(422);
         $this->assertSame('PENDING', $payment->fresh()->status);
+        $this->assertSame(85.0, DriverBookingView::make($payment->booking->fresh())['cash_due']);   // not paid yet: cash
 
         $this->payMongoWebhook($this->paidEvent('cs_test_1', 85))->assertOk()->assertJson(['message' => 'Payment confirmed.']);
+        $this->assertSame([85.0, 0.0], array_values(array_intersect_key(DriverBookingView::make($payment->booking->fresh()), ['paid_in_app' => 1, 'cash_due' => 1])));
         $this->payMongoWebhook($this->paidEvent('cs_test_1', 85))->assertOk()->assertJson(['message' => 'Already processed.']);
 
         $this->assertSame('PAID', $payment->fresh()->status);
