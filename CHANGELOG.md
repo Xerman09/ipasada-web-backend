@@ -5,6 +5,16 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Passengers can top up Pitaka by GCash or Maya (Phase 45.4).** They pick ₱50, ₱100, ₱200 or ₱500
+  and pay on the GCash or Maya page. The money is added once, only after the payment is confirmed.
+  The app must show that Pitaka money can't be cashed out before every top-up, or the server refuses.
+  - A Pitaka holds at most ₱10,000, and a passenger can top up at most ₱5,000 a day. Both can be
+    changed in Configuration.
+  - A payment GCash or Maya already took is never refused. If it goes over the limit, it is added
+    and a fraud flag is raised for an admin.
+  - Top-up has its own switch, `PITAKA_TOPUP_ENABLED`, which stays off until a lawyer confirms
+    no BSP license is needed.
+
 - **Pitaka, the passenger wallet, has its records (Phase 45.2).** Each passenger gets a wallet kept
   apart from the driver wallet. Every peso in or out is written once and never changed. The database
   itself refuses a balance below ₱0. A ride's fare can be set aside, then taken at drop-off or given

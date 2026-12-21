@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Models\FraudFlag;
 use App\Models\GatewayPayment;
 use App\Models\Payment;
+use App\Models\PitakaTopup;
 use App\Models\WalletTopup;
 use App\Services\ActivityLoggerService;
 use App\Services\AlertService;
@@ -118,6 +119,7 @@ class PaymentMatchService
         $userId = match (true) {
             $payable instanceof Payment => $payable->passenger_id,
             $payable instanceof WalletTopup => $payable->driver_id,
+            $payable instanceof PitakaTopup => $payable->passenger_id,
             default => null,
         };
         $evidence = array_filter([

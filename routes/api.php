@@ -206,11 +206,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [PassengerPlacesController::class, 'store'])->middleware('throttle:30,1');
         Route::delete('/{place}', [PassengerPlacesController::class, 'destroy'])->whereUuid('place');
     });
-    // Rewards (Phase 23): points, vouchers, promo codes and invite codes.
     // Phase 45: Pitaka, the passenger wallet (no cash-out).
     Route::prefix('passenger/pitaka')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::get('/', [PitakaController::class, 'show']);
+        Route::post('/topup', [PitakaController::class, 'topup'])->middleware('throttle:10,1');
+        Route::get('/topups/{topup}', [PitakaController::class, 'topupStatus'])->whereUuid('topup');
     });
+    // Rewards (Phase 23): points, vouchers, promo codes and invite codes.
     Route::prefix('passenger/rewards')->middleware(['auth:sanctum', 'role:PASSENGER'])->group(function () {
         Route::get('/', [PassengerRewardController::class, 'index']);
         Route::post('/promo', [PassengerRewardController::class, 'promo'])->middleware('throttle:10,60');

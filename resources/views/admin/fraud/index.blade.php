@@ -26,6 +26,10 @@
                 'REFUND_OWED' => '₱'.number_format($e['refundable'] ?? 0, 2).' is still owed back ('.$e['payment_ref'].'): the ride was not taken or was paid in cash, and the automatic refund failed. Refund it in '.ucfirst($e['gateway']).'’s dashboard.',
                 default => 'Online payment '.($e['payment_ref'] ?? '').' needs a look.',
             },
+            'PITAKA' => match ($e['issue'] ?? '') {
+                'OVER_MAX_BALANCE' => 'A confirmed top-up took this passenger’s Pitaka to ₱'.number_format($e['balance'] ?? 0, 2).', over the ₱'.number_format($e['limit'] ?? 0).' limit. The money was credited because GCash or Maya had already taken it. Check whether the limit was changed, or the account is being misused.',
+                default => 'Pitaka use that needs a look.',
+            },
             default => '',
         };
     };
@@ -58,7 +62,7 @@
     @forelse ($flags as $f)
         <section class="card mb-4 p-6">
             <div class="flex flex-wrap items-start gap-3">
-                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning', 'PAYMENT_MISMATCH' => 'ph-currency-circle-dollar', 'REFERRAL_BURST' => 'ph-users-three', 'SIGNUP_BURST' => 'ph-wifi-high'][$f->type] }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
+                <i class="ph {{ ['SHARED_DEVICE' => 'ph-device-mobile', 'FREQUENT_PAIR' => 'ph-users', 'FAKE_GPS' => 'ph-map-pin-line', 'HIGH_RISK_BOOKINGS' => 'ph-warning', 'PAYMENT_MISMATCH' => 'ph-currency-circle-dollar', 'REFERRAL_BURST' => 'ph-users-three', 'SIGNUP_BURST' => 'ph-wifi-high', 'PITAKA' => 'ph-wallet'][$f->type] ?? 'ph-flag' }} mt-0.5 text-2xl text-brand-crimson" aria-hidden="true"></i>
                 <div class="min-w-0 flex-1">
                     <h2 class="body-4 text-ink">{{ $labels[$f->type] }}</h2>
                     <p class="body-6 mt-1 text-ink-2">{{ $explain($f) }}</p>

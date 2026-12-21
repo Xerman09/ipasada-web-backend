@@ -19,6 +19,7 @@ class FraudFlag extends Model
         'PAYMENT_MISMATCH' => 'Online payment does not match',
         'REFERRAL_BURST' => 'Many friends signed up with one code',
         'SIGNUP_BURST' => 'Many sign-ups from one network',
+        'PITAKA' => 'Pitaka over a limit or used unusually',
     ];
 
     protected $guarded = ['id'];

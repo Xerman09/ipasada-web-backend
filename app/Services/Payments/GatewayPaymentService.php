@@ -165,6 +165,8 @@ class GatewayPaymentService
         // A ride stays PENDING: the passenger can try again, or pay the driver in cash.
         if ($row->payable instanceof WalletTopup && $row->payable->status === 'PENDING') {
             $row->payable->update(['status' => 'FAILED']);
+        } elseif ($row->payable && method_exists($row->payable, 'markFailed')) {
+            $row->payable->markFailed($row);   // Phase 45.4: a Pitaka top-up
         }
     }
 }

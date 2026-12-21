@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Exceptions\PitakaException;
 use App\Models\Booking;
+use App\Models\FraudFlag;
+use App\Models\GatewayPayment;
 use App\Models\PassengerWallet;
 use App\Models\PassengerWalletEntry;
 use App\Models\PassengerWalletHold;
+use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\User;
+use App\Services\Payments\GatewayPaymentService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -26,13 +30,45 @@ class PitakaService
     /** Pitaka screen and paying with it. Off by default. */
     public const SWITCH = 'PITAKA_ENABLED';
 
+    /** Topping up by GCash or Maya. Stays off until a lawyer confirms no BSP license is needed. */
+    public const TOPUP_SWITCH = 'PITAKA_TOPUP_ENABLED';
+
     public const MONEY_IN = ['TOP_UP', 'REFUND', 'CREDIT'];
+
+    /** Minutes an unpaid top-up still counts against the limits (an open checkout). */
+    private const PENDING_MINUTES = 60;
 
     public function __construct(private readonly ActivityLoggerService $logger) {}
 
     public static function enabled(): bool
     {
         return SystemConfiguration::where('key', self::SWITCH)->value('value') === '1';
+    }
+
+    public static function topupEnabled(): bool
+    {
+        return self::enabled() && SystemConfiguration::where('key', self::TOPUP_SWITCH)->value('value') === '1';
+    }
+
+    /** The amounts a passenger can top up (PITAKA_TOPUP_AMOUNTS). */
+    public static function topupAmounts(): array
+    {
+        $list = (string) SystemConfiguration::where('key', 'PITAKA_TOPUP_AMOUNTS')->value('value');
+        $amounts = collect(explode(',', $list))->map(fn ($a) => (int) trim($a))->filter(fn ($a) => $a > 0)->unique()->sort()->values()->all();
+
+        return $amounts ?: [50, 100, 200, 500];
+    }
+
+    /** The most a Pitaka may hold (PITAKA_MAX_BALANCE). */
+    public static function maxBalance(): float
+    {
+        return (float) (SystemConfiguration::where('key', 'PITAKA_MAX_BALANCE')->value('value') ?: 10000);
+    }
+
+    /** The most one passenger may top up in a day, Philippine time (PITAKA_DAILY_TOPUP_LIMIT). */
+    public static function dailyTopupLimit(): float
+    {
+        return (float) (SystemConfiguration::where('key', 'PITAKA_DAILY_TOPUP_LIMIT')->value('value') ?: 5000);
     }
 
     /** The passenger's wallet, made on first use. */
@@ -163,6 +199,83 @@ class PitakaService
         });
     }
 
+    /**
+     * Opens a GCash / Maya checkout for a top-up. Refused when top-up is off, the wallet is frozen,
+     * the amount is not one of the set amounts, or a limit would be passed. Throws GatewayError
+     * when the gateway does not answer.
+     *
+     * @return array{topup: PitakaTopup, checkout_url: ?string}
+     */
+    public function startTopup(User $passenger, int $amount, string $method): array
+    {
+        if (! self::topupEnabled() || ! app(GatewayPaymentService::class)->enabled()) {
+            throw new PitakaException(PitakaException::OFF, 'Topping up Pitaka is not available yet.');
+        }
+        if (! in_array($amount, self::topupAmounts(), true)) {
+            throw new PitakaException(PitakaException::NOT_ALLOWED, 'Pick one of the amounts shown.');
+        }
+
+        $topup = DB::transaction(function () use ($passenger, $amount, $method) {
+            $wallet = $this->lockedWallet($passenger);   // one top-up at a time per passenger
+            if ($wallet->is_frozen) {
+                throw new PitakaException(PitakaException::FROZEN, 'Your Pitaka is on hold. Contact support.');
+            }
+            $pending = (float) PitakaTopup::where('passenger_id', $passenger->id)->where('status', 'PENDING')
+                ->where('created_at', '>=', now()->subMinutes(self::PENDING_MINUTES))->sum('amount');
+            if ((float) $wallet->balance + $pending + $amount > self::maxBalance() + 0.001) {
+                throw new PitakaException(PitakaException::LIMIT, 'Pitaka can hold at most ₱'.number_format(self::maxBalance()).'. Pick a smaller amount.');
+            }
+            $today = (float) PitakaTopup::where('passenger_id', $passenger->id)
+                ->where(fn ($q) => $q->where('status', 'PAID')->orWhere(fn ($q) => $q->where('status', 'PENDING')->where('created_at', '>=', now()->subMinutes(self::PENDING_MINUTES))))
+                ->where('created_at', '>=', now()->timezone('Asia/Manila')->startOfDay()->timezone(config('app.timezone')))->sum('amount');
+            if ($today + $amount > self::dailyTopupLimit() + 0.001) {
+                throw new PitakaException(PitakaException::LIMIT, 'You can top up at most ₱'.number_format(self::dailyTopupLimit()).' a day. ₱'.number_format(max(0, self::dailyTopupLimit() - $today)).' is left today.');
+            }
+
+            return PitakaTopup::create(['passenger_id' => $passenger->id, 'amount' => $amount, 'method' => $method, 'status' => 'PENDING']);
+        });
+
+        try {
+            $row = app(GatewayPaymentService::class)->start($topup, GatewayPayment::PITAKA_TOPUP, $method, $amount, 'iPasada Pitaka top-up');
+        } catch (\Throwable $e) {
+            $topup->update(['status' => 'FAILED']);
+            throw $e;
+        }
+        $this->logger->log('pitaka_topup_started', $topup, null, ['amount' => $amount, 'method' => $method]);
+
+        return ['topup' => $topup, 'checkout_url' => $row->checkout_url];
+    }
+
+    /**
+     * The gateway confirmed a top-up: credit it, once. A payment the gateway took is always
+     * credited, even over the limit; that raises a fraud flag for an admin instead.
+     */
+    public function creditTopup(PitakaTopup $topup, GatewayPayment $payment): void
+    {
+        $topup = PitakaTopup::whereKey($topup->id)->lockForUpdate()->firstOrFail();
+        if ($topup->status === 'PAID') {
+            return;
+        }
+        $topup->update(['status' => 'PAID', 'paid_at' => now()]);
+        $label = $payment->method === 'MAYA' ? 'Maya' : 'GCash';
+        $entry = $this->credit($topup->passenger_id, (float) $topup->amount, 'TOP_UP', "{$label} top-up", $topup, 'PITAKA_TOPUP:'.$topup->id)['entry'];
+
+        if ((float) $entry->balance_after > self::maxBalance() + 0.001) {
+            $this->flag($topup->passenger_id, 'over-max:'.$topup->id, ['issue' => 'OVER_MAX_BALANCE', 'balance' => (float) $entry->balance_after, 'limit' => self::maxBalance(), 'topup_id' => $topup->id]);
+        }
+    }
+
+    /** Raises (or adds to) a Pitaka fraud flag for an admin to review. */
+    public function flag(string $passengerId, string $key, array $evidence): void
+    {
+        $flag = FraudFlag::firstOrNew(['signal_key' => 'pitaka:'.$passengerId.':'.$key]);
+        $flag->fill(['type' => 'PITAKA', 'user_id' => $passengerId, 'count' => ($flag->count ?? 0) + 1, 'evidence' => $evidence, 'last_seen_at' => now()]);
+        if (! $flag->exists) {
+            $flag->status = 'OPEN';
+        }
+        $flag->save();
+    }
+
     /** The Pitaka screen: balance, what is held, and the latest entries. */
     public function summary(User $passenger, int $limit = 30): array
     {
@@ -174,6 +287,13 @@ class PitakaService
             'held' => (float) $wallet->held,
             'available' => $wallet->available(),
             'is_frozen' => $wallet->is_frozen,
+            'topup' => [
+                'enabled' => self::topupEnabled() && app(GatewayPaymentService::class)->enabled(),
+                'amounts' => self::topupAmounts(),
+                'methods' => GatewayPaymentService::METHODS,
+                'max_balance' => self::maxBalance(),
+                'daily_limit' => self::dailyTopupLimit(),
+            ],
             'entries' => $wallet->entries()->latest('created_at')->limit($limit)->get()
                 ->map(fn (PassengerWalletEntry $e) => [
                     'id' => $e->id, 'type' => $e->type, 'amount' => (float) $e->amount,

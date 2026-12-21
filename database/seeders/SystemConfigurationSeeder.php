@@ -34,6 +34,10 @@ class SystemConfigurationSeeder extends Seeder
             'SEASONS_ENABLED' => ['1', 'Seasonal looks in the apps: 1 is on, 0 turns all of them off. Single seasons are on the Seasonal looks page.'],
             // Phase 45
             'PITAKA_ENABLED' => ['0', 'Pitaka, the passenger wallet: 1 shows it in the app and lets passengers pay rides with it, 0 hides it. Its balance can never be cashed out.'],
+            'PITAKA_TOPUP_ENABLED' => ['0', 'Topping up Pitaka by GCash or Maya: 1 is on, 0 is off. Keep it off until a lawyer confirms that a wallet with no cash-out needs no BSP license.'],
+            'PITAKA_TOPUP_AMOUNTS' => ['50, 100, 200, 500', 'The amounts a passenger can top up Pitaka with, in pesos, separated by commas.'],
+            'PITAKA_MAX_BALANCE' => ['10000', 'The most one passenger’s Pitaka can hold, in pesos. Top-ups that would pass it are refused.'],
+            'PITAKA_DAILY_TOPUP_LIMIT' => ['5000', 'The most one passenger can top up Pitaka in a day (Philippine time), in pesos.'],
             // Phase 38.4: 0 means no limit.
             'REWARD_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for passenger discounts (vouchers and points) in a month, in pesos. When reached, new promos, referral gifts and points stop until the 1st. 0 means no limit.'],
             'BONUS_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for driver bonuses it funds in a month, in pesos. When reached, new iPasada bonuses stop until the 1st. 0 means no limit.'],

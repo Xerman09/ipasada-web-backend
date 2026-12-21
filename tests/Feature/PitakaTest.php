@@ -7,9 +7,12 @@ use App\Events\TerminalQueueUpdated;
 use App\Events\TripStatusChanged;
 use App\Exceptions\PitakaException;
 use App\Models\Booking;
+use App\Models\FraudFlag;
+use App\Models\GatewayPayment;
 use App\Models\PassengerWallet;
 use App\Models\PassengerWalletEntry;
 use App\Models\PassengerWalletHold;
+use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\Terminal;
 use App\Models\User;
@@ -20,6 +23,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 use Tests\TestCase;
@@ -35,8 +39,47 @@ class PitakaTest extends TestCase
     {
         parent::setUp();
         Event::fake([TripStatusChanged::class, TerminalQueueUpdated::class]);
+        Http::preventStrayRequests();
+        config(['services.payments.gateway' => 'paymongo',
+            'services.payments.paymongo' => ['secret_key' => 'sk_test_pm', 'webhook_secret' => self::PM_WEBHOOK]]);
         $this->seed([SystemConfigurationSeeder::class, SampleTodaAndFareSeeder::class]);
         $this->turnOn();
+    }
+
+    private const PM_WEBHOOK = 'whsk_test_pm';
+
+    /** Each checkout gets its own id: cs_pitaka_1, cs_pitaka_2, ... */
+    protected function fakePayMongo(): void
+    {
+        $n = 0;
+        Http::fake(['api.paymongo.com/v1/checkout_sessions' => function () use (&$n) {
+            $id = 'cs_pitaka_'.++$n;
+
+            return Http::response(['data' => ['id' => $id, 'attributes' => ['checkout_url' => "https://checkout.paymongo.com/{$id}"]]]);
+        }]);
+    }
+
+    /** A PayMongo webhook signed like PayMongo signs it. */
+    protected function webhook(array $event)
+    {
+        $body = json_encode(['data' => ['attributes' => $event]]);
+        $t = time();
+
+        return $this->call('POST', '/api/v1/payments/gateway/paymongo/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_PAYMONGO_SIGNATURE' => "t={$t},te=".hash_hmac('sha256', $t.'.'.$body, self::PM_WEBHOOK).',li=',
+        ], $body);
+    }
+
+    protected function paid(string $checkout, float $pesos, string $payRef = 'pay_pitaka_1'): array
+    {
+        return ['type' => 'checkout_session.payment.paid', 'data' => ['id' => $checkout, 'attributes' => [
+            'payments' => [['id' => $payRef, 'attributes' => ['amount' => (int) round($pesos * 100), 'status' => 'paid']]]]]];
+    }
+
+    protected function startTopup(User $p, int $amount = 100, array $extra = [])
+    {
+        return $this->actingAs($p)->postJson('/api/v1/passenger/pitaka/topup', $extra + ['amount' => $amount, 'method' => 'GCASH', 'no_cash_out' => true]);
     }
 
     protected function turnOn(string $key = PitakaService::SWITCH, string $value = '1'): void
@@ -229,5 +272,94 @@ class PitakaTest extends TestCase
             ->assertJsonPath('entries.1.type', 'CREDIT');
 
         $this->actingAs($this->user(UserRole::DRIVER))->getJson('/api/v1/passenger/pitaka')->assertForbidden();
+    }
+
+    public function test_a_top_up_is_credited_once_after_the_gateway_confirms_it(): void
+    {
+        $this->turnOn(PitakaService::TOPUP_SWITCH);
+        $this->fakePayMongo();
+        $p = $this->user();
+
+        $res = $this->startTopup($p, 100)->assertCreated()
+            ->assertJsonPath('checkout_url', 'https://checkout.paymongo.com/cs_pitaka_1')
+            ->assertJsonPath('topup.status', 'PENDING');
+        $topupId = $res->json('topup.id');
+        $this->assertSame(GatewayPayment::PITAKA_TOPUP, GatewayPayment::firstOrFail()->purpose);
+        $this->assertSame(0.0, (float) $this->pitaka()->wallet($p)->balance);   // nothing until confirmed
+
+        $this->webhook($this->paid('cs_pitaka_1', 100))->assertOk();
+        $this->webhook($this->paid('cs_pitaka_1', 100))->assertOk()->assertJson(['message' => 'Already processed.']);
+
+        $this->assertSame(100.0, (float) $this->pitaka()->wallet($p)->balance);
+        $this->assertSame(1, PassengerWalletEntry::where('type', 'TOP_UP')->count());
+        $this->actingAs($p)->getJson("/api/v1/passenger/pitaka/topups/{$topupId}")->assertOk()->assertJsonPath('topup.status', 'PAID');
+        $this->actingAs($this->user())->getJson("/api/v1/passenger/pitaka/topups/{$topupId}")->assertNotFound();
+    }
+
+    public function test_a_failed_top_up_credits_nothing(): void
+    {
+        $this->turnOn(PitakaService::TOPUP_SWITCH);
+        $this->fakePayMongo();
+        $p = $this->user();
+        $this->startTopup($p, 50)->assertCreated();
+
+        $this->webhook(['type' => 'payment.failed', 'data' => ['id' => 'pay_x', 'attributes' => [
+            'amount' => 5000, 'metadata' => ['checkout_session_id' => 'cs_pitaka_1']]]])->assertOk();
+
+        $this->assertSame('FAILED', PitakaTopup::firstOrFail()->status);
+        $this->assertSame(0.0, (float) $this->pitaka()->wallet($p)->balance);
+    }
+
+    public function test_a_top_up_needs_the_switch_a_set_amount_and_the_no_cash_out_notice(): void
+    {
+        $this->fakePayMongo();
+        $p = $this->user();
+
+        $this->startTopup($p)->assertStatus(422)->assertJsonPath('reason', PitakaException::OFF);   // top-up still off
+        $this->turnOn(PitakaService::TOPUP_SWITCH);
+        $this->startTopup($p, 75)->assertStatus(422)->assertJsonPath('reason', PitakaException::NOT_ALLOWED);
+        $this->startTopup($p, 100, ['no_cash_out' => false])->assertStatus(422)->assertJsonValidationErrors('no_cash_out');
+        $this->pitaka()->wallet($p)->update(['is_frozen' => true]);
+        $this->startTopup($p)->assertStatus(422)->assertJsonPath('reason', PitakaException::FROZEN);
+
+        $this->assertSame(0, PitakaTopup::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_top_ups_stop_at_the_balance_and_daily_limits(): void
+    {
+        $this->turnOn(PitakaService::TOPUP_SWITCH);
+        $this->turnOn('PITAKA_MAX_BALANCE', '700');
+        $this->turnOn('PITAKA_DAILY_TOPUP_LIMIT', '600');
+        $this->fakePayMongo();
+        $p = $this->user();
+
+        $this->startTopup($p, 500)->assertCreated();                  // an open checkout counts too
+        $this->startTopup($p, 200)->assertStatus(422)->assertJsonPath('reason', PitakaException::LIMIT);   // ₱600 a day
+        $this->startTopup($p, 100)->assertCreated();
+
+        $q = $this->user();
+        $this->topUp($q, 650);
+        $this->startTopup($q, 100)->assertStatus(422)->assertJsonPath('reason', PitakaException::LIMIT);   // over ₱700 held
+        $this->startTopup($q, 50)->assertCreated();
+    }
+
+    public function test_a_confirmed_payment_over_the_limit_is_still_credited_and_flagged(): void
+    {
+        $this->turnOn(PitakaService::TOPUP_SWITCH);
+        $this->fakePayMongo();
+        $p = $this->user();
+        $this->startTopup($p, 500)->assertCreated();
+        $this->turnOn('PITAKA_MAX_BALANCE', '300');   // lowered while the checkout was open
+
+        $this->webhook($this->paid('cs_pitaka_1', 500))->assertOk();
+
+        $this->assertSame(500.0, (float) $this->pitaka()->wallet($p)->balance);
+        $flag = FraudFlag::where('type', 'PITAKA')->firstOrFail();
+        $this->assertSame($p->id, $flag->user_id);
+        $this->assertSame('OVER_MAX_BALANCE', $flag->evidence['issue']);
+
+        $this->actingAs(User::factory()->role(UserRole::SUPER_ADMIN)->create())
+            ->get('/admin/fraud')->assertOk()->assertSee('Pitaka over a limit or used unusually')->assertSee('over the ₱300 limit');
     }
 }
