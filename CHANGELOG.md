@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **A failed deploy now shows as failed.** The deploy kept going after an error, so it could show
+  green on GitHub while the live site stayed on the old code. It now stops at the first error,
+  checks that the server really has the new commit before touching the database, and keeps the old
+  styles and scripts in place if the code can't be updated.
+
 - **The automatic tests on GitHub can run again.** They stopped during setup because the example
   settings turn on live updates without keys, so no test ever ran there. The test setup now has
   made-up keys, and the code check no longer fails over a false alarm that only shows on Windows.
