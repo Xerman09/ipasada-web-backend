@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **The Pitaka guide is up to date.** `docs/PITAKA.md` now says what the driver is told to collect, and what
+  happens to money left when an account is deleted.
+
 - **Drivers now see when a fare is already paid in the app.** The trip card and the drop-off answer
   used to give the full fare to collect even after a passenger paid by GCash or Maya, so a passenger
   could pay twice. Both now say what is already paid (GCash, Maya or Pitaka) and how much cash is left

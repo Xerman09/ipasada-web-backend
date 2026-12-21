@@ -16,8 +16,8 @@ balance only pays for iPasada services.
 - **Pabili is never paid with Pitaka**, because the driver pays the store first.
 - **Before top-up goes live**, a lawyer must confirm that a closed-loop wallet needs no BSP license.
   Top-up has its own switch for this reason.
-- **Deleting an account with money in Pitaka:** waiting on a decision (see `IMPROVEMENT_PHASES.md`,
-  "Waiting on a decision"). The entries are kept either way.
+- **Deleting an account with money in Pitaka:** it is lost, after a second warning (see "Deleting an
+  account" below). The owner still has to confirm this rule.
 
 ## Switches (Configuration)
 
@@ -72,6 +72,8 @@ balance only pays for iPasada services.
   ₱0. If the fare went up at drop-off, Pitaka pays what was held and the rest is cash.
 - At trip completion the Pitaka fares are added to the driver's wallet with the GCash and Maya fares
   (`TRIP_PAYOUT`), after the commission comes out.
+- **What the driver is told:** the trip card carries `paid_in_app` and `cash_due`, so the rider app says
+  "Collect nothing" for a ride paid by Pitaka, GCash or Maya, also before drop-off and without signal.
 - Pabili is refused: the driver pays the store first, so it stays cash. Padala can use Pitaka.
 - The fare estimate returns `pitaka: {available, balance, is_frozen}` for the fare sheet.
 
