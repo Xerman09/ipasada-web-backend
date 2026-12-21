@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Decided: Pitaka money left in a deleted account is lost.** The app already warns a second time with the
+  amount. Only the guide changed.
+
 - **Shorter status on the payout pages.** A payout the driver still has to confirm now says "Waiting for the
   driver", so it no longer breaks over two lines.
 

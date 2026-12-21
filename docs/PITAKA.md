@@ -17,7 +17,7 @@ balance only pays for iPasada services.
 - **Before top-up goes live**, a lawyer must confirm that a closed-loop wallet needs no BSP license.
   Top-up has its own switch for this reason.
 - **Deleting an account with money in Pitaka:** it is lost, after a second warning (see "Deleting an
-  account" below). The owner still has to confirm this rule.
+  account" below). Decided by the owner on 2026-12-21.
 
 ## Switches (Configuration)
 
@@ -103,8 +103,8 @@ balance and its history, and for one passenger:
 
 Pitaka is never cashed out, so what is left is **lost** when the passenger deletes the account. The
 app says how much and asks again (`DELETE /me` answers 409 `PITAKA_BALANCE` until `forfeit_pitaka` is
-sent). The amount is kept as a FORFEIT entry. *This is the suggested rule; it waits for the owner's
-and lawyer's decision.*
+sent). The amount is kept as a FORFEIT entry. The owner decided this on
+2026-12-21.
 
 ## Daily check (45.10)
 
