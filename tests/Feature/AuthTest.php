@@ -309,6 +309,28 @@ class AuthTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('license_number');
     }
 
+    public function test_driver_sign_up_does_not_reveal_a_license_without_a_valid_code(): void
+    {
+        $other = $this->makeUser(UserRole::DRIVER, self::PHONES[1]);
+        DriverProfile::create(['user_id' => $other->id, 'license_number' => 'N01-23-456789']);
+        IdentityBlacklist::create([
+            'license_number_hash' => IdentityBlacklist::hashIdentifier('N99-99-999999'), 'reason' => 'Fraud', 'blacklisted_by' => $other->id,
+        ]);
+        $this->issueOtp(self::PHONES[0]);
+
+        // Wrong code: a registered, a blacklisted and an unknown license all get the same answer.
+        $answers = array_map(fn (string $license) => $this->postJson('/api/v1/auth/register-driver', $this->driverPayload(['license_number' => $license, 'otp' => '000000']))
+            ->assertStatus(422)->assertJsonValidationErrors('otp')->json(), ['N01-23-456789', 'N99-99-999999', 'N55-55-555555']);
+        $this->assertSame($answers[2], $answers[0]);
+        $this->assertSame($answers[2], $answers[1]);
+
+        // A valid code buys one license answer, then it is used up.
+        $this->postJson('/api/v1/auth/register-driver', $this->driverPayload())
+            ->assertStatus(422)->assertJsonValidationErrors('license_number');
+        $this->postJson('/api/v1/auth/register-driver', $this->driverPayload(['license_number' => 'N99-99-999999']))
+            ->assertStatus(422)->assertJsonValidationErrors('otp');
+    }
+
     // --- Sign-in, profile, FCM, sign-out --------------------------------------------------
 
     public function test_login_with_otp_or_password_and_app_role_check(): void

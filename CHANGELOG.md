@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Driver sign-up no longer reveals whether a license is registered or blacklisted (completes
+  security fix VULN-007).** The license was checked before the texted code, so anyone could look up
+  license numbers without a real code. The code is now checked first. A driver whose license is
+  refused needs a new code to try again, because the first one has been used.
+
 - **Sign-in code limits now hold when many requests arrive at once (security fix VULN-032).** Each
   code allows 5 guesses and each number 3 texts per hour, but requests sent at the same moment
   were all let through before being counted: in a test, 12 out of 12. An attacker could have used

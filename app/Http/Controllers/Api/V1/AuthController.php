@@ -134,14 +134,15 @@ class AuthController extends Controller
 
         $licenseNumber = strtoupper($data['license_number']);
 
+        // Before the license checks, so only someone with a valid code learns a license's status (VULN-007).
+        $this->assertCanRegister($data);
+
         if (IdentityBlacklist::hasLicense($licenseNumber)) {
             abort(403, 'This license number cannot be used to register. Contact iTrike support.');
         }
         if (DriverProfile::where('license_number', $licenseNumber)->exists()) {
             throw ValidationException::withMessages(['license_number' => 'This license number is already registered to another driver.']);
         }
-
-        $this->assertCanRegister($data);
 
         $user = DB::transaction(function () use ($data, $licenseNumber, $request) {
             $user = $this->createUser($data, UserRole::DRIVER);
