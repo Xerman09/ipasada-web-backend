@@ -170,6 +170,11 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::post('achievements', [Admin\AchievementController::class, 'store'])->name('achievements.store');
         Route::put('achievements/{achievementId}', [Admin\AchievementController::class, 'update'])->whereUuid('achievementId')->name('achievements.update');
         Route::post('achievements/{achievementId}/toggle', [Admin\AchievementController::class, 'toggle'])->whereUuid('achievementId')->name('achievements.toggle');
+        // Phase 44
+        Route::get('seasons', [Admin\SeasonController::class, 'index'])->name('seasons.index');
+        Route::post('seasons', [Admin\SeasonController::class, 'store'])->name('seasons.store');
+        Route::put('seasons/{seasonId}', [Admin\SeasonController::class, 'update'])->whereUuid('seasonId')->name('seasons.update');
+        Route::post('seasons/{seasonId}/toggle', [Admin\SeasonController::class, 'toggle'])->whereUuid('seasonId')->name('seasons.toggle');
         Route::get('adjustments', [Admin\MoneyAdjustmentController::class, 'index'])->name('adjustments.index');
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');

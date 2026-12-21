@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Seasonal looks for the apps (Phase 44).** A new page, System → Seasonal looks, sets each season's
+  dates, towns, colors and greeting, with a preview and an off switch. Eight seasons are ready, from
+  New Year to Christmas, and a town fiesta can be added for its own town. When two overlap, the fiesta
+  shows first, then the shorter season. Colors that are hard to read are refused. The apps ask
+  `GET /app/season` and get the next 90 days, so a season starts and ends on time even without signal.
+  Holy Week moves each year: its dates are set for 2027 and the page says when new ones are needed.
+  `SEASONS_ENABLED` in Configuration turns them all off.
+
 - **The Bonuses screen now counts wallet credit from badges.** A driver's badge reward showed in
   Earnings but not in "Bonuses this week" or the Earned list. It is now in all three.
 

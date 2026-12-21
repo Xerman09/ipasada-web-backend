@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\V1\PassengerPlacesController;
 use App\Http\Controllers\Api\V1\PassengerRewardController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\ScheduledRideController;
+use App\Http\Controllers\Api\V1\SeasonController;
 use App\Http\Controllers\Api\V1\SmsInboundController;
 use App\Http\Controllers\Api\V1\SosController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
@@ -273,6 +274,8 @@ Route::prefix('v1')->group(function () {
     // GCash / Maya webhooks (Task 6.5): public, authenticated by the HMAC signature.
     // In-app updates (Task 9.7): the version check works signed out; the webhook is HMAC-signed.
     Route::get('/app/version-check', [AppReleaseController::class, 'versionCheck'])->middleware('throttle:60,1');
+    // Phase 44: seasonal looks; the same for everyone in a town, so no sign-in.
+    Route::get('/app/season', SeasonController::class)->middleware('throttle:60,1');
     Route::post('/webhooks/github-release', [AppReleaseController::class, 'githubWebhook'])->middleware('throttle:30,1');
 
     Route::post('/payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');

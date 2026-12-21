@@ -63,6 +63,7 @@
                 ['Advertisers', 'admin.ads.advertisers.index', 'admin.ads.advertisers.*', 'ph-storefront'],
             ]],
             ['System', [
+                ['Seasonal looks', 'admin.seasons.index', 'admin.seasons.*', 'ph-confetti'],
                 ['Portal accounts', 'admin.users.index', 'admin.users.*', 'ph-user-gear'],
                 ['Configuration', 'admin.config.index', 'admin.config.*', 'ph-sliders-horizontal'],
                 ['App releases', 'admin.releases.index', 'admin.releases.*', 'ph-package'],

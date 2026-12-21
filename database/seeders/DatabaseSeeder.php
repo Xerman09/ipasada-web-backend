@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             SampleTodaAndFareSeeder::class,
             ContentSeeder::class,
             AchievementSeeder::class,
+            AppSeasonSeeder::class,
         ]);
 
         // Demo drivers, queues, trips and SOS for exploring the portals locally.
