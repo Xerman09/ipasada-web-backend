@@ -5,6 +5,11 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Updated `league/commonmark` from 2.10.8 to 2.10.15 (security fix VULN-029).** This is the
+  library Laravel uses to turn Markdown into HTML. The old version could be made to hang by
+  specially written Markdown. iPasada doesn't turn anyone's text into Markdown, so nothing was
+  exposed. The app behaves the same.
+
 - **Updated `symfony/error-handler` from 7.4.22 to 7.4.27 (security fix VULN-028).** This clears
   CVE-2026-149630, where a specially worded error message could make the app write the whole
   exception to the log many times over. Our check found production wasn't exposed because debug
