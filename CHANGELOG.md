@@ -5,6 +5,14 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Sign-in code limits now hold when many requests arrive at once (security fix VULN-032).** Each
+  code allows 5 guesses and each number 3 texts per hour, but requests sent at the same moment
+  were all let through before being counted: in a test, 12 out of 12. An attacker could have used
+  that to guess codes faster or run up the SMS bill. Each request is now counted first, so exactly
+  5 guesses and 3 texts get through.
+- **Sign-in codes also work without Redis as the cache store.** Codes stay in Redis when
+  `CACHE_STORE=redis`, as in production; with any other store they are kept in the app's cache.
+
 - **The one-time code tests now use Redis, as the live app does.** `OtpServiceTest` ran with the
   in-memory test cache, so it depended on where the code was stored and could fail even though
   sign-in codes worked. It now always checks the Redis setup that production uses. Only the test

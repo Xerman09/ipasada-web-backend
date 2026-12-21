@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Services\OtpService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OtpServiceTest extends TestCase
@@ -83,6 +85,50 @@ class OtpServiceTest extends TestCase
         }
 
         $this->assertFalse($this->otp->verifyOtp(self::PHONE, '123456'));
+    }
+
+    /** A guess that read the code just before it was burned must not get an extra try. */
+    #[DataProvider('stores')]
+    public function test_a_guess_in_flight_when_the_code_is_burned_is_still_refused(string $store): void
+    {
+        config(['cache.default' => $store]);
+        $this->otp->sendOtp(self::PHONE, self::IP);
+        $key = 'otp:'.self::PHONE;
+        $stored = $store === 'redis' ? Redis::get($key) : Cache::get($key);
+
+        foreach (range(1, OtpService::MAX_VERIFY_ATTEMPTS) as $_) {
+            $this->otp->verifyOtp(self::PHONE, '999999');
+        }
+        $store === 'redis' ? Redis::setex($key, 300, $stored) : Cache::put($key, $stored, 300);
+
+        $this->assertFalse($this->otp->verifyOtp(self::PHONE, '123456'));
+    }
+
+    #[DataProvider('stores')]
+    public function test_limits_work_and_reset_on_each_store(string $store): void
+    {
+        config(['cache.default' => $store]);
+
+        foreach (range(1, OtpService::MAX_SENDS_PER_HOUR) as $_) {
+            $this->otp->sendOtp(self::PHONE, null);
+            foreach (range(2, OtpService::MAX_VERIFY_ATTEMPTS) as $_) {
+                $this->assertFalse($this->otp->verifyOtp(self::PHONE, '999999'));
+            }
+            $this->assertTrue($this->otp->verifyOtp(self::PHONE, '123456'), 'the fifth guess still counts, and a new code starts a new count');
+        }
+
+        try {
+            $this->otp->sendOtp(self::PHONE, null);
+            $this->fail('the fourth send should be throttled');
+        } catch (ThrottleRequestsException $e) {
+            $this->assertEqualsWithDelta(3600, $e->getHeaders()['Retry-After'], 10);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function stores(): array
+    {
+        return ['redis' => ['redis'], 'another cache store' => ['array']];
     }
 
     public function test_three_sends_per_hour_per_phone_number(): void

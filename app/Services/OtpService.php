@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -12,7 +13,8 @@ use RuntimeException;
 /**
  * SMS one-time passwords with a fraud guard (Task 2.1).
  *
- * Redis keys (all get the REDIS_PREFIX):
+ * Kept in Redis when it is the cache store (as in production), otherwise in the cache.
+ * Keys (in Redis all get the REDIS_PREFIX):
  *   otp:{phone}                 HMAC of the 6-digit code, 5-minute TTL
  *   otp:attempts:{phone}        wrong guesses against the current code
  *   otp:throttle:phone:{phone}  sends in the current hour for this number
@@ -47,8 +49,12 @@ class OtpService
 
         $code = $this->usesMockCode() ? self::MOCK_CODE : str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
 
-        Redis::setex($this->codeKey($phoneNumber), self::TTL_SECONDS, $this->hash($code));
-        Redis::del($this->attemptsKey($phoneNumber));
+        if ($this->useRedis()) {
+            Redis::setex($this->codeKey($phoneNumber), self::TTL_SECONDS, $this->hash($code));
+        } else {
+            Cache::put($this->codeKey($phoneNumber), $this->hash($code), self::TTL_SECONDS);
+        }
+        $this->forget($this->attemptsKey($phoneNumber));
 
         if ($this->usesMockCode()) {
             return ['expires_in' => self::TTL_SECONDS, 'mock_code' => $code];
@@ -62,25 +68,24 @@ class OtpService
     /** True when the code matches; the code is deleted on success so it cannot be reused. */
     public function verifyOtp(string $phoneNumber, string $code): bool
     {
-        $stored = Redis::get($this->codeKey($phoneNumber));
+        $stored = $this->useRedis()
+            ? Redis::get($this->codeKey($phoneNumber))
+            : Cache::get($this->codeKey($phoneNumber));
         if (! $stored) {
             return false;
         }
 
-        if (hash_equals($stored, $this->hash($code))) {
-            Redis::del($this->codeKey($phoneNumber), $this->attemptsKey($phoneNumber));
+        // Count before comparing, so guesses sent at the same moment cannot share one count.
+        $attempts = $this->countUp($this->attemptsKey($phoneNumber), self::TTL_SECONDS);
+        $matches = $attempts <= self::MAX_VERIFY_ATTEMPTS && hash_equals($stored, $this->hash($code));
 
-            return true;
+        if ($matches || $attempts >= self::MAX_VERIFY_ATTEMPTS) {
+            // Used, or too many guesses: burn the code so a 6-digit space cannot be brute-forced.
+            // The count stays until it expires or a new code is sent; a guess already in flight still hits it.
+            $this->forget($this->codeKey($phoneNumber));
         }
 
-        $attempts = Redis::incr($this->attemptsKey($phoneNumber));
-        Redis::expire($this->attemptsKey($phoneNumber), self::TTL_SECONDS);
-        if ($attempts >= self::MAX_VERIFY_ATTEMPTS) {
-            // Too many guesses: burn the code so a 6-digit space cannot be brute-forced.
-            Redis::del($this->codeKey($phoneNumber), $this->attemptsKey($phoneNumber));
-        }
-
-        return false;
+        return $matches;
     }
 
     private function assertMobileNumber(string $phoneNumber): void
@@ -101,23 +106,60 @@ class OtpService
     {
         $keys = array_filter(["otp:throttle:phone:{$phoneNumber}", $ipAddress !== null ? "otp:throttle:ip:{$ipAddress}" : null]);
 
+        // Refuse early, so a blocked request does not use up the other key's sends.
         foreach ($keys as $key) {
-            if ((int) Redis::get($key) >= self::MAX_SENDS_PER_HOUR) {
-                $retryAfter = max(1, (int) Redis::ttl($key));
-
-                throw new ThrottleRequestsException(
-                    'Too many code requests. Try again in '.ceil($retryAfter / 60).' minutes.',
-                    null,
-                    ['Retry-After' => $retryAfter],
-                );
+            if ($this->countOf($key) >= self::MAX_SENDS_PER_HOUR) {
+                $this->refuseSend($key);
             }
         }
 
+        // The count itself decides, so requests sent at the same moment cannot all slip through.
         foreach ($keys as $key) {
-            if (Redis::incr($key) === 1) {
-                Redis::expire($key, 3600);
+            if ($this->countUp($key, 3600) > self::MAX_SENDS_PER_HOUR) {
+                $this->refuseSend($key);
             }
         }
+    }
+
+    private function refuseSend(string $key): never
+    {
+        $retryAfter = max(1, $this->useRedis()
+            ? (int) Redis::ttl($key)
+            : (int) Cache::get("{$key}:until", 0) - now()->timestamp);
+
+        throw new ThrottleRequestsException(
+            'Too many code requests. Try again in '.ceil($retryAfter / 60).' minutes.',
+            null,
+            ['Retry-After' => $retryAfter],
+        );
+    }
+
+    /** Adds one in a single atomic step and returns the new count; the time limit starts at the first count. */
+    private function countUp(string $key, int $seconds): int
+    {
+        if ($this->useRedis()) {
+            $count = (int) Redis::incr($key);
+            if ($count === 1) {
+                Redis::expire($key, $seconds);
+            }
+
+            return $count;
+        }
+
+        Cache::add("{$key}:until", now()->timestamp + $seconds, $seconds);
+        Cache::add($key, 0, $seconds);
+
+        return (int) Cache::increment($key);
+    }
+
+    private function countOf(string $key): int
+    {
+        return (int) ($this->useRedis() ? Redis::get($key) : Cache::get($key, 0));
+    }
+
+    private function forget(string $key): void
+    {
+        $this->useRedis() ? Redis::del($key) : Cache::forget($key);
     }
 
     private function sendSms(string $phoneNumber, string $message): void
@@ -144,6 +186,11 @@ class OtpService
 
             throw new RuntimeException('Could not send the SMS code. Try again in a moment.');
         }
+    }
+
+    private function useRedis(): bool
+    {
+        return config('cache.default') === 'redis';
     }
 
     private function usesMockCode(): bool
