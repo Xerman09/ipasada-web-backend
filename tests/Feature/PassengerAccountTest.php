@@ -7,9 +7,11 @@ use App\Models\Booking;
 use App\Models\PassengerProfile;
 use App\Models\PassengerSavedPlace;
 use App\Models\SystemActivityLog;
+use App\Models\SystemConfiguration;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserEmergencyContact;
+use Database\Seeders\SystemConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Objects\Point;
@@ -58,6 +60,25 @@ class PassengerAccountTest extends TestCase
             ->assertJsonPath('passenger_profile.address_barangay', 'Poblacion')
             ->assertJsonPath('passenger_profile.address_city', 'Tanauan')
             ->assertJsonPath('passenger_profile.kyc_tier', 'TIER_1_BASIC');
+    }
+
+    public function test_the_game_is_off_until_an_admin_turns_it_on_and_drivers_never_get_it(): void
+    {
+        $this->actingAs($this->passenger(), 'sanctum');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('game_enabled', false);
+        $this->seed(SystemConfigurationSeeder::class);
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('game_enabled', false);
+
+        $admin = User::create(['full_name' => 'Admin', 'phone_number' => '+639006009901', 'password' => 'Secret-pass1', 'role' => UserRole::ADMIN])->fresh();
+        $values = SystemConfiguration::pluck('value', 'key')->all();
+        $this->actingAs($admin)->put(route('admin.config.update'), ['values' => ['GAME_ENABLED' => 'yes'] + $values])->assertSessionHasErrors('values.GAME_ENABLED');
+        $this->actingAs($admin)->put(route('admin.config.update'), ['values' => ['GAME_ENABLED' => '1'] + $values])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->passenger(), 'sanctum');
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('game_enabled', true);
+        $driver = User::create(['full_name' => 'Ben', 'phone_number' => '+639006009902', 'password' => 'Secret-pass1', 'role' => UserRole::DRIVER])->fresh();
+        $this->actingAs($driver, 'sanctum');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonMissingPath('game_enabled');
     }
 
     public function test_a_basic_passenger_can_edit_their_details(): void

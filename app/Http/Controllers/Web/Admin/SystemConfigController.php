@@ -28,6 +28,7 @@ class SystemConfigController extends Controller
         'ACHIEVEMENTS_ENABLED' => ['required', 'in:0,1'],
         'ACHIEVEMENTS_LAUNCHED_ON' => ['nullable', 'date'],
         'SEASONS_ENABLED' => ['required', 'in:0,1'],
+        'GAME_ENABLED' => ['required', 'in:0,1'],
         'PITAKA_ENABLED' => ['required', 'in:0,1'],
         'PITAKA_TOPUP_ENABLED' => ['required', 'in:0,1'],
         'PITAKA_TOPUP_AMOUNTS' => ['required', 'string', 'max:100', 'regex:/^\\s*\\d{1,5}(\\s*,\\s*\\d{1,5})*\\s*$/'],

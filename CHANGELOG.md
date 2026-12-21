@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **A switch for the passenger game (Phase 47).** GAME_ENABLED in Configuration shows or hides Pasada Dash in
+  the passenger app. It starts off. The game gives no points or prizes, so nothing else changes here.
+
 - **Decided: Pitaka money left in a deleted account is lost.** The app already warns a second time with the
   amount. Only the guide changed.
 

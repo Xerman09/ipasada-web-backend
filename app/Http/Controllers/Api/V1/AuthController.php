@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DriverProfile;
 use App\Models\IdentityBlacklist;
 use App\Models\PassengerProfile;
+use App\Models\SystemConfiguration;
 use App\Models\Toda;
 use App\Models\User;
 use App\Models\UserConsent;
@@ -317,6 +318,8 @@ class AuthController extends Controller
             'birth_date' => $user->birth_date?->format('Y-m-d'),
             'sex' => $user->sex,
             'preferences' => PassengerAccountController::preferences($user),
+            // Phase 47: Pasada Dash, off until an admin turns it on.
+            'game_enabled' => SystemConfiguration::where('key', 'GAME_ENABLED')->value('value') === '1',
             'passenger_profile' => $user->passengerProfile?->only([
                 'kyc_tier', 'discount_type', 'discount_id_verified', 'discount_expires_on', 'no_show_strike_count', 'is_suspended',
                 'address_street', 'address_barangay', 'address_city',

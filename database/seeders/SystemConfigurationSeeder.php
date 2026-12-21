@@ -32,6 +32,8 @@ class SystemConfigurationSeeder extends Seeder
             'ACHIEVEMENTS_LAUNCHED_ON' => ['', 'Badges reached before this time (Philippine time) are given without a reward. Filled in the first time badges are turned on.'],
             // Phase 44
             'SEASONS_ENABLED' => ['1', 'Seasonal looks in the apps: 1 is on, 0 turns all of them off. Single seasons are on the Seasonal looks page.'],
+            // Phase 47
+            'GAME_ENABLED' => ['0', 'Pasada Dash, the small game in the passenger app: 1 shows it in Account and while waiting for a driver, 0 hides it. It gives no points or prizes.'],
             // Phase 45
             'PITAKA_ENABLED' => ['0', 'Pitaka, the passenger wallet: 1 shows it in the app and lets passengers pay rides with it, 0 hides it. Its balance can never be cashed out.'],
             'PITAKA_TOPUP_ENABLED' => ['0', 'Topping up Pitaka by GCash or Maya: 1 is on, 0 is off. Keep it off until a lawyer confirms that a wallet with no cash-out needs no BSP license.'],
