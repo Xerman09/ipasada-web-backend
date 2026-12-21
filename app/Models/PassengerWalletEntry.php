@@ -36,6 +36,12 @@ class PassengerWalletEntry extends Model
         return $this->belongsTo(PassengerWallet::class, 'wallet_id');
     }
 
+    /** The admin who made it, for a credit, debit or refund. */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function reference(): MorphTo
     {
         return $this->morphTo();

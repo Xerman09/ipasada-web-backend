@@ -28,6 +28,10 @@
             },
             'PITAKA' => match ($e['issue'] ?? '') {
                 'OVER_MAX_BALANCE' => 'A confirmed top-up took this passenger’s Pitaka to ₱'.number_format($e['balance'] ?? 0, 2).', over the ₱'.number_format($e['limit'] ?? 0).' limit. The money was credited because GCash or Maya had already taken it. Check whether the limit was changed, or the account is being misused.',
+                'BOOKS_DIFFER' => 'This Pitaka shows ₱'.number_format($e['balance'] ?? 0, 2).' (₱'.number_format($e['held'] ?? 0, 2).' set aside), but its history adds up to ₱'.number_format($e['entries'] ?? 0, 2).' (₱'.number_format($e['holds'] ?? 0, 2).' set aside). Freeze it and tell the developers.',
+                'TOPUP_NOT_CREDITED' => 'GCash or Maya took ₱'.number_format($e['amount'] ?? 0, 2).' for a top-up that never reached this Pitaka. Add it with an adjustment.',
+                'MANY_TOPUPS' => $e['times'].' top-ups in one day, ₱'.number_format($e['amount'] ?? 0, 2).' in all. Check that the GCash or Maya account belongs to this passenger.',
+                'MANY_REFUNDS' => $e['times'].' fares refunded into Pitaka in 7 days, ₱'.number_format($e['amount'] ?? 0, 2).' in all. Check the reasons on those rides.',
                 default => 'Pitaka use that needs a look.',
             },
             default => '',

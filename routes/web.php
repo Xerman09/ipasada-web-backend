@@ -179,6 +179,19 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::post('adjustments', [Admin\MoneyAdjustmentController::class, 'store'])->name('adjustments.store');
         Route::post('adjustments/{adjustment}/approve', [Admin\MoneyAdjustmentController::class, 'approve'])->whereUuid('adjustment')->name('adjustments.approve');
         Route::post('adjustments/{adjustment}/reject', [Admin\MoneyAdjustmentController::class, 'reject'])->whereUuid('adjustment')->name('adjustments.reject');
+        // Phase 45.8
+        Route::get('payouts', [Admin\DriverPayoutController::class, 'index'])->name('payouts.index');
+        Route::get('payouts/{payout}', [Admin\DriverPayoutController::class, 'show'])->whereUuid('payout')->name('payouts.show');
+        Route::post('payouts/{payout}/approve', [Admin\DriverPayoutController::class, 'approve'])->whereUuid('payout')->name('payouts.approve');
+        Route::post('payouts/{payout}/todas/{toda}/send', [Admin\DriverPayoutController::class, 'send'])->whereUuid(['payout', 'toda'])->name('payouts.send');
+        Route::post('payout-lines/{line}/release', [Admin\DriverPayoutController::class, 'release'])->whereUuid('line')->name('payouts.release');
+        Route::post('payout-lines/{line}/resolve', [Admin\DriverPayoutController::class, 'resolve'])->whereUuid('line')->name('payouts.resolve');
+        // Phase 45.9
+        Route::get('pitaka', [Admin\PitakaController::class, 'index'])->name('pitaka.index');
+        Route::get('pitaka/{passenger}', [Admin\PitakaController::class, 'show'])->whereUuid('passenger')->name('pitaka.show');
+        Route::post('pitaka/{passenger}/adjust', [Admin\PitakaController::class, 'adjust'])->whereUuid('passenger')->name('pitaka.adjust');
+        Route::post('pitaka/{passenger}/freeze', [Admin\PitakaController::class, 'freeze'])->whereUuid('passenger')->name('pitaka.freeze');
+        Route::post('pitaka/{passenger}/unfreeze', [Admin\PitakaController::class, 'unfreeze'])->whereUuid('passenger')->name('pitaka.unfreeze');
         Route::post('item-refunds/{refund}/approve', [Admin\MoneyAdjustmentController::class, 'approveItemRefund'])->whereUuid('refund')->name('item-refunds.approve');
         Route::post('item-refunds/{refund}/decline', [Admin\MoneyAdjustmentController::class, 'declineItemRefund'])->whereUuid('refund')->name('item-refunds.decline');
 
@@ -318,6 +331,10 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,ADMIN,TODA_PRESIDENT,LGU,TODA_DISPA
         Route::get('live-map/feed', [LiveMapController::class, 'feed'])->name('live-map.feed');
         Route::get('lost-items', [LostItemController::class, 'index'])->name('lost-items.index');
         Route::post('lost-items/{item}', [LostItemController::class, 'update'])->whereUuid('item')->name('lost-items.update');
+
+        // Phase 45.8: hand out the weekly payout.
+        Route::get('payouts', [Toda\TodaPayoutController::class, 'index'])->name('payouts.index');
+        Route::post('payouts/{line}/paid', [Toda\TodaPayoutController::class, 'paid'])->whereUuid('line')->name('payouts.paid');
 
         Route::get('vetting', [Toda\DriverVettingController::class, 'index'])->name('vetting.index');
         Route::post('vetting/{membership}/endorse', [Toda\DriverVettingController::class, 'endorse'])->name('vetting.endorse');

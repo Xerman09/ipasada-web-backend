@@ -5,9 +5,10 @@
     $who = fn ($a) => match ($a->kind) {
         'PASSENGER_REFUND' => $a->payment?->passenger?->full_name ?? 'Passenger',
         'ITEM_REFUND' => ($a->errandRefund?->passenger?->full_name ?? 'Passenger').($a->driver ? ' · from '.$a->driver->full_name.'’s wallet' : ' · iPasada pays'),
+        'PITAKA_CREDIT', 'PITAKA_DEBIT' => $a->passenger?->full_name ?? 'Passenger',
         default => $a->driver?->full_name ?? 'Driver',
     };
-    $sign = fn ($a) => $a->kind === 'WALLET_DEBIT' ? '−' : '+';
+    $sign = fn ($a) => in_array($a->kind, ['WALLET_DEBIT', 'PITAKA_DEBIT'], true) ? '−' : '+';
 @endphp
 @section('title', 'Wallet adjustments and refunds')
 @section('heading', 'Adjustments and refunds')

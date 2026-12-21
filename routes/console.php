@@ -21,9 +21,11 @@ use App\Services\DispatchService;
 use App\Services\DispatchStatsService;
 use App\Services\DriverConductService;
 use App\Services\DriverLocationService;
+use App\Services\DriverPayoutService;
 use App\Services\FraudScanService;
 use App\Services\GoLiveChecklist;
 use App\Services\LegalContentService;
+use App\Services\PitakaService;
 use App\Services\RewardService;
 use App\Services\ScheduledRideService;
 use App\Services\SystemHealthService;
@@ -133,6 +135,22 @@ Schedule::call(fn () => SystemHealthService::beat())
 
 // Phase 33.6: match yesterday's GCash / Maya payments at the gateway with rides and top-ups.
 Schedule::command('itrike:payments:match')->dailyAt('06:10')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+
+// Phase 45.8: Monday's list of what drivers are owed for last week. Runs daily so a Monday the
+// server was down is caught up; a week is only listed once.
+Artisan::command('itrike:payouts:prepare', function (DriverPayoutService $payouts) {
+    $list = $payouts->prepare();
+    $this->info($list ? "List for {$list->period()}: {$list->lines()->count()} drivers." : 'No new list to make.');
+})->purpose('Make the weekly driver payout list');
+Schedule::command('itrike:payouts:prepare')->dailyAt('05:00')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+
+// Phase 45.10: every Pitaka against its own history, top-ups that never arrived, and unusual use.
+Artisan::command('itrike:pitaka:check {--date= : The day to check, YYYY-MM-DD (default yesterday)}', function (PitakaService $pitaka) {
+    $day = $this->option('date') ? Carbon::parse($this->option('date'), 'Asia/Manila') : now('Asia/Manila')->subDay();
+    $done = $pitaka->checkBooks($day);
+    $this->info("{$done['wallets']} wallets checked; {$done['issues']} to review.");
+})->purpose('Check Pitaka balances and top-ups, and flag unusual use');
+Schedule::command('itrike:pitaka:check')->dailyAt('06:20')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
 
 // Phase 32.6: forget phones not seen for 90 days.
 Schedule::call(fn () => app(AppInstallService::class)->prune())->name('app-installs-prune')->dailyAt('03:40');

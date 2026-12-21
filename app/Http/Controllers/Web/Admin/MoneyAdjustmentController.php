@@ -25,7 +25,7 @@ class MoneyAdjustmentController extends Controller
 
     public function index(Request $request): View
     {
-        $with = ['driver:id,full_name', 'payment.passenger:id,full_name', 'errandRefund.passenger:id,full_name', 'requester:id,full_name', 'approver:id,full_name'];
+        $with = ['driver:id,full_name', 'passenger:id,full_name', 'payment.passenger:id,full_name', 'errandRefund.passenger:id,full_name', 'requester:id,full_name', 'approver:id,full_name'];
         $todaIds = TownScope::todaIds($request->user());
 
         return view('admin.adjustments.index', [

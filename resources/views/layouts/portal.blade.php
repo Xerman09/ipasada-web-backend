@@ -46,6 +46,8 @@
                 ['Driver bonuses', 'admin.incentives.index', 'admin.incentives.*', 'ph-coins'],
                 ['Promos and rewards', 'admin.promos.index', 'admin.promos.*', 'ph-ticket'],
                 ['Badges', 'admin.achievements.index', 'admin.achievements.*', 'ph-medal'],
+                ['Driver payouts', 'admin.payouts.index', 'admin.payouts.*', 'ph-hand-coins', \App\Models\DriverPayout::where('status', 'DRAFT')->count() + \App\Models\DriverPayoutLine::where('status', 'DISPUTED')->count()],
+                ['Pitaka', 'admin.pitaka.index', 'admin.pitaka.*', 'ph-wallet'],
                 ['Adjustments and refunds', 'admin.adjustments.index', 'admin.adjustments.*', 'ph-arrows-left-right', \App\Models\MoneyAdjustment::where('status', 'PENDING')->where('requested_by', '!=', $user->id)->count() + \App\Models\ErrandRefund::where('status', 'PENDING')->count()],
             ]],
             ['Compliance', [
@@ -90,6 +92,7 @@
                 ['Fare setup', 'toda.fares.index', 'toda.fares.*', 'ph-currency-circle-dollar'],
                 ['Destination QR codes', 'toda.qr.index', 'toda.qr.*', 'ph-qr-code'],
                 ['Driver bonuses', 'toda.incentives.index', 'toda.incentives.*', 'ph-coins', \App\Models\IncentiveAward::where('toda_id', $user->toda_id)->where('funded_by', 'TODA')->whereNull('paid_at')->count()],
+                ['Driver payouts', 'toda.payouts.index', 'toda.payouts.*', 'ph-hand-coins', \App\Models\DriverPayoutLine::where('toda_id', $user->toda_id)->where('status', 'READY')->whereHas('payout', fn ($q) => $q->where('status', 'APPROVED'))->count()],
                 ['Wallet cash-in', 'toda.wallet.index', 'toda.wallet.*', 'ph-wallet'],
                 ['Earnings', 'toda.earnings.index', 'toda.earnings.*', 'ph-chart-line-up'],
                 ['Demand and service', 'toda.reports.service', 'toda.reports.service', 'ph-chart-bar'],

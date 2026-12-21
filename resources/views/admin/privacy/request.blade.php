@@ -53,6 +53,9 @@
                             <p class="body-6 mt-2 rounded-lg bg-amber-50 dark:bg-amber-400/10 p-3 text-amber-900 dark:text-amber-300">Not yet: {{ $erasureBlocker }}</p>
                         @else
                             <p class="caption-5 text-muted">Blanks their name, number, email, address and contacts and signs out every phone. Rides, payments, ratings and SOS records stay, without their details. This cannot be undone.</p>
+                            @if (($pitaka = (float) \App\Models\PassengerWallet::where('passenger_id', $account->id)->value('balance')) > 0)
+                                <p class="body-6 mt-2 rounded-lg bg-amber-50 p-3 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300">They still have ₱{{ number_format($pitaka, 2) }} in Pitaka. It can’t be cashed out and is lost when the account is erased, so make sure they know.</p>
+                            @endif
                             <form method="POST" action="{{ route('admin.privacy.requests.erase', $dr) }}" class="mt-4 flex flex-wrap gap-3">
                                 @csrf
                                 <input name="confirm" required class="input w-40" placeholder="Type ERASE" aria-label="Type ERASE to confirm" autocomplete="off">

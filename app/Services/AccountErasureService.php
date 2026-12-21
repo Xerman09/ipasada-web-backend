@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\DriverPayoutLine;
 use App\Models\DriverProfile;
 use App\Models\DriverTodaMembership;
 use App\Models\DriverWallet;
@@ -85,6 +86,9 @@ class AccountErasureService
         if ($wallet && (bccomp((string) $wallet->balance, '0', 2) !== 0 || $wallet->is_locked)) {
             return 'Your wallet must be at ₱0 first. Settle it with your TODA or iPasada support, then try again.';
         }
+        if (DriverPayoutLine::where('driver_id', $user->id)->whereIn('status', ['PAID', 'DISPUTED'])->exists()) {
+            return 'Confirm your last payout first, or wait until iPasada has checked it.';
+        }
         if (IncentiveAward::where('driver_id', $user->id)->whereNull('paid_at')->exists()
             || MoneyAdjustment::where('driver_id', $user->id)->where('status', 'PENDING')->exists()) {
             return 'You have a bonus or adjustment still being paid. Wait for it, or contact iPasada support.';
@@ -108,6 +112,7 @@ class AccountErasureService
 
         DB::transaction(function () use ($user, $profile, $isDriver) {
             $user->tokens()->delete();
+            app(PitakaService::class)->forfeit($user);   // Phase 45: not cashed out; the app warns first
             if ($isDriver) {
                 $this->eraseDriverParts($user);
             }

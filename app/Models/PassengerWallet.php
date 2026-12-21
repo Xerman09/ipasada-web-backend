@@ -29,6 +29,11 @@ class PassengerWallet extends Model
         return $this->belongsTo(User::class, 'passenger_id');
     }
 
+    public function frozenBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'frozen_by');
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(PassengerWalletEntry::class, 'wallet_id');

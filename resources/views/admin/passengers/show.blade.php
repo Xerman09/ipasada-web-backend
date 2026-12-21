@@ -26,7 +26,7 @@
                     'Home address' => $address ?: '—',
                     'Joined' => $passenger->created_at?->format('M j, Y') ?? '—',
                     'Language' => ($passenger->locale ?? 'en') === 'fil' ? 'Filipino' : 'English',
-                    'Default payment' => ['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya'][$passenger->default_payment_method ?? 'CASH'] ?? '—',
+                    'Default payment' => ['CASH' => 'Cash', 'GCASH' => 'GCash', 'MAYA' => 'Maya', 'PITAKA' => 'Pitaka'][$passenger->default_payment_method ?? 'CASH'] ?? '—',
                 ] as $k => $v)
                     <div><dt class="caption-4 text-muted">{{ $k }}</dt><dd class="body-5 mt-1 text-ink">{{ $v }}</dd></div>
                 @endforeach

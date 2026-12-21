@@ -14,6 +14,7 @@ use App\Models\PitakaTopup;
 use App\Models\SystemConfiguration;
 use App\Models\User;
 use App\Services\Payments\GatewayPaymentService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,11 @@ class PitakaService
 
     /** Topping up by GCash or Maya. Stays off until a lawyer confirms no BSP license is needed. */
     public const TOPUP_SWITCH = 'PITAKA_TOPUP_ENABLED';
+
+    /** Phase 45.10: this many top-ups in a day, or refunds in 7 days, is unusual enough to look at. */
+    public const MANY_TOPUPS = 5;
+
+    public const MANY_REFUNDS = 3;
 
     public const MONEY_IN = ['TOP_UP', 'REFUND', 'CREDIT'];
 
@@ -264,6 +270,85 @@ class PitakaService
         if ((float) $entry->balance_after > self::maxBalance() + 0.001) {
             $this->flag($topup->passenger_id, 'over-max:'.$topup->id, ['issue' => 'OVER_MAX_BALANCE', 'balance' => (float) $entry->balance_after, 'limit' => self::maxBalance(), 'topup_id' => $topup->id]);
         }
+    }
+
+    /** Phase 45.9: stops (or allows again) topping up and paying. Fares already held still go through. */
+    public function setFrozen(User $passenger, bool $frozen, User $admin, string $reason): void
+    {
+        DB::transaction(function () use ($passenger, $frozen, $admin, $reason) {
+            $wallet = $this->lockedWallet($passenger);
+            $wallet->update($frozen
+                ? ['is_frozen' => true, 'frozen_reason' => $reason, 'frozen_at' => now(), 'frozen_by' => $admin->id]
+                : ['is_frozen' => false, 'frozen_reason' => null, 'frozen_at' => null, 'frozen_by' => null]);
+            $this->logger->log($frozen ? 'pitaka_frozen' : 'pitaka_unfrozen', $wallet, null, ['reason' => $reason]);
+        });
+    }
+
+    /** The passenger deleted their account: what is left is given up, with its own entry. */
+    public function forfeit(User $passenger): float
+    {
+        return DB::transaction(function () use ($passenger) {
+            if (! PassengerWallet::where('passenger_id', $passenger->id)->exists()) {
+                return 0.0;
+            }
+            $wallet = $this->lockedWallet($passenger);
+            $left = $wallet->available();
+            if ($left > 0) {
+                $this->write($wallet, -$left, 'FORFEIT', 'Account deleted', null);
+            }
+
+            return max(0.0, $left);
+        });
+    }
+
+    /**
+     * Phase 45.10, daily: every wallet must equal the sum of its entries and its open holds, every
+     * top-up the gateway took must be credited, and unusual use is flagged. (Top-ups against the
+     * gateway's own list are matched by PaymentMatchService.)
+     *
+     * @return array{wallets: int, issues: int}
+     */
+    public function checkBooks(CarbonInterface $day): array
+    {
+        $issues = 0;
+        $from = $day->copy()->startOfDay()->timezone(config('app.timezone'));
+        $to = $day->copy()->endOfDay()->timezone(config('app.timezone'));
+        $flag = function (string $passengerId, string $key, array $evidence) use (&$issues) {
+            $issues++;
+            $this->flag($passengerId, $key, $evidence);
+        };
+
+        PassengerWallet::select('id')->chunkById(200, function ($wallets) use ($flag) {
+            foreach ($wallets as $row) {
+                DB::transaction(function () use ($row, $flag) {
+                    $w = PassengerWallet::whereKey($row->id)->lockForUpdate()->first();   // not while money moves
+                    $entries = round((float) $w->entries()->sum('amount'), 2);
+                    $holds = round((float) $w->holds()->where('status', 'HELD')->sum('amount'), 2);
+                    if (abs($entries - (float) $w->balance) > 0.004 || abs($holds - (float) $w->held) > 0.004) {
+                        $flag($w->passenger_id, 'books', ['issue' => 'BOOKS_DIFFER', 'balance' => (float) $w->balance, 'entries' => $entries, 'held' => (float) $w->held, 'holds' => $holds]);
+                    }
+                });
+            }
+        });
+
+        foreach (GatewayPayment::with('payable')->where('purpose', GatewayPayment::PITAKA_TOPUP)->where('status', 'PAID')->whereBetween('paid_at', [$from, $to])->get() as $g) {
+            if ($g->payable instanceof PitakaTopup && ! PassengerWalletEntry::where('external_reference', 'PITAKA_TOPUP:'.$g->payable->id)->exists()) {
+                $flag($g->payable->passenger_id, 'not-credited:'.$g->payable->id, ['issue' => 'TOPUP_NOT_CREDITED', 'amount' => (float) $g->amount, 'topup_id' => $g->payable->id]);
+            }
+        }
+
+        $busy = fn (string $type, CarbonInterface $since, int $min) => PassengerWalletEntry::join('passenger_wallets', 'passenger_wallets.id', '=', 'passenger_wallet_entries.wallet_id')
+            ->where('type', $type)->whereBetween('passenger_wallet_entries.created_at', [$since, $to])
+            ->groupBy('passenger_id')->havingRaw('COUNT(*) >= ?', [$min])
+            ->selectRaw('passenger_id, COUNT(*) as times, SUM(amount) as total')->toBase()->get();
+        foreach ($busy('TOP_UP', $from, self::MANY_TOPUPS) as $r) {
+            $flag($r->passenger_id, 'topups:'.$day->toDateString(), ['issue' => 'MANY_TOPUPS', 'times' => (int) $r->times, 'amount' => (float) $r->total]);
+        }
+        foreach ($busy('REFUND', $from->copy()->subDays(6), self::MANY_REFUNDS) as $r) {
+            $flag($r->passenger_id, 'refunds:'.$day->isoFormat('GGGG-[W]WW'), ['issue' => 'MANY_REFUNDS', 'times' => (int) $r->times, 'amount' => (float) $r->total]);
+        }
+
+        return ['wallets' => PassengerWallet::count(), 'issues' => $issues];
     }
 
     /** Raises (or adds to) a Pitaka fraud flag for an admin to review. */

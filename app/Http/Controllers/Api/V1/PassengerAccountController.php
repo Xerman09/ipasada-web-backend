@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\KycVerification;
 use App\Models\PassengerProfile;
 use App\Models\PassengerSavedPlace;
+use App\Models\PassengerWallet;
 use App\Models\RatingFeedback;
 use App\Models\SosIncident;
 use App\Models\SupportTicket;
@@ -16,6 +17,7 @@ use App\Models\UserEmergencyContact;
 use App\Services\AccountErasureService;
 use App\Support\Assistance;
 use App\Support\PersonName;
+use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -201,6 +203,13 @@ class PassengerAccountController extends Controller
         }
         $blocker = app(AccountErasureService::class)->blocker($user);
         abort_if($blocker !== null, 409, $blocker ?? '');
+
+        // Phase 45: Pitaka can't be cashed out, so the passenger has to agree to lose what is left.
+        $left = (float) (PassengerWallet::where('passenger_id', $user->id)->value('balance') ?? 0);
+        if ($left > 0 && ! $request->boolean('forfeit_pitaka')) {
+            return response()->json(['message' => Text::for($user, 'You still have {amount} in Pitaka. It can\'t be cashed out and is lost when you delete your account.', ['amount' => '₱'.number_format($left, 2)]),
+                'reason' => 'PITAKA_BALANCE', 'pitaka_balance' => $left], 409);
+        }
 
         app(AccountErasureService::class)->erase($user);
 

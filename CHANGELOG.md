@@ -5,6 +5,18 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **Drivers are paid their online fares in cash every week (Phase 45.8).** Every Monday a list shows
+  what each driver is owed for last week's Pitaka, GCash and Maya fares, less unpaid commission. An
+  admin approves it and sends each TODA its cash; the president marks each driver paid; the driver
+  confirms or says it never came. The wallet goes down once, unclaimed cash moves to the next week,
+  and a driver with an open fraud flag waits for review. Off until `DRIVER_PAYOUT_ENABLED` is 1.
+
+- **A Pitaka page in the portal, a freeze button and a daily check (Phase 45.9, 45.10).** Money →
+  Pitaka shows the total iPasada holds for passengers, each balance and its history. Admins can
+  correct a balance or freeze a Pitaka, always with a reason. Every morning each balance is checked
+  against its own history, and lost top-ups or unusual use become fraud flags. A passenger who
+  deletes their account is told how much Pitaka they will lose and has to agree first.
+
 - **Admins can add to or take from a passenger's Pitaka (Phase 45.9, part 1).** Through the same
   adjustments flow as drivers: a reason is required, large amounts need a second admin, the
   passenger is notified, and a Pitaka can never go below zero. The portal page comes next.

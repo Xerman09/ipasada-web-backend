@@ -86,3 +86,55 @@ balance only pays for iPasada services.
   credited once.
 - Automatic refunds for GCash and Maya rides not taken (no-show, cancelled, paid twice) still go back
   to GCash or Maya, because the passenger never chose Pitaka for them.
+
+## In the portal (45.9)
+
+**Money → Pitaka** (general admins and Finance): the total iPasada holds for passengers, each
+balance and its history, and for one passenger:
+
+- **Adjust**: add or take money, with a reason. `MONEY_APPROVAL_THRESHOLD` or more needs a second
+  admin (Adjustments and refunds). Money set aside for a ride can't be taken.
+- **Freeze**: stops topping up and paying, with a reason. Booked rides still finish and refunds
+  still arrive.
+
+## Deleting an account
+
+Pitaka is never cashed out, so what is left is **lost** when the passenger deletes the account. The
+app says how much and asks again (`DELETE /me` answers 409 `PITAKA_BALANCE` until `forfeit_pitaka` is
+sent). The amount is kept as a FORFEIT entry. *This is the suggested rule; it waits for the owner's
+and lawyer's decision.*
+
+## Daily check (45.10)
+
+`itrike:pitaka:check` runs at 06:20 for the day before and raises a fraud flag when:
+
+- a balance or the money set aside does not match the wallet's own history;
+- GCash or Maya took a top-up that never reached Pitaka;
+- there were 5 or more top-ups in a day, or 3 or more refunds in 7 days.
+
+`itrike:payments:match` (06:10) matches top-ups against the gateway's own list, like every other
+online payment.
+
+## Weekly driver payout (45.8)
+
+Fares paid by Pitaka, GCash or Maya reach iPasada, so drivers get them in **cash, once a week**,
+through their TODA. Switch: `DRIVER_PAYOUT_ENABLED` (off at first).
+
+1. **Monday 05:00** (`itrike:payouts:prepare`): a list for the week that ended on Sunday, Philippine
+   time. A driver is owed that week's fares plus what was not claimed before, but never more than the
+   wallet holds, so unpaid commission comes off first. Drivers with only top-ups or bonuses are not
+   listed. The command runs daily: a missed week is caught up, and a week is listed once.
+2. **Admin** (Money → Driver payouts): approves the list, sends each TODA its cash and records it
+   with the receipt number. Cash a TODA still has from before comes off what is sent. The drivers
+   are told their payout is ready.
+3. **TODA president** (Operations → Driver payouts): hands over the cash and presses Paid. This takes
+   the money out of the wallet, once. If commission was charged since Monday, the smaller amount shows.
+4. **Driver** (rider app): confirms, or says it was not received. An admin then decides: paid after
+   all, or back in the wallet to be paid again.
+
+- Unclaimed payouts move to the next list.
+- An open **fraud flag** puts a payout on hold, with the reason, until an admin releases it. The
+  president only sees that it is on hold.
+- Only admins with all towns can open the payout pages, because a list covers every TODA.
+- Tables: `driver_payouts` (weeks), `driver_payout_lines` (one per driver), `driver_payout_sends`
+  (cash given to a TODA). Wallet entries are `CASH_PAYOUT`.

@@ -32,6 +32,7 @@ class SystemConfigController extends Controller
         'PITAKA_TOPUP_ENABLED' => ['required', 'in:0,1'],
         'PITAKA_TOPUP_AMOUNTS' => ['required', 'string', 'max:100', 'regex:/^\\s*\\d{1,5}(\\s*,\\s*\\d{1,5})*\\s*$/'],
         'PITAKA_MAX_BALANCE' => ['required', 'integer', 'between:100,100000'],
+        'DRIVER_PAYOUT_ENABLED' => ['required', 'in:0,1'],
         'PITAKA_DAILY_TOPUP_LIMIT' => ['required', 'integer', 'between:50,100000'],
         'REWARD_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],
         'BONUS_MONTHLY_BUDGET' => ['required', 'integer', 'between:0,10000000'],

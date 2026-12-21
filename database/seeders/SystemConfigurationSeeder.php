@@ -38,6 +38,7 @@ class SystemConfigurationSeeder extends Seeder
             'PITAKA_TOPUP_AMOUNTS' => ['50, 100, 200, 500', 'The amounts a passenger can top up Pitaka with, in pesos, separated by commas.'],
             'PITAKA_MAX_BALANCE' => ['10000', 'The most one passenger’s Pitaka can hold, in pesos. Top-ups that would pass it are refused.'],
             'PITAKA_DAILY_TOPUP_LIMIT' => ['5000', 'The most one passenger can top up Pitaka in a day (Philippine time), in pesos.'],
+            'DRIVER_PAYOUT_ENABLED' => ['0', 'Weekly driver payouts: 1 makes a list every Monday of the Pitaka, GCash and Maya fares drivers are owed, to pay in cash through their TODA. 0 makes no new list.'],
             // Phase 38.4: 0 means no limit.
             'REWARD_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for passenger discounts (vouchers and points) in a month, in pesos. When reached, new promos, referral gifts and points stop until the 1st. 0 means no limit.'],
             'BONUS_MONTHLY_BUDGET' => ['0', 'Most iPasada pays for driver bonuses it funds in a month, in pesos. When reached, new iPasada bonuses stop until the 1st. 0 means no limit.'],

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\DriverInsightsController;
 use App\Http\Controllers\Api\V1\DriverLocationController;
 use App\Http\Controllers\Api\V1\DriverOfferController;
 use App\Http\Controllers\Api\V1\DriverOnboardingController;
+use App\Http\Controllers\Api\V1\DriverPayoutController;
 use App\Http\Controllers\Api\V1\DriverQueueController;
 use App\Http\Controllers\Api\V1\DriverRenewalController;
 use App\Http\Controllers\Api\V1\DriverTripHistoryController;
@@ -276,6 +277,13 @@ Route::prefix('v1')->group(function () {
     Route::prefix('driver/wallet')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
         Route::get('/', [DriverWalletController::class, 'show']);
         Route::post('/topup', [DriverWalletController::class, 'topUp'])->middleware('throttle:10,1');
+    });
+
+    // Phase 45.8: weekly cash payouts. A suspended driver is still owed theirs.
+    Route::prefix('driver/payouts')->middleware(['auth:sanctum', 'role:DRIVER'])->group(function () {
+        Route::get('/', [DriverPayoutController::class, 'index']);
+        Route::post('/{line}/confirm', [DriverPayoutController::class, 'confirm'])->whereUuid('line')->middleware('throttle:20,1');
+        Route::post('/{line}/dispute', [DriverPayoutController::class, 'dispute'])->whereUuid('line')->middleware('throttle:20,1');
     });
 
     // GCash / Maya webhooks (Task 6.5): public, authenticated by the HMAC signature.

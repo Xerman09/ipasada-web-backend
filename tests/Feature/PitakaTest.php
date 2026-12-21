@@ -463,4 +463,70 @@ class PitakaTest extends TestCase
         $this->expectException(PitakaException::class);
         $money->pitakaAdjustment($admin, $p->id, 'PITAKA_DEBIT', 100, 'Too much taken out here', null);
     }
+
+    public function test_the_portal_shows_adjusts_and_freezes_a_pitaka(): void
+    {
+        $p = $this->user();
+        $this->topUp($p, 120);
+        $admin = User::factory()->role(UserRole::ADMIN)->create();
+
+        $this->actingAs($admin)->get('/admin/pitaka')->assertOk()->assertSee($p->full_name)->assertSee('₱120.00');
+        $this->get("/admin/pitaka/{$p->id}")->assertOk()->assertSee('Test credit');
+        $this->post("/admin/pitaka/{$p->id}/adjust", ['kind' => 'PITAKA_DEBIT', 'amount' => 20, 'reason' => 'Credited twice by mistake'])->assertSessionHas('status');
+        $this->post("/admin/pitaka/{$p->id}/adjust", ['kind' => 'PITAKA_DEBIT', 'amount' => 101, 'reason' => 'More than what is there'])->assertSessionHasErrors('amount');
+        $this->assertSame(100.0, (float) $this->pitaka()->wallet($p)->balance);
+
+        $this->post("/admin/pitaka/{$p->id}/freeze", ['freeze_reason' => 'Someone else is using it'])->assertSessionHas('status');
+        $this->get("/admin/pitaka/{$p->id}")->assertSee('Someone else is using it');
+        try {
+            $this->pitaka()->hold($this->booking($p), 40);
+            $this->fail('A frozen Pitaka paid.');
+        } catch (PitakaException $e) {
+            $this->assertSame(PitakaException::FROZEN, $e->reason);
+        }
+        $this->post("/admin/pitaka/{$p->id}/unfreeze", ['freeze_reason' => 'Passenger got it back'])->assertSessionHas('status');
+        $this->assertSame(40.0, (float) $this->pitaka()->hold($this->booking($p), 40)->amount);
+
+        $this->actingAs($p)->get('/admin/pitaka')->assertForbidden();
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create(['staff_role' => 'MARKETING']))->get('/admin/pitaka')->assertForbidden();
+    }
+
+    public function test_deleting_an_account_warns_about_the_balance_then_gives_it_up(): void
+    {
+        $p = $this->user();
+        $p->update(['password' => 'right-password']);
+        $this->topUp($p, 75);
+
+        $this->actingAs($p)->deleteJson('/api/v1/me', ['password' => 'right-password'])->assertStatus(409)
+            ->assertJson(['reason' => 'PITAKA_BALANCE', 'pitaka_balance' => 75]);
+        $this->assertNotNull(User::find($p->id));
+
+        $this->deleteJson('/api/v1/me', ['password' => 'right-password', 'forfeit_pitaka' => true])->assertOk();
+        $this->assertSame(0.0, (float) PassengerWallet::where('passenger_id', $p->id)->value('balance'));
+        $this->assertSame(-75.0, (float) PassengerWalletEntry::where('type', 'FORFEIT')->value('amount'));
+    }
+
+    public function test_the_daily_check_flags_wrong_books_lost_topups_and_many_refunds(): void
+    {
+        $good = $this->user();
+        $this->topUp($good, 50);
+        $this->pitaka()->hold($this->booking($good), 40);
+        $wrong = $this->user();
+        $this->topUp($wrong, 50);
+        PassengerWallet::where('passenger_id', $wrong->id)->update(['balance' => 500]);
+        $lost = $this->user();
+        $topup = PitakaTopup::create(['passenger_id' => $lost->id, 'amount' => 100, 'method' => 'GCASH', 'status' => 'PENDING']);
+        GatewayPayment::create(['gateway' => 'paymongo', 'purpose' => GatewayPayment::PITAKA_TOPUP, 'payable_type' => $topup->getMorphClass(), 'payable_id' => $topup->id,
+            'method' => 'GCASH', 'amount' => 100, 'status' => 'PAID', 'checkout_ref' => 'cs_lost', 'payment_ref' => 'pay_lost', 'paid_at' => now()]);
+        $refunds = $this->user();
+        foreach (range(1, 3) as $i) {
+            $this->pitaka()->credit($refunds->id, 30, 'REFUND', 'Refund '.$i);
+        }
+
+        $this->artisan('itrike:pitaka:check', ['--date' => now('Asia/Manila')->toDateString()])->assertSuccessful();
+
+        $found = FraudFlag::where('type', 'PITAKA')->get()->mapWithKeys(fn ($f) => [$f->user_id => $f->evidence['issue']]);
+        $this->assertEquals([$wrong->id => 'BOOKS_DIFFER', $lost->id => 'TOPUP_NOT_CREDITED', $refunds->id => 'MANY_REFUNDS'], $found->all());
+        $this->actingAs(User::factory()->role(UserRole::ADMIN)->create())->get('/admin/fraud')->assertOk()->assertSee('never reached this Pitaka');
+    }
 }
