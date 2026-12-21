@@ -25,6 +25,7 @@ use App\Models\Vehicle;
 use App\Models\WalletTransaction;
 use App\Services\AchievementService;
 use App\Services\RewardBudgetService;
+use App\Services\RewardService;
 use Database\Seeders\AchievementSeeder;
 use Database\Seeders\SampleTodaAndFareSeeder;
 use Database\Seeders\SystemConfigurationSeeder;
@@ -148,6 +149,11 @@ class AchievementsTest extends TestCase
         $this->assertFalse($this->badge($this->getJson('/api/v1/me/achievements')->json(), 'Suki')['is_new']);
         $this->assertSame(50, (int) RewardPointEntry::where('reason', 'ACHIEVEMENT')->sum('points'));
 
+        // The passenger can see and spend them: 50 from the badge, the rest from the three rides.
+        $perRide = RewardService::setting('REWARD_POINTS_PER_RIDE');
+        $rewards = $this->getJson('/api/v1/passenger/rewards')->assertOk()->assertJsonPath('points.balance', 50 + 3 * $perRide)->json();
+        $this->assertContains('Badge: Suki', array_column($rewards['points']['history'], 'note'));
+
         $admin = $this->user(UserRole::ADMIN);
         $this->app['auth']->forgetGuards();
         $this->actingAs($admin)->get('/admin/achievements')->assertOk()->assertSee('Suki')->assertSee('cost so far: 50 points (₱5.00)', false);
@@ -193,6 +199,7 @@ class AchievementsTest extends TestCase
         $this->assertNull($this->row($this->passenger, 'WEEKLY_RIDER')->earned_at);
         $voucher = PassengerVoucher::where('source', 'ACHIEVEMENT')->sole();
         $this->assertSame([20.0, 'Badge: Certified Pasahero'], [(float) $voucher->amount_off, $voucher->label]);
+        $this->as($this->passenger)->getJson('/api/v1/passenger/rewards')->assertJsonPath('vouchers.0.label', 'Badge: Certified Pasahero');
         $this->ride(droppedAt: $at('2026-12-29'));
         $service->check($this->passenger);
         $this->assertNotNull($this->row($this->passenger, 'WEEKLY_RIDER')->earned_at);
@@ -234,6 +241,8 @@ class AchievementsTest extends TestCase
         $this->assertSame('PAID', $this->row($this->driver, 'FIRST_100')->reward_status);
         $this->assertSame(50.0, (float) WalletTransaction::where('type', 'INCENTIVE')->sole()->amount);
         $this->getJson('/api/v1/driver/earnings')->assertJsonPath('totals.bonus', 50);
+        $this->getJson('/api/v1/driver/incentives')->assertOk()->assertJsonPath('week_total', 50)
+            ->assertJsonPath('recent.0.name', 'Badge: First 100')->assertJsonPath('recent.0.amount', 50)->assertJsonPath('recent.0.paid', true);
         $this->assertSame(50.0, RewardBudgetService::spent('BONUSES'));
         $this->assertSame(50.0, RewardBudgetService::spent('BONUSES', $this->terminal->toda->lgu_municipality));
         $this->assertSame(0.0, RewardBudgetService::spent('BONUSES', 'Elsewhere'));

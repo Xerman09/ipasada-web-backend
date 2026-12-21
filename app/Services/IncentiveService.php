@@ -9,6 +9,7 @@ use App\Models\DriverWallet;
 use App\Models\IncentiveAward;
 use App\Models\Town;
 use App\Models\User;
+use App\Models\UserAchievement;
 use App\Models\WalletTransaction;
 use App\Support\Text;
 use Carbon\CarbonImmutable;
@@ -234,15 +235,22 @@ class IncentiveService
         ])->values();
 
         $recent = IncentiveAward::with('incentive:id,name,kind')->where('driver_id', $driver->id)->latest()->limit(20)->get();
+        // Phase 42: wallet credit for badges is a bonus too.
+        $badges = UserAchievement::where('user_id', $driver->id)->where('reward_type', 'WALLET')->where('reward_status', 'PAID');
+        $recentBadges = (clone $badges)->with('achievement:id,name')->latest('reward_paid_at')->limit(20)->get();
 
         return [
             'goals' => $goals,
             'boosts' => $boosts,
-            'week_total' => round((float) IncentiveAward::where('driver_id', $driver->id)->where('created_at', '>=', $now->startOfWeek())->sum('amount'), 2),
-            'recent' => $recent->map(fn (IncentiveAward $a) => [
+            'week_total' => round((float) IncentiveAward::where('driver_id', $driver->id)->where('created_at', '>=', $now->startOfWeek())->sum('amount')
+                + (float) (clone $badges)->where('reward_paid_at', '>=', $now->startOfWeek())->sum('reward_amount'), 2),
+            'recent' => $recent->toBase()->map(fn (IncentiveAward $a) => [
                 'id' => $a->id, 'name' => $a->incentive?->name, 'kind' => $a->incentive?->kind, 'amount' => (float) $a->amount,
                 'funded_by' => $a->funded_by, 'paid' => $a->paid_at !== null, 'created_at' => $a->created_at->toIso8601String(),
-            ])->values(),
+            ])->concat($recentBadges->toBase()->map(fn (UserAchievement $b) => [
+                'id' => $b->id, 'name' => 'Badge: '.$b->achievement->name, 'kind' => null, 'amount' => (float) $b->reward_amount,
+                'funded_by' => 'IPASADA', 'paid' => true, 'created_at' => $b->reward_paid_at->toIso8601String(),
+            ]))->sortByDesc('created_at')->take(20)->values(),
         ];
     }
 

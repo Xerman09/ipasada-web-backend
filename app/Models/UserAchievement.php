@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * One person's progress on one badge, and its reward once earned (Phase 42).
  *
  * @property Carbon|null $earned_at
+ * @property Carbon|null $reward_paid_at
  * @property Carbon|null $seen_at
  */
 class UserAchievement extends Model

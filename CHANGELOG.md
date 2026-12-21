@@ -5,6 +5,9 @@ commit as the change; `git log -- CHANGELOG.md` finds the commit for any entry.
 
 ## 2026-12-21
 
+- **The Bonuses screen now counts wallet credit from badges.** A driver's badge reward showed in
+  Earnings but not in "Bonuses this week" or the Earned list. It is now in all three.
+
 - **Badges for passengers and drivers, some with a reward (Phase 42).** Passengers earn badges for
   rides, weeks in a row, errands and invited friends; drivers for passengers dropped off, errands,
   ratings and a clean record. Eleven badges are ready to use. Rewards are points or a voucher for
